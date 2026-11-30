@@ -10253,7 +10253,7 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 	IR_ASSERT(ctx && ctx->code_buffer);
 
 	if ((ins >> 16) == DASM_REL_A) {
-		addr = (void*)((((ptrdiff_t)(*(b-1))) << 32) | (unsigned int)(*(b-2)));
+		addr = (void*)(((uintptr_t)(uint32_t)*(b-1) << 32) | (uint32_t)*(b-2));
 		if (ctx->get_veneer) {
 			veneer = ctx->get_veneer(ctx, addr);
 		}
