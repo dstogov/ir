@@ -1,0 +1,34 @@
+--TEST--
+001: VLOAD reads the var before a later STORE through its VADDR (-O0)
+--ARGS--
+-O0 --emit-c
+--CODE--
+{
+	int32_t c_5 = 5;
+	int32_t c_7 = 7;
+	l_1 = START(l_7);
+	int32_t x = VAR(l_1, "x");
+	l_2 = VSTORE(l_1, x, c_5);
+	int32_t a, l_3 = VLOAD(l_2, x);
+	uintptr_t px = VADDR(x);
+	l_4 = STORE(l_3, px, c_7);
+	int32_t b, l_5 = VLOAD(l_4, x);
+	int32_t r = SUB(a, b);
+	l_7 = RETURN(l_5, r);
+}
+--EXPECT--
+int32_t test(void)
+{
+	int32_t x;
+	int32_t d_1;
+	uintptr_t d_2;
+	int32_t d_3;
+	int32_t d_4;
+	x = 5;
+	d_1 = x;
+	d_2 = &x;
+	*((int32_t*)d_2) = 7;
+	d_3 = x;
+	d_4 = d_1 - d_3;
+	return d_4;
+}
