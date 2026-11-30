@@ -178,6 +178,11 @@ static const char *ir_check_shape_name(ir_type type)
 	return IR_IS_TYPE_VECTOR(type) ? "a vector of the same length as result" : "a scalar";
 }
 
+static ir_type ir_check_element_type(ir_type type)
+{
+	return IR_IS_TYPE_VECTOR(type) ? IR_VECTOR_BASE_TYPE(type) : type;
+}
+
 static const char *ir_check_conversion(ir_op op, ir_type type, ir_type use_type)
 {
 	switch (op) {
@@ -201,8 +206,6 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 {
 	ir_type type = insn->type;
 	ir_type use_type = ctx->ir_base[use].type;
-	ir_type base = IR_VECTOR_BASE_TYPE(type);
-	ir_type use_base = IR_VECTOR_BASE_TYPE(use_type);
 
 	switch (insn->op) {
 		case IR_SHL:
@@ -260,7 +263,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_UNORDERED:
 			if (!ir_check_same_shape(type, use_type)) {
 				return ir_check_shape_name(type);
-			} else if ((insn->op == IR_ORDERED || insn->op == IR_UNORDERED) && !IR_IS_TYPE_FP(use_base)) {
+			} else if ((insn->op == IR_ORDERED || insn->op == IR_UNORDERED) && !IR_IS_TYPE_FP(ir_check_element_type(use_type))) {
 				return "a floating-point value";
 			} else if (j == 2 && !ir_check_types_compatible(use_type, ctx->ir_base[insn->op1].type)) {
 				return "the same type as ops[1]";
@@ -275,7 +278,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			if (!ir_check_same_shape(type, use_type)) {
 				return ir_check_shape_name(type);
 			}
-			return ir_check_conversion(insn->op, base, use_base);
+			return ir_check_conversion(insn->op, ir_check_element_type(type), ir_check_element_type(use_type));
 		case IR_BITCAST:
 			return ir_get_type_size(use_type) == ir_get_type_size(type) ? NULL : "of the same size as result";
 		case IR_OVERFLOW:
@@ -294,9 +297,10 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			if (!IR_IS_TYPE_VECTOR(use_type)) {
 				return "a vector of result elements";
 			}
+			use_type = IR_VECTOR_BASE_TYPE(use_type);
 			/* element signedness may differ, as IR_FOLD(EXTRACT(LONG_CONST, _)) allows */
-			return (ir_check_types_compatible(use_base, type)
-			 || (IR_IS_TYPE_INT(use_base) && IR_IS_TYPE_INT(type) && ir_type_size[use_base] == ir_type_size[type]))
+			return (ir_check_types_compatible(use_type, type)
+			 || (IR_IS_TYPE_INT(use_type) && IR_IS_TYPE_INT(type) && ir_type_size[use_type] == ir_type_size[type]))
 				? NULL : "a vector of result elements";
 		case IR_REPLACE:
 			if (j == 1) {
@@ -304,18 +308,22 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			} else if (j == 2) {
 				return IR_IS_TYPE_INT(use_type) ? NULL : "an integer";
 			}
+			type = ir_check_element_type(type);
 			/* element signedness may differ, as IR_FOLD(REPLACE(LONG_CONST, _)) allows */
-			return (ir_check_types_compatible(base, use_type)
-			 || (IR_IS_TYPE_INT(base) && IR_IS_TYPE_INT(use_type) && ir_type_size[base] == ir_type_size[use_type]))
+			return (ir_check_types_compatible(type, use_type)
+			 || (IR_IS_TYPE_INT(type) && IR_IS_TYPE_INT(use_type) && ir_type_size[type] == ir_type_size[use_type]))
 				? NULL : "a result element";
 		case IR_SPLAT:
-			return ir_check_types_compatible(base, use_type) ? NULL : "a result element";
+			return ir_check_types_compatible(ir_check_element_type(type), use_type) ? NULL : "a result element";
 		case IR_SHUFFLE:
-			if (j == 3) {
-				return (IR_IS_TYPE_VECTOR(use_type) && IR_IS_TYPE_INT(use_base)) ? NULL : "an integer vector";
+			if (!IR_IS_TYPE_VECTOR(use_type)) {
+				return j == 3 ? "an integer vector" : "a vector of result elements";
 			}
-			return (IR_IS_TYPE_VECTOR(use_type) && ir_check_types_compatible(base, use_base))
-				? NULL : "a vector of result elements";
+			use_type = IR_VECTOR_BASE_TYPE(use_type);
+			if (j == 3) {
+				return IR_IS_TYPE_INT(use_type) ? NULL : "an integer vector";
+			}
+			return ir_check_types_compatible(ir_check_element_type(type), use_type) ? NULL : "a vector of result elements";
 		case IR_CALL:
 		case IR_TAILCALL:
 			if (j != 2) {
