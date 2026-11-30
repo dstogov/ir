@@ -158,32 +158,6 @@ static bool ir_check_element_types_compatible(ir_type t1, ir_type t2)
 		|| (IR_IS_TYPE_INT(t1) && IR_IS_TYPE_INT(t2) && ir_type_size[t1] == ir_type_size[t2]);
 }
 
-/* integer literal of another integer type is accepted if its value is representable in "type" */
-static bool ir_check_const_fits(const ir_insn *c, ir_type type)
-{
-	uint64_t max;
-
-	if (c->op != c->type || !IR_IS_TYPE_INT(c->type) || !IR_IS_TYPE_INT(type)) {
-		return 0;
-	} else if (type == IR_BOOL) {
-		return c->val.u64 <= 1;
-	}
-	max = UINT64_MAX >> (64 - ir_type_size[type] * 8);
-	if (IR_IS_TYPE_SIGNED(type)) {
-		max >>= 1;
-	}
-	if (IR_IS_TYPE_SIGNED(c->type) && c->val.i64 < 0) {
-		return IR_IS_TYPE_SIGNED(type) && c->val.i64 >= -(int64_t)max - 1;
-	}
-	return c->val.u64 <= max;
-}
-
-static bool ir_check_type_matches(const ir_ctx *ctx, ir_ref ref, ir_type type)
-{
-	return ir_check_types_compatible(ctx->ir_base[ref].type, type)
-		|| (IR_IS_CONST_REF(ref) && ir_check_const_fits(&ctx->ir_base[ref], type));
-}
-
 static bool ir_check_is_addr(ir_type type)
 {
 	return ir_check_types_compatible(IR_ADDR, type);
@@ -238,13 +212,13 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				/* shift amount may have any integer type */
 				return NULL;
 			}
-			return ir_check_type_matches(ctx, use, type) ? NULL : "the same type as result";
+			return ir_check_types_compatible(use_type, type) ? NULL : "the same type as result";
 		case IR_NOT:
 			if (type == IR_BOOL && IR_IS_TYPE_INT(use_type)) {
 				/* boolean NOT */
 				return NULL;
 			}
-			return ir_check_type_matches(ctx, use, type) ? NULL : "the same type as result";
+			return ir_check_types_compatible(use_type, type) ? NULL : "the same type as result";
 		case IR_COND:
 			if (j == 1) {
 				return IR_IS_TYPE_SCALAR(use_type) ? NULL : "a scalar";
@@ -269,7 +243,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_PHI:
 		case IR_COPY:
 		case IR_PI:
-			return ir_check_type_matches(ctx, use, type) ? NULL : "the same type as result";
+			return ir_check_types_compatible(use_type, type) ? NULL : "the same type as result";
 		case IR_EQ:
 		case IR_NE:
 		case IR_LT:
@@ -286,9 +260,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				return ir_check_shape_name(type);
 			} else if ((insn->op == IR_ORDERED || insn->op == IR_UNORDERED) && !IR_IS_TYPE_FP(use_base)) {
 				return "a floating-point value";
-			} else if (j == 2
-			 && !ir_check_type_matches(ctx, use, ctx->ir_base[insn->op1].type)
-			 && !ir_check_type_matches(ctx, insn->op1, use_type)) {
+			} else if (j == 2 && !ir_check_types_compatible(use_type, ctx->ir_base[insn->op1].type)) {
 				return "the same type as ops[1]";
 			}
 			return NULL;
@@ -371,17 +343,11 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			if (ctx->ir_base[insn->op1].op == IR_SWITCH) {
 				ir_type cond_type = ctx->ir_base[ctx->ir_base[insn->op1].op2].type;
 
-				return ir_check_type_matches(ctx, use, cond_type) ? NULL : "the same type as SWITCH condition";
+				return ir_check_types_compatible(use_type, cond_type) ? NULL : "the same type as SWITCH condition";
 			}
 			return IR_IS_TYPE_INT(use_type) ? NULL : "an integer";
 		case IR_VADDR:
 			return ctx->ir_base[use].op == IR_VAR ? NULL : "VAR";
-		case IR_VSTORE:
-		case IR_VSTORE_v:
-			if (j == 3 && ctx->ir_base[insn->op2].op == IR_VAR) {
-				return ir_check_type_matches(ctx, use, ctx->ir_base[insn->op2].type) ? NULL : "the same type as VAR";
-			}
-			return NULL;
 		default:
 			return NULL;
 	}
