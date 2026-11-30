@@ -160,13 +160,6 @@ static bool ir_check_types_compatible(ir_type t1, ir_type t2)
 	return 0;
 }
 
-/* vector elements of integer types may differ in signedness */
-static bool ir_check_element_types_compatible(ir_type t1, ir_type t2)
-{
-	return ir_check_types_compatible(t1, t2)
-		|| (IR_IS_TYPE_INT(t1) && IR_IS_TYPE_INT(t2) && ir_type_size[t1] == ir_type_size[t2]);
-}
-
 static bool ir_check_is_addr(ir_type type)
 {
 	return ir_check_types_compatible(IR_ADDR, type);
@@ -298,7 +291,12 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			if (j == 2) {
 				return IR_IS_TYPE_INT(use_type) ? NULL : "an integer";
 			}
-			return (IR_IS_TYPE_VECTOR(use_type) && ir_check_element_types_compatible(use_base, type))
+			if (!IR_IS_TYPE_VECTOR(use_type)) {
+				return "a vector of result elements";
+			}
+			/* element signedness may differ, as IR_FOLD(EXTRACT(LONG_CONST, _)) allows */
+			return (ir_check_types_compatible(use_base, type)
+			 || (IR_IS_TYPE_INT(use_base) && IR_IS_TYPE_INT(type) && ir_type_size[use_base] == ir_type_size[type]))
 				? NULL : "a vector of result elements";
 		case IR_REPLACE:
 			if (j == 1) {
@@ -306,14 +304,17 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			} else if (j == 2) {
 				return IR_IS_TYPE_INT(use_type) ? NULL : "an integer";
 			}
-			IR_FALLTHROUGH;
+			/* element signedness may differ, as IR_FOLD(REPLACE(LONG_CONST, _)) allows */
+			return (ir_check_types_compatible(base, use_type)
+			 || (IR_IS_TYPE_INT(base) && IR_IS_TYPE_INT(use_type) && ir_type_size[base] == ir_type_size[use_type]))
+				? NULL : "a result element";
 		case IR_SPLAT:
-			return ir_check_element_types_compatible(base, use_type) ? NULL : "a result element";
+			return ir_check_types_compatible(base, use_type) ? NULL : "a result element";
 		case IR_SHUFFLE:
 			if (j == 3) {
 				return (IR_IS_TYPE_VECTOR(use_type) && IR_IS_TYPE_INT(use_base)) ? NULL : "an integer vector";
 			}
-			return (IR_IS_TYPE_VECTOR(use_type) && ir_check_element_types_compatible(base, use_base))
+			return (IR_IS_TYPE_VECTOR(use_type) && ir_check_types_compatible(base, use_base))
 				? NULL : "a vector of result elements";
 		case IR_CALL:
 		case IR_TAILCALL:
