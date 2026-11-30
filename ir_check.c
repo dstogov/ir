@@ -150,9 +150,9 @@ bool ir_check(const ir_ctx *ctx)
 	ir_ref last_bb_start = IR_UNUSED;
 	ir_ref last_control = IR_UNUSED;
 
-	if (ctx->insns_count < 1 || ctx->ir_base[1].op != IR_START) {
+	if (ctx->insns_count < 2 || ctx->ir_base[1].op != IR_START) {
 		fprintf(stderr, "ir_base[1].op invalid opcode (%d)\n",
-			(ctx->insns_count < 1) ? IR_NOP : ctx->ir_base[0].op);
+			(ctx->insns_count < 2) ? IR_NOP : ctx->ir_base[1].op);
 		ok = 0;
 	}
 
