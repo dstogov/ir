@@ -10,7 +10,7 @@ func @main(): int32_t
 	int32_t c_11 = 0;
 	uintptr_t c_10 = func @printf(uintptr_t, ...): int32_t;
 	<uint8_t*2> c_9 = {2, 2};
-	uint64_t c_7 = 2;
+	uintptr_t c_7 = 2;
 	uint64_t c_6 = 4;
 	<uint8_t*2> c_5 = {1, 2};
 	l_1 = START(l_20);
