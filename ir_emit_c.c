@@ -277,20 +277,6 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 	if (IR_IS_CONST_REF(ref)) {
 		ir_emit_c_const(ctx, &ctx->ir_base[ref], f);
 	} else {
-		ir_insn *insn = &ctx->ir_base[ref];
-		if (insn->op == IR_VLOAD || insn->op == IR_VLOAD_v) {
-			ir_insn *var = &ctx->ir_base[insn->op2];
-
-			IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
-			if (insn->op == IR_VLOAD) {
-				fprintf(f, "%s", ir_get_str(ctx, var->op2));
-			} else {
-				fprintf(f, "*((volatile ");
-				ir_emit_c_type_name(insn->type, f);
-				fprintf(f, "*)&%s)", ir_get_str(ctx, var->op2));
-			}
-			return;
-		}
 		fprintf(f, "d_%d", ctx->vregs[ref]);
 	}
 }
@@ -1110,6 +1096,24 @@ static void ir_emit_vaddr(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	fprintf(f, ";\n");
 }
 
+static void ir_emit_vload(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
+{
+	ir_insn *var = &ctx->ir_base[insn->op2];
+
+	if (ctx->vregs[def] <= 0) {
+		return;
+	}
+	IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
+	ir_emit_def_ref(ctx, f, def);
+	if (insn->op == IR_VLOAD) {
+		fprintf(f, "%s;\n", ir_get_str(ctx, var->op2));
+	} else {
+		fprintf(f, "*((volatile ");
+		ir_emit_c_type_name(insn->type, f);
+		fprintf(f, "*)&%s);\n", ir_get_str(ctx, var->op2));
+	}
+}
+
 static void ir_emit_vstore(ir_ctx *ctx, FILE *f, ir_insn *insn)
 {
 	ir_insn *var;
@@ -1271,8 +1275,6 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 						fprintf(f, "\t");
 						ir_emit_c_type_name(insn->type, f);
 						fprintf(f, " d_%d = %s;\n", ctx->vregs[i], ir_get_str(ctx, insn->op2));
-					} else if (insn->op == IR_VLOAD || insn->op == IR_VLOAD_v) {
-						/* skip, we use variable name instead */
 					} else {
 						fprintf(f, "\t");
 						ir_emit_c_type_name(insn->type, f);
@@ -1335,10 +1337,12 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 				case IR_VAR:
 				case IR_PHI:
 				case IR_PI:
-				case IR_VLOAD:
-				case IR_VLOAD_v:
 				case IR_ARGVAL:
 					/* skip */
+					break;
+				case IR_VLOAD:
+				case IR_VLOAD_v:
+					ir_emit_vload(ctx, f, i, insn);
 					break;
 				case IR_EQ:
 					ir_emit_binary_op(ctx, f, i, insn, "==");
