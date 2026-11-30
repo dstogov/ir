@@ -645,6 +645,17 @@ next:
 			for (; n > 0; p++, n--) {
 				uint32_t succ = *p;
 				if (ir_worklist_push(&work, succ)) {
+					ir_block *succ_bb = &blocks[succ];
+
+					/* A one-predecessor block has a fixed immediate dominator. Record
+					 * the top only when we can bypass at least two such links. The
+					 * sibling field is overwritten when the dominator tree is linked. */
+					if (succ_bb->predecessors_count == 1 && b != 1 && bb->predecessors_count == 1) {
+						succ_bb->dom_next_child = bb->dom_next_child
+							? bb->dom_next_child : edges[bb->predecessors];
+					} else {
+						succ_bb->dom_next_child = 0;
+					}
 					bb->next_succ = bb->successors_count - n + 1;
 					IR_ASSERT(blocks[succ].next_succ == 0);
 					goto next;
@@ -701,11 +712,21 @@ next:
 							if (pred_bb->idom > 0) {
 								while (idom != pred_b) {
 									while (pred_bb->postnum < idom_bb->postnum) {
-										pred_b = pred_bb->idom;
+										uint32_t jump = pred_bb->dom_next_child;
+										if (jump && blocks[jump].postnum <= idom_bb->postnum) {
+											pred_b = jump;
+										} else {
+											pred_b = pred_bb->idom;
+										}
 										pred_bb = &blocks[pred_b];
 									}
 									while (idom_bb->postnum < pred_bb->postnum) {
-										idom = idom_bb->idom;
+										uint32_t jump = idom_bb->dom_next_child;
+										if (jump && blocks[jump].postnum <= pred_bb->postnum) {
+											idom = jump;
+										} else {
+											idom = idom_bb->idom;
+										}
 										idom_bb = &blocks[idom];
 									}
 								}

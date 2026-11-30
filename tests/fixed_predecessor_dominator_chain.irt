@@ -1,0 +1,88 @@
+--TEST--
+Dominator intersections across fixed predecessor chains on both arms
+--ARGS--
+-O1 -fno-mem2ssa --save-cfg --save-ir-after-dom
+--CODE--
+{
+    int32_t zero = 0;
+    int32_t one = 1;
+    start = START(exit_zero);
+    int32_t x = PARAM(start, "x", 0);
+    int32_t y = PARAM(start, "y", 1);
+    int32_t z = PARAM(start, "z", 2);
+    dispatch = IF(start, x);
+    join = MERGE(right_end, left_end);
+    exit_one = RETURN(join, one);
+    left = IF_TRUE(dispatch);
+    left_test = IF(left, y);
+    left_inner = IF_TRUE(left_test);
+    left_deeper = IF(left_inner, z);
+    left_leaf = IF_TRUE(left_deeper);
+    left_end = END(left_leaf);
+    right = IF_FALSE(dispatch);
+    right_test = IF(right, y);
+    right_inner = IF_TRUE(right_test);
+    right_deeper = IF(right_inner, z);
+    right_leaf = IF_TRUE(right_deeper);
+    right_end = END(right_leaf);
+    fail_a = IF_FALSE(left_test);
+    end_a = END(fail_a);
+    fail_b = IF_FALSE(left_deeper);
+    end_b = END(fail_b);
+    fail_c = IF_FALSE(right_test);
+    end_c = END(fail_c);
+    fail_d = IF_FALSE(right_deeper);
+    end_d = END(fail_d);
+    fail_join = MERGE/4(end_a, end_b, end_c, end_d);
+    exit_zero = RETURN(fail_join, zero, exit_one);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 0;
+	int32_t c_5 = 1;
+#BB1: end=l_5, succ(2)=[BB3, BB6]
+	l_1 = START(l_30);
+	int32_t d_2 = PARAM(l_1, "x", 0);
+	int32_t d_3 = PARAM(l_1, "y", 1);
+	int32_t d_4 = PARAM(l_1, "z", 2);
+	l_5 = IF(l_1, d_2);
+#BB2: end=l_7, idom=BB1(1), pred(2)=[BB8, BB5]
+	l_6 = MERGE(l_19, l_13);
+	l_7 = RETURN(l_6, c_5);
+#BB3: end=l_9, idom=BB1(1), pred(1)=[BB1], succ(2)=[BB4, BB9]
+	l_8 = IF_TRUE(l_5);
+	l_9 = IF(l_8, d_3);
+#BB4: end=l_11, idom=BB3(2), pred(1)=[BB3], succ(2)=[BB5, BB10]
+	l_10 = IF_TRUE(l_9);
+	l_11 = IF(l_10, d_4);
+#BB5: end=l_13, idom=BB4(3), pred(1)=[BB4], succ(1)=[BB2]
+	l_12 = IF_TRUE(l_11);
+	l_13 = END(l_12);
+#BB6: end=l_15, idom=BB1(1), pred(1)=[BB1], succ(2)=[BB7, BB11]
+	l_14 = IF_FALSE(l_5);
+	l_15 = IF(l_14, d_3);
+#BB7: end=l_17, idom=BB6(2), pred(1)=[BB6], succ(2)=[BB8, BB12]
+	l_16 = IF_TRUE(l_15);
+	l_17 = IF(l_16, d_4);
+#BB8: end=l_19, idom=BB7(3), pred(1)=[BB7], succ(1)=[BB2]
+	l_18 = IF_TRUE(l_17);
+	l_19 = END(l_18);
+#BB9: end=l_21, idom=BB3(2), pred(1)=[BB3], succ(1)=[BB13]
+	l_20 = IF_FALSE(l_9);
+	l_21 = END(l_20);
+#BB10: end=l_23, idom=BB4(3), pred(1)=[BB4], succ(1)=[BB13]
+	l_22 = IF_FALSE(l_11);
+	l_23 = END(l_22);
+#BB11: end=l_25, idom=BB6(2), pred(1)=[BB6], succ(1)=[BB13]
+	l_24 = IF_FALSE(l_15);
+	l_25 = END(l_24);
+#BB12: end=l_27, idom=BB7(3), pred(1)=[BB7], succ(1)=[BB13]
+	l_26 = IF_FALSE(l_17);
+	l_27 = END(l_26);
+#BB13: end=l_30, idom=BB1(1), pred(4)=[BB9, BB10, BB11, BB12]
+	l_28 = MERGE/4(l_21, l_23, l_25, l_27);
+	l_30 = RETURN(l_28, c_4, l_7);
+}
