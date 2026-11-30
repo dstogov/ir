@@ -591,6 +591,9 @@ bool ir_check(const ir_ctx *ctx)
 				if (i > 2 && ctx->ir_base[i - 1].op != IR_PARAM) {
 					fprintf(stderr, "ir_base[%d].op PARAMs must be used only right after START\n", i);
 					ok = 0;
+				} else if (ctx->value_params && insn->op3 != i - 1) {
+					fprintf(stderr, "ir_base[%d].op3 PARAM number (%d) doesn't match its position\n", i, insn->op3);
+					ok = 0;
 				}
 				break;
 		}

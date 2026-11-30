@@ -1691,7 +1691,7 @@ static int parse_ir_func(int sym, ir_parser_ctx *p) {
 	if (p->ctx->value_params) {
 		uint32_t param_num = 1;
 		while (p->ctx->ir_base[param_num + 2].op == IR_PARAM) param_num++;
-		if (param_num != p->value_params_count) {
+		if (param_num > p->value_params_count) {
 			p->ctx->value_params = ir_mem_realloc(p->ctx->value_params, param_num * sizeof(ir_value_param));
 			memset(p->ctx->value_params + p->value_params_count, 0,
 				(param_num - p->value_params_count) * sizeof(ir_value_param));
@@ -2225,18 +2225,19 @@ static int parse_ir_modifier(int sym, ir_parser_ctx *p) {
 	ir_ref param_ref = p->ctx->insns_count - 1;
 	ir_ref param_num = param_ref - 1;
 
-	if (p->ctx->ir_base[param_ref].op != IR_PARAM) yy_error("unexpected ByVal modifier");
-	IR_ASSERT(param_num == p->ctx->ir_base[param_ref].op3);
-	if (!p->ctx->value_params) {
-		p->ctx->value_params = ir_mem_calloc(param_num, sizeof(ir_value_param));
-	} else {
-		p->ctx->value_params = ir_mem_realloc(p->ctx->value_params, param_num * sizeof(ir_value_param));
-		memset(p->ctx->value_params + p->value_params_count, 0,
-			(param_num - p->value_params_count) * sizeof(ir_value_param));
+	/* the instruction at ref 1 has no value_params slot; ir_check rejects anything but START there */
+	if (param_num > 0) {
+		if (!p->ctx->value_params) {
+			p->ctx->value_params = ir_mem_calloc(param_num, sizeof(ir_value_param));
+		} else {
+			p->ctx->value_params = ir_mem_realloc(p->ctx->value_params, param_num * sizeof(ir_value_param));
+			memset(p->ctx->value_params + p->value_params_count, 0,
+				(param_num - p->value_params_count) * sizeof(ir_value_param));
+		}
+		p->value_params_count = param_num;
+		p->ctx->value_params[param_num - 1].size = size.i32;
+		p->ctx->value_params[param_num - 1].align = align.i32 ? align.i32 : 1;
 	}
-	p->value_params_count = param_num;
-	p->ctx->value_params[param_num - 1].size = size.i32;
-	p->ctx->value_params[param_num - 1].align = align.i32 ? align.i32 : 1;
 	return sym;
 }
 
