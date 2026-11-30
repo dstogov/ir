@@ -114,30 +114,24 @@ void ir_print_escaped_str(const char *s, size_t len, FILE *f)
 	}
 }
 
-static void ir_print_double(double v, FILE *f)
+static void ir_print_double(const double *v, FILE *f)
 {
 	char buf[128];
 
-	if (isnan(v)) {
-		union {
-			double d;
-			long long i;
-		} u1, u2, u3;
-		u1.d = v;
-		u2.d = NAN;
-		u3.d = -NAN;
-		if (u1.i == u2.i) {
-			fprintf(f, "nan");
-		} else if (u1.i == u3.i) {
+	if (isnan(*v)) {
+		if (*(uint64_t*)(v) == 0xfff8000000000000) {
 			fprintf(f, "-nan");
 		} else {
-			fprintf(f, "nan(0x%llx)", u1.i);
+			fprintf(f, "nan");
+			if (*(uint64_t*)(v) & 0x8007ffffffffffff) {
+				fprintf(f, "(0x%" PRIx64 ")", *(uint64_t*)(v));
+			}
 		}
 	} else {
-		snprintf(buf, sizeof(buf), "%g", v);
-		if (strtod(buf, NULL) != v) {
-			snprintf(buf, sizeof(buf), "%.53e", v);
-			if (strtod(buf, NULL) != v) {
+		snprintf(buf, sizeof(buf), "%g", *v);
+		if (strtod(buf, NULL) != *v) {
+			snprintf(buf, sizeof(buf), "%.53e", *v);
+			if (strtod(buf, NULL) != *v) {
 				IR_ASSERT(0 && "can't format double");
 			}
 		}
@@ -145,30 +139,24 @@ static void ir_print_double(double v, FILE *f)
 	}
 }
 
-static void ir_print_float(float v, FILE *f)
+static void ir_print_float(const float *v, FILE *f)
 {
 	char buf[128];
 
-	if (isnan(v)) {
-		union {
-			float f;
-			int i;
-		} u1, u2, u3;
-		u1.f = v;
-		u2.f = NAN;
-		u3.f = -NAN;
-		if (u1.i == u2.i) {
-			fprintf(f, "nan");
-		} else if (u1.i == u3.i) {
+	if (isnan(*v)) {
+		if (*(uint32_t*)(v) == 0xffc00000) {
 			fprintf(f, "-nan");
 		} else {
-			fprintf(f, "nan(0x%x)", u1.i);
+			fprintf(f, "nan");
+			if (*(uint32_t*)(v) & 0x803fffff) {
+				fprintf(f, "(0x%x)", *(uint32_t*)(v));
+			}
 		}
 	} else {
-		snprintf(buf, sizeof(buf), "%g", v);
-		if (strtod(buf, NULL) != v) {
-			snprintf(buf, sizeof(buf), "%.24e", v);
-			if (strtod(buf, NULL) != v) {
+		snprintf(buf, sizeof(buf), "%g", *v);
+		if (strtod(buf, NULL) != *v) {
+			snprintf(buf, sizeof(buf), "%.24e", *v);
+			if (strtod(buf, NULL) != *v) {
 				IR_ASSERT(0 && "can't format float");
 			}
 		}
@@ -260,19 +248,19 @@ void ir_print_const(const ir_ctx *ctx, const ir_insn *insn, FILE *f, bool quoted
 				}
 				break;
 			case IR_DOUBLE:
-				ir_print_double(*(double*)p, f);
+				ir_print_double((double*)p, f);
 				while (--n) {
 					p = (char*)p + sizeof(double);
 					fprintf(f, ", ");
-					ir_print_double(*(double*)p, f);
+					ir_print_double((double*)p, f);
 				}
 				break;
 			case IR_FLOAT:
-				ir_print_float(*(float*)p, f);
+				ir_print_float((float*)p, f);
 				while (--n) {
 					p = (char*)p + sizeof(float);
 					fprintf(f, ", ");
-					ir_print_float(*(float*)p, f);
+					ir_print_float((float*)p, f);
 				}
 				break;
 			default:
@@ -339,10 +327,10 @@ void ir_print_const(const ir_ctx *ctx, const ir_insn *insn, FILE *f, bool quoted
 			fprintf(f, "%" PRIi64, insn->val.i64);
 			break;
 		case IR_DOUBLE:
-			ir_print_double(insn->val.d, f);
+			ir_print_double(&insn->val.d, f);
 			break;
 		case IR_FLOAT:
-			ir_print_float(insn->val.f, f);
+			ir_print_float(&insn->val.f, f);
 			break;
 		default:
 			IR_ASSERT(0);
