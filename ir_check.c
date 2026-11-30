@@ -162,43 +162,8 @@ static bool ir_check_types_compatible(ir_type t1, ir_type t2)
 
 static bool ir_check_is_addr(ir_type type)
 {
-	return ir_check_types_compatible(IR_ADDR, type);
-}
-
-static bool ir_check_same_shape(ir_type t1, ir_type t2)
-{
-	if (IR_IS_TYPE_VECTOR(t1)) {
-		return IR_IS_TYPE_VECTOR(t2) && IR_VECTOR_LENGTH(t1) == IR_VECTOR_LENGTH(t2);
-	}
-	return IR_IS_TYPE_SCALAR(t2);
-}
-
-static const char *ir_check_shape_name(ir_type type)
-{
-	return IR_IS_TYPE_VECTOR(type) ? "a vector of the same length as result" : "a scalar";
-}
-
-static ir_type ir_check_element_type(ir_type type)
-{
-	return IR_IS_TYPE_VECTOR(type) ? IR_VECTOR_BASE_TYPE(type) : type;
-}
-
-static const char *ir_check_conversion(ir_op op, ir_type type, ir_type input_type)
-{
-	switch (op) {
-		case IR_SEXT:
-		case IR_ZEXT:
-			return (IR_IS_TYPE_INT(input_type) && ir_type_size[input_type] < ir_type_size[type])
-				? NULL : "an integer smaller than result";
-		case IR_TRUNC:
-			return (IR_IS_TYPE_INT(input_type) && ir_type_size[input_type] > ir_type_size[type])
-				? NULL : "an integer larger than result";
-		case IR_INT2FP:
-			return IR_IS_TYPE_INT(input_type) ? NULL : "an integer";
-		default:
-			IR_ASSERT(op == IR_FP2INT || op == IR_FP2FP);
-			return IR_IS_TYPE_FP(input_type) ? NULL : "a floating-point value";
-	}
+	return type == IR_ADDR;
+//???	return ir_check_types_compatible(IR_ADDR, type);
 }
 
 /* returns the description of the expected input, or NULL if the input is valid */
@@ -213,42 +178,58 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_SAR:
 		case IR_ROL:
 		case IR_ROR:
-			if (j == 2 && IR_IS_TYPE_INT(input_type)) {
+			if (j == 1) {
+				if (input_type != type) return "the same type as result";
+			} else if (j == 2 && input_type != type) {
 				/* shift amount may have any integer type */
-				return NULL;
+				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
 			}
-			return ir_check_types_compatible(input_type, type) ? NULL : "the same type as result";
+			return NULL;
 		case IR_NOT:
-			if (type == IR_BOOL && IR_IS_TYPE_INT(input_type)) {
-				/* boolean NOT */
-				return NULL;
+			if (type == IR_BOOL) {
+				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+			} else {
+				if (input_type != type) return "the same type as result";
 			}
-			return ir_check_types_compatible(input_type, type) ? NULL : "the same type as result";
+			return NULL;
+		case IR_NEG:
+		case IR_ABS:
+			if (input_type != type) return "the same type as result";
+			return NULL;
 		case IR_COND:
 			if (j == 1) {
-				return IR_IS_TYPE_SCALAR(input_type) ? NULL : "a scalar";
+				// TODO: IR_IS_TYPE_SCALAR() should be replaced by IR_IS_TYPE_INT() for consistency ???
+				if (!IR_IS_TYPE_SCALAR(input_type)) return "a scalar";
+			} else {
+				if (input_type != type) return "the same type as result";
 			}
-			IR_FALLTHROUGH;
+			return NULL;
 		case IR_ADD:
 		case IR_SUB:
 		case IR_MUL:
 		case IR_DIV:
 		case IR_MOD:
-		case IR_NEG:
-		case IR_ABS:
-		case IR_ADD_OV:
-		case IR_SUB_OV:
-		case IR_MUL_OV:
 		case IR_OR:
 		case IR_AND:
 		case IR_XOR:
+			// TODO: As exception we should support only 3 cases:
+			// ADDR = ADDR + [u]intptr_t
+			// ADDR = ADDR - [u]intptr_t
+			// [u]intptr_t = ADDR - ADDR
+			// ???
+			if (!ir_check_types_compatible(input_type, type)) return "the same type as result";
+			return NULL;
+		case IR_ADD_OV:
+		case IR_SUB_OV:
+		case IR_MUL_OV:
 		case IR_BSWAP:
 		case IR_MIN:
 		case IR_MAX:
 		case IR_PHI:
 		case IR_COPY:
 		case IR_PI:
-			return ir_check_types_compatible(input_type, type) ? NULL : "the same type as result";
+			if (input_type != type) return "the same type as result";
+			return NULL;
 		case IR_EQ:
 		case IR_NE:
 		case IR_LT:
@@ -261,24 +242,93 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_UGT:
 		case IR_ORDERED:
 		case IR_UNORDERED:
-			if (!ir_check_same_shape(type, input_type)) {
-				return ir_check_shape_name(type);
-			} else if ((insn->op == IR_ORDERED || insn->op == IR_UNORDERED) && !IR_IS_TYPE_FP(ir_check_element_type(input_type))) {
-				return "a floating-point value";
-			} else if (j == 2 && !ir_check_types_compatible(input_type, ctx->ir_base[insn->op1].type)) {
-				return "the same type as ops[1]";
+			if (j == 1) {
+				if (type == IR_BOOL) {
+					if ((insn->op == IR_ORDERED || insn->op == IR_UNORDERED)
+					 && !IR_IS_TYPE_FP(input_type)) {
+						return "a scalar";
+					} else if (!IR_IS_TYPE_SCALAR(input_type)) {
+						return "a floating-point number";
+					}
+				} else {
+					IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+					if (!IR_IS_TYPE_VECTOR(input_type)
+					 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)
+					 || IR_VECTOR_SIZE(type) != IR_VECTOR_SIZE(input_type)) {
+						return "a vector of the same length as result";
+					} else if ((insn->op == IR_ORDERED || insn->op == IR_UNORDERED)
+					 && !IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(input_type))) {
+						return "a vector of floating-point numbers";
+					}
+			    }
+			} else if (j == 2) {
+				if (input_type != ctx->ir_base[insn->op1].type) {
+					return "the same type as ops[1]";
+				}
 			}
 			return NULL;
 		case IR_SEXT:
 		case IR_ZEXT:
+			if (IR_IS_TYPE_INT(type)) {
+				if (!IR_IS_TYPE_INT(input_type)
+				 || ir_type_size[input_type] >= ir_type_size[type]) {
+					return "an integer smaller than result";
+				}
+			} else {
+				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+				if (!IR_IS_TYPE_VECTOR(input_type)
+				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
+					return "a vector of the same length as result";
+				} else if (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(input_type))
+				 || ir_type_size[IR_VECTOR_BASE_TYPE(input_type)] >= ir_type_size[IR_VECTOR_BASE_TYPE(type)]) {
+					return "a vector of integers smaller than in result vector";
+				}
+			}
+			return NULL;
 		case IR_TRUNC:
+			if (IR_IS_TYPE_INT(type)) {
+				if (!IR_IS_TYPE_INT(input_type)
+				 || ir_type_size[input_type] <= ir_type_size[type]) {
+					return "an integer larger than result";
+				}
+			} else {
+				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+				if (!IR_IS_TYPE_VECTOR(input_type)
+				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
+					return "a vector of the same length as result";
+				} else if (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(input_type))
+				 || ir_type_size[IR_VECTOR_BASE_TYPE(input_type)] <= ir_type_size[IR_VECTOR_BASE_TYPE(type)]) {
+					return "a vector of integers larger than in result vector";
+				}
+			}
+			return NULL;
 		case IR_INT2FP:
+			if (IR_IS_TYPE_FP(type)) {
+				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+			} else {
+				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+				if (!IR_IS_TYPE_VECTOR(input_type)
+				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
+					return "a vector of the same length as result";
+				} else if (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(input_type))) {
+					return "a vector of integers";
+				}
+			}
+			return NULL;
 		case IR_FP2INT:
 		case IR_FP2FP:
-			if (!ir_check_same_shape(type, input_type)) {
-				return ir_check_shape_name(type);
+			if (IR_IS_TYPE_SCALAR(type)) {
+				if (!IR_IS_TYPE_FP(input_type)) return "a floating-point number";
+			} else {
+				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+				if (!IR_IS_TYPE_VECTOR(input_type)
+				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
+					return "a vector of the same length as result";
+				} else if (!IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(input_type))) {
+					return "a vector of floating-point numbers";
+				}
 			}
-			return ir_check_conversion(insn->op, ir_check_element_type(type), ir_check_element_type(input_type));
+			return NULL;
 		case IR_BITCAST:
 			return ir_get_type_size(input_type) == ir_get_type_size(type) ? NULL : "of the same size as result";
 		case IR_OVERFLOW:
@@ -291,39 +341,57 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 					return "ADD_OV, SUB_OV or MUL_OV";
 			}
 		case IR_EXTRACT:
-			if (j == 2) {
-				return IR_IS_TYPE_INT(input_type) ? NULL : "an integer";
+			if (j == 1) {
+				if (!IR_IS_TYPE_VECTOR(input_type)
+				 || (IR_VECTOR_BASE_TYPE(input_type) != type
+					/* element signedness may differ, as IR_FOLD(EXTRACT(LONG_CONST, _)) allows */
+				  && (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(input_type))
+				   || !IR_IS_TYPE_INT(type)
+				   || ir_type_size[IR_VECTOR_BASE_TYPE(input_type)] != ir_type_size[type]))) {
+					return "a vector of result elements";
+				}
+			} else if (j == 2) {
+				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
 			}
-			if (!IR_IS_TYPE_VECTOR(input_type)) {
-				return "a vector of result elements";
-			}
-			input_type = IR_VECTOR_BASE_TYPE(input_type);
-			/* element signedness may differ, as IR_FOLD(EXTRACT(LONG_CONST, _)) allows */
-			return (ir_check_types_compatible(input_type, type)
-			 || (IR_IS_TYPE_INT(input_type) && IR_IS_TYPE_INT(type) && ir_type_size[input_type] == ir_type_size[type]))
-				? NULL : "a vector of result elements";
+			return NULL;
 		case IR_REPLACE:
 			if (j == 1) {
-				return input_type == type ? NULL : "the same type as result";
+				if (input_type != type) return "the same type as result";
 			} else if (j == 2) {
-				return IR_IS_TYPE_INT(input_type) ? NULL : "an integer";
+				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+			} else if (j == 3) {
+				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+				if (IR_VECTOR_BASE_TYPE(type) != input_type
+					/* element signedness may differ, as IR_FOLD(REPLACE(LONG_CONST, _)) allows */
+				  && (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))
+				   || !IR_IS_TYPE_INT(input_type)
+				   || ir_type_size[IR_VECTOR_BASE_TYPE(type)] != ir_type_size[input_type])) {
+					return "a result element";
+				}
 			}
-			type = ir_check_element_type(type);
-			/* element signedness may differ, as IR_FOLD(REPLACE(LONG_CONST, _)) allows */
-			return (ir_check_types_compatible(type, input_type)
-			 || (IR_IS_TYPE_INT(type) && IR_IS_TYPE_INT(input_type) && ir_type_size[type] == ir_type_size[input_type]))
-				? NULL : "a result element";
+			return NULL;
 		case IR_SPLAT:
-			return ir_check_types_compatible(ir_check_element_type(type), input_type) ? NULL : "a result element";
+			IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+			if (IR_VECTOR_BASE_TYPE(type) != input_type
+			 && (IR_VECTOR_BASE_TYPE(type) != IR_I8 || input_type != IR_CHAR)) {
+				return "a result element";
+			}
+			return NULL;
 		case IR_SHUFFLE:
-			if (!IR_IS_TYPE_VECTOR(input_type)) {
-				return j == 3 ? "an integer vector" : "a vector of result elements";
+			if (j == 1 || j == 2) {
+				if (!IR_IS_TYPE_VECTOR(input_type)
+				 || IR_VECTOR_BASE_TYPE(input_type) != IR_VECTOR_BASE_TYPE(type)) {
+					return "a vector of the same type as result vector";
+				}
+			} else if (j == 3) {
+				if (!IR_IS_TYPE_VECTOR(input_type)
+				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
+					return "a vector of the same length as result";
+				} else if (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(input_type))) {
+					return "a vector of integers";
+				}
 			}
-			input_type = IR_VECTOR_BASE_TYPE(input_type);
-			if (j == 3) {
-				return IR_IS_TYPE_INT(input_type) ? NULL : "an integer vector";
-			}
-			return ir_check_types_compatible(ir_check_element_type(type), input_type) ? NULL : "a vector of result elements";
+			return NULL;
 		case IR_CALL:
 		case IR_TAILCALL:
 			if (j != 2) {
@@ -348,6 +416,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			}
 			IR_FALLTHROUGH;
 		case IR_IF:
+			// TODO: IR_IS_TYPE_SCALAR() should be replaced by IR_IS_TYPE_INT() for consistency ???
 			return IR_IS_TYPE_SCALAR(input_type) ? NULL : "a scalar";
 		case IR_CTPOP:
 		case IR_CTLZ:
@@ -361,9 +430,11 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			if (ctx->ir_base[insn->op1].op == IR_SWITCH) {
 				ir_type cond_type = ctx->ir_base[ctx->ir_base[insn->op1].op2].type;
 
-				return ir_check_types_compatible(input_type, cond_type) ? NULL : "the same type as SWITCH condition";
+				if (input_type != cond_type) return "the same type as SWITCH condition";
+			} else {
+				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
 			}
-			return IR_IS_TYPE_INT(input_type) ? NULL : "an integer";
+			return NULL;
 		case IR_VADDR:
 			return ctx->ir_base[input].op == IR_VAR ? NULL : "VAR";
 		default:
