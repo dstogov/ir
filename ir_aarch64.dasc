@@ -9911,8 +9911,11 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 			const void *exit_addr = ctx->get_exit_addr(i);
 
 			if (!exit_addr) {
+				ir_mem_free(data.emit_constants);
+				dasm_free(&data.dasm_state);
 				ctx->data = NULL;
-				return 0;
+				ctx->status = IR_ERROR_LINK;
+				return NULL;
 			}
 			|	b &exit_addr
 		}
