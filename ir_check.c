@@ -250,8 +250,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 					} else if (!IR_IS_TYPE_SCALAR(input_type)) {
 						return "a floating-point number";
 					}
-				} else {
-					IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+				} else if (IR_IS_TYPE_VECTOR(type)) {
 					if (!IR_IS_TYPE_VECTOR(input_type)
 					 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)
 					 || IR_VECTOR_SIZE(type) != IR_VECTOR_SIZE(input_type)) {
@@ -260,7 +259,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 					 && !IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(input_type))) {
 						return "a vector of floating-point numbers";
 					}
-			    }
+				}
 			} else if (j == 2) {
 				if (input_type != ctx->ir_base[insn->op1].type) {
 					return "the same type as ops[1]";
@@ -274,8 +273,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				 || ir_type_size[input_type] >= ir_type_size[type]) {
 					return "an integer smaller than result";
 				}
-			} else {
-				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+			} else if (IR_IS_TYPE_VECTOR(type)) {
 				if (!IR_IS_TYPE_VECTOR(input_type)
 				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
 					return "a vector of the same length as result";
@@ -291,8 +289,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				 || ir_type_size[input_type] <= ir_type_size[type]) {
 					return "an integer larger than result";
 				}
-			} else {
-				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+			} else if (IR_IS_TYPE_VECTOR(type)) {
 				if (!IR_IS_TYPE_VECTOR(input_type)
 				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
 					return "a vector of the same length as result";
@@ -305,8 +302,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_INT2FP:
 			if (IR_IS_TYPE_FP(type)) {
 				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
-			} else {
-				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+			} else if (IR_IS_TYPE_VECTOR(type)) {
 				if (!IR_IS_TYPE_VECTOR(input_type)
 				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
 					return "a vector of the same length as result";
@@ -319,8 +315,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_FP2FP:
 			if (IR_IS_TYPE_SCALAR(type)) {
 				if (!IR_IS_TYPE_FP(input_type)) return "a floating-point number";
-			} else {
-				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+			} else if (IR_IS_TYPE_VECTOR(type)) {
 				if (!IR_IS_TYPE_VECTOR(input_type)
 				 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
 					return "a vector of the same length as result";
@@ -360,19 +355,19 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			} else if (j == 2) {
 				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
 			} else if (j == 3) {
-				IR_ASSERT(IR_IS_TYPE_VECTOR(type));
-				if (IR_VECTOR_BASE_TYPE(type) != input_type
+				if (IR_IS_TYPE_VECTOR(type)
+				 && IR_VECTOR_BASE_TYPE(type) != input_type
 					/* element signedness may differ, as IR_FOLD(REPLACE(LONG_CONST, _)) allows */
-				  && (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))
-				   || !IR_IS_TYPE_INT(input_type)
-				   || ir_type_size[IR_VECTOR_BASE_TYPE(type)] != ir_type_size[input_type])) {
+				 && (!IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))
+				  || !IR_IS_TYPE_INT(input_type)
+				  || ir_type_size[IR_VECTOR_BASE_TYPE(type)] != ir_type_size[input_type])) {
 					return "a result element";
 				}
 			}
 			return NULL;
 		case IR_SPLAT:
-			IR_ASSERT(IR_IS_TYPE_VECTOR(type));
-			if (IR_VECTOR_BASE_TYPE(type) != input_type
+			if (IR_IS_TYPE_VECTOR(type)
+			 && IR_VECTOR_BASE_TYPE(type) != input_type
 			 && (IR_VECTOR_BASE_TYPE(type) != IR_I8 || input_type != IR_CHAR)) {
 				return "a result element";
 			}
