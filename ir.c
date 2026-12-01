@@ -2484,7 +2484,7 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vload_i(const ir_ctx *ctx, ir_ref ref, 
 			if (insn->op2 == var) {
 				if (insn->type == type) {
 					return ref; /* load forwarding (L2L) */
-				} else if (ir_get_type_size(insn->type) > ir_get_type_size(type)) {
+				} else if (ir_get_type_size(insn->type) == ir_get_type_size(type)) {
 					return ref; /* load forwarding with bitcast (L2L) */
 				} else if (ir_get_type_size(insn->type) > ir_get_type_size(type)
 						&& IR_IS_TYPE_INT(type) && IR_IS_TYPE_INT(insn->type)) {
