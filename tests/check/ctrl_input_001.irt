@@ -1,0 +1,16 @@
+--TEST--
+Control input must not reference data
+--CODE--
+{
+	l_1 = START(l_4);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = ADD(d_2, d_2);
+	l_4 = RETURN(d_3, d_3);
+}
+--EXPECT--
+ir_base[1].op (START) must have 1 successor (0)
+ir_base[4].op1 incorrect control order (3 instead of 1)
+ERROR: IR check failed
+ERROR: process_func error at line 7
+
+exit code = 2

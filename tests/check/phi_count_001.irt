@@ -1,0 +1,22 @@
+--TEST--
+PHI inputs must match MERGE inputs
+--CODE--
+{
+	l_1 = START(l_9);
+	bool d_2 = PARAM(l_1, "a", 1);
+	int32_t c = PARAM(l_1, "c", 2);
+	l_3 = IF(l_1, d_2);
+	l_4 = IF_TRUE(l_3);
+	l_5 = END(l_4);
+	l_6 = IF_FALSE(l_3);
+	l_7 = END(l_6);
+	l_8 = MERGE(l_5, l_7);
+	int32_t d_9 = PHI/3(l_8, c, c, c);
+	l_9 = RETURN(l_8, d_9);
+}
+--EXPECT--
+ir_base[10] inconsistent PHI inputs_count (4 != 3)
+ERROR: IR check failed
+ERROR: process_func error at line 14
+
+exit code = 2

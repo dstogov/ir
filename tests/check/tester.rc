@@ -1,0 +1,2 @@
+--ARGS--
+--check -O0 -fsyntax-only

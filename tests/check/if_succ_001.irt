@@ -1,0 +1,16 @@
+--TEST--
+IF must have two successors
+--CODE--
+{
+	l_1 = START(l_5);
+	bool d_2 = PARAM(l_1, "a", 1);
+	l_3 = IF(l_1, d_2);
+	l_4 = IF_TRUE(l_3);
+	l_5 = RETURN(l_4);
+}
+--EXPECT--
+ir_base[3].op (IF) must have 2 successors (1)
+ERROR: IR check failed
+ERROR: process_func error at line 8
+
+exit code = 2
