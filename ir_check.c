@@ -8,6 +8,15 @@
 #include "ir.h"
 #include "ir_private.h"
 
+static void ir_check_print_type(ir_type type)
+{
+	if (IR_IS_TYPE_VECTOR(type)) {
+		fprintf(stderr, "<%s*%d>", ir_type_name[IR_VECTOR_BASE_TYPE(type)], IR_VECTOR_LENGTH(type));
+	} else {
+		fprintf(stderr, "%s", ir_type_name[type]);
+	}
+}
+
 void ir_consistency_check(void)
 {
 	IR_ASSERT(IR_UNUSED == 0);
@@ -338,11 +347,11 @@ bool ir_check(const ir_ctx *ctx)
 					  || (ctx->ir_base[last_control].op == IR_ALLOCA && IR_IS_CONST_REF(ctx->ir_base[last_control].op2)))) {
 						/* When compile with -O0, STATIC_ALLOCA may be anywere */
 					} else {
-						fprintf(stderr, "ir_base[%d].op1 incorrect control order (%d insted of %d)\n", i, insn->op1, last_control);
+						fprintf(stderr, "ir_base[%d].op1 incorrect control order (%d instead of %d)\n", i, insn->op1, last_control);
 						ok = 0;
 					}
 				} else if ((ctx->flags2 & IR_LINEAR) && ctx->cfg_map[i] != ctx->cfg_map[last_bb_start]) {
-					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d insted of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
+					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d instead of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
 					ok = 0;
 				}
 				if (flags & IR_OP_FLAG_BB_END) {
@@ -363,11 +372,11 @@ bool ir_check(const ir_ctx *ctx)
 					if ((ctx->flags & IR_NO_OPT) && insn->op == IR_VAR) {
 						/* When compile with -O0, VAR may be anywere */
 					} else {
-						fprintf(stderr, "ir_base[%d].op1 incorrect pinning (%d insted of %d)\n", i, insn->op1, last_bb_start);
+						fprintf(stderr, "ir_base[%d].op1 incorrect pinning (%d instead of %d)\n", i, insn->op1, last_bb_start);
 						ok = 0;
 					}
 				} else if ((ctx->flags2 & IR_LINEAR) && ctx->cfg_map[i] != ctx->cfg_map[last_bb_start]) {
-					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d insted of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
+					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d instead of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
 					ok = 0;
 				}
 			}
@@ -460,8 +469,12 @@ bool ir_check(const ir_ctx *ctx)
 											} else if (use_insn->type == IR_ADDR && (insn->type == IR_UINTPTR_T || insn->type == IR_INTPTR_T)) {
 												break;
 											}
-											fprintf(stderr, "ir_base[%d].ops[%d] (%d) type is incompatible with result type (%d != %d)\n",
-												i, j, use, use_insn->type, insn->type);
+											fprintf(stderr, "ir_base[%d].ops[%d] (%d) type is incompatible with result type (",
+												i, j, use);
+											ir_check_print_type(use_insn->type);
+											fprintf(stderr, " != ");
+											ir_check_print_type(insn->type);
+											fprintf(stderr, ")\n");
 											ok = 0;
 										}
 										break;
