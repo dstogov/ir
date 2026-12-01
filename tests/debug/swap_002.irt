@@ -6,7 +6,7 @@
 {
 	l_1 = START(l_5);
 	int32_t x = PARAM(l_1, "x", 1);
-	uintptr_t v = PARAM(l_1, "ptr", 3);
+	uintptr_t v = PARAM(l_1, "ptr", 2);
 	int32_t z, l_3 = LOAD(l_1, v);
 	int32_t ret = AND(z, x);
 	int32_t ret2 = ADD(ret, ret);

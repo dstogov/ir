@@ -6,9 +6,9 @@ DESSA 004 (swap of coalesced virtual registers)
 func foo(int32_t, uintptr_t, uintptr_t): int32_t
 {
 	l_1 = START(l_26);
-	int32_t d_4 = PARAM(l_1, "cond", 3);
-	uintptr_t d_5 = PARAM(l_1, "x", 4);
-	uintptr_t d_6 = PARAM(l_1, "y", 5);
+	int32_t d_4 = PARAM(l_1, "cond", 1);
+	uintptr_t d_5 = PARAM(l_1, "x", 2);
+	uintptr_t d_6 = PARAM(l_1, "y", 3);
 	int32_t d_7, l_7 = LOAD(l_1, d_5);
 	int32_t d_9, l_9 = LOAD(l_7, d_6);
 	l_15 = IF(l_9, d_4);

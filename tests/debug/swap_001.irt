@@ -6,7 +6,7 @@
 {
 	l_1 = START(l_5);
 	double x = PARAM(l_1, "x", 1);
-	uintptr_t v = PARAM(l_1, "ptr", 3);
+	uintptr_t v = PARAM(l_1, "ptr", 2);
 	double z, l_3 = LOAD(l_1, v);
 	double ret = ADD(z, x);
 	l_4 = STORE(l_3, v, ret);

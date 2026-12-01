@@ -7,8 +7,8 @@ C: dead PHI with a constant input next to a live PHI with a constant input at -O
 	int32_t c_5 = 5;
 	int32_t c_7 = 7;
 	l_1 = START(l_12);
-	int32_t d_2 = PARAM(l_1, "x", 0);
-	int32_t d_3 = PARAM(l_1, "y", 1);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
 	l_4 = IF(l_1, d_2);
 	l_5 = IF_TRUE(l_4);
 	l_6 = END(l_5);

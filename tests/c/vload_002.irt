@@ -7,7 +7,7 @@
 	int32_t c_1 = 1;
 	int32_t c_2 = 2;
 	l_1 = START(l_10);
-	bool p = PARAM(l_1, "p", 0);
+	bool p = PARAM(l_1, "p", 1);
 	int32_t v = VAR(l_1, "v");
 	l_2 = VSTORE(l_1, v, c_1);
 	l_3 = IF(l_2, p);
