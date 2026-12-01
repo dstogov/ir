@@ -2676,7 +2676,8 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vstore_i(ir_ctx *ctx, ir_ref ref, ir_re
 					/* dead VSTORE */
 					return ref;
 				} else {
-					if (!guarded && insn->op == IR_VSTORE) {
+					if (!guarded && insn->op == IR_VSTORE
+					 && ir_get_type_size(ctx->ir_base[insn->op3].type) <= ir_get_type_size(ctx->ir_base[val].type)) {
 						/* the previous VSTORE is dead (there are no VLOADs) */
 						if (!ctx->use_lists) {
 							if (next) {
