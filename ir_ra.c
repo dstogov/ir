@@ -3530,8 +3530,17 @@ static ir_reg ir_try_allocate_free_reg(ir_ctx *ctx, ir_live_interval *ival, ir_l
 				ival->list_next = *active;
 				*active = ival;
 			}
-			ir_add_to_unhandled(unhandled, other);
-			IR_LOG_LSRA("      ---- Queue", other, "");
+			if (other->use_pos) {
+				split_pos = ir_first_use_pos_after(other, other->range.start,
+					IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+				if (split_pos > other->range.start && split_pos < other->end) {
+					other = ir_split_interval_at(ctx, other, split_pos);
+				}
+				ir_add_to_unhandled(unhandled, other);
+				IR_LOG_LSRA("      ---- Queue", other, "");
+			} else {
+				IR_LOG_LSRA("      ---- Finish", other, "");
+			}
 			return reg;
 		}
 	}
@@ -3823,8 +3832,17 @@ select_register:
 			IR_LOG_LSRA("    ---- Conflict with others", ival, " (all others are used before)");
 			other = ir_split_interval_at(ctx, ival, split_pos);
 			IR_LOG_LSRA("    ---- Spill", ival, "");
-			ir_add_to_unhandled(unhandled, other);
-			IR_LOG_LSRA("    ---- Queue", other, "");
+			if (other->use_pos) {
+				split_pos = ir_first_use_pos_after(other, other->range.start,
+					IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+				if (split_pos > other->range.start && split_pos < other->end) {
+					other = ir_split_interval_at(ctx, other, split_pos);
+				}
+				ir_add_to_unhandled(unhandled, other);
+				IR_LOG_LSRA("      ---- Queue", other, "");
+			} else {
+				IR_LOG_LSRA("      ---- Finish", other, "");
+			}
 			return IR_REG_NONE;
 		}
 	}
@@ -3833,21 +3851,34 @@ select_register:
 		/* spilling make a register free only for the first part of current */
 		IR_LOG_LSRA("    ---- Conflict with others", ival, " (spilling make a register free only for the first part)");
 		/* split current at optimal position before block_pos[reg] */
-		ir_live_pos split_pos = ir_last_use_pos_before(ival,  block_pos + 1,
+		ir_live_pos split_pos = ir_last_use_pos_before(ival,  block_pos,
 			IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG);
 		if (split_pos == 0) {
 			split_pos = ir_first_use_pos_after(ival, block_pos,
 				IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
-			other = ir_split_interval_at(ctx, ival, split_pos);
-			ir_add_to_unhandled(unhandled, other);
-			IR_LOG_LSRA("      ---- Queue", other, "");
+			if (split_pos < ival->end) {
+				other = ir_split_interval_at(ctx, ival, split_pos);
+				ir_add_to_unhandled(unhandled, other);
+				IR_LOG_LSRA("      ---- Queue", other, "");
+			} else {
+				IR_LOG_LSRA("      ---- Finish", other, "");
+			}
 			return IR_REG_NONE;
 		}
 		// ??? IR_ASSERT(split_pos != block_pos);
 		split_pos = ir_find_optimal_split_position(ctx, ival, split_pos, block_pos, 1);
 		other = ir_split_interval_at(ctx, ival, split_pos);
-		ir_add_to_unhandled(unhandled, other);
-		IR_LOG_LSRA("      ---- Queue", other, "");
+		if (other->use_pos) {
+			split_pos = ir_first_use_pos_after(other, other->range.start,
+				IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+			if (split_pos > other->range.start && split_pos < other->end) {
+				other = ir_split_interval_at(ctx, other, split_pos);
+			}
+			ir_add_to_unhandled(unhandled, other);
+			IR_LOG_LSRA("      ---- Queue", other, "");
+		} else {
+			IR_LOG_LSRA("      ---- Finish", other, "");
+		}
 	}
 
 	/* spill intervals that currently block reg */
@@ -3919,12 +3950,30 @@ try_next_available_register:
 					}
 					child2 = ir_split_interval_at(ctx, child, split_pos);
 					IR_LOG_LSRA("      ---- Spill", child, "");
-					ir_add_to_unhandled(unhandled, child2);
-					IR_LOG_LSRA("      ---- Queue", child2, "");
+					if (child2->use_pos) {
+						split_pos = ir_first_use_pos_after(child2, child2->range.start,
+							IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+						if (split_pos > child2->range.start && split_pos < child2->end) {
+							child2 = ir_split_interval_at(ctx, child2, split_pos);
+						}
+						ir_add_to_unhandled(unhandled, child2);
+						IR_LOG_LSRA("      ---- Queue", child2, "");
+					} else {
+						IR_LOG_LSRA("      ---- Finish", child2, "");
+					}
 				} else if (child != other) {
-					// TODO: this may cause endless loop
-					ir_add_to_unhandled(unhandled, child);
-					IR_LOG_LSRA("      ---- Queue", child, "");
+					if (child->use_pos) {
+						split_pos = ir_first_use_pos_after(child, child->range.start,
+							IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+						if (split_pos > child->range.start && split_pos < child->end) {
+							child = ir_split_interval_at(ctx, child, split_pos);
+						}
+						// TODO: this may cause endless loop
+						ir_add_to_unhandled(unhandled, child);
+						IR_LOG_LSRA("      ---- Queue", child, "");
+					} else {
+						IR_LOG_LSRA("      ---- Finish", child, "");
+					}
 				} else {
 					goto try_next_available_register;
 				}
