@@ -246,9 +246,9 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				if (type == IR_BOOL) {
 					if ((insn->op == IR_ORDERED || insn->op == IR_UNORDERED)
 					 && !IR_IS_TYPE_FP(input_type)) {
-						return "a scalar";
-					} else if (!IR_IS_TYPE_SCALAR(input_type)) {
 						return "a floating-point number";
+					} else if (!IR_IS_TYPE_SCALAR(input_type)) {
+						return "a scalar";
 					}
 				} else if (IR_IS_TYPE_VECTOR(type)) {
 					if (!IR_IS_TYPE_VECTOR(input_type)
