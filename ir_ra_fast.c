@@ -41,6 +41,7 @@ typedef struct {
 	ir_regset scratch;
 	ir_regset preserved;
 	ir_regset fixed;
+	ir_regset used;
 	ir_regset allocated;
 	ir_regset clobbered_args;
 	ir_regset clobbered[IR_SUB_REFS_COUNT];
@@ -141,18 +142,22 @@ static void _add_scratch(ir_reg_alloc_fast_data *data, ir_reg reg, int8_t start,
 	if (start < 0) {
 		/* ARGVAL support */
 		if (reg >= IR_REG_NUM) {
+			data->used = IR_REGSET_UNION(data->used, ir_scratch_regset[reg - IR_REG_NUM]);
 			data->clobbered_args = IR_REGSET_UNION(data->clobbered_args, ir_scratch_regset[reg - IR_REG_NUM]);
 		} else {
+			IR_REGSET_INCL(data->used, reg);
 			IR_REGSET_INCL(data->clobbered_args, reg);
 		}
 		start = 0;
 	}
 	IR_ASSERT(start >= 0 && end <= IR_SUB_REFS_COUNT);
 	if (reg >= IR_REG_NUM) {
+		data->used = IR_REGSET_UNION(data->used, ir_scratch_regset[reg - IR_REG_NUM]);
 		for (j = start; j < end; j++) {
 			data->clobbered[j] = IR_REGSET_UNION(data->clobbered[j], ir_scratch_regset[reg - IR_REG_NUM]);
 		}
 	} else {
+		IR_REGSET_INCL(data->used, reg);
 		for (j = start; j < end; j++) {
 			IR_REGSET_INCL(data->clobbered[j], reg);
 		}
@@ -311,19 +316,11 @@ static ir_reg _pick_free_reg(ir_ctx *ctx, ir_reg_alloc_fast_data *data, ir_type 
 
 		if (!IR_REGSET_IS_EMPTY(preferred)) {
 			reg = IR_REGSET_FIRST(preferred);
-			if (IR_REGSET_IN(data->preserved, reg)) {
-				ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-				IR_REGSET_INCL(tmp, reg);
-				ctx->used_preserved_regs = tmp;
-			}
+			IR_REGSET_INCL(data->used, reg);
 			return reg;
 		}
 		reg = IR_REGSET_FIRST(available);
-		if (IR_REGSET_IN(data->preserved, reg)) {
-			ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-			IR_REGSET_INCL(tmp, reg);
-			ctx->used_preserved_regs = tmp;
-		}
+		IR_REGSET_INCL(data->used, reg);
 		return reg;
 	}
 	return IR_REG_NONE;
@@ -358,19 +355,11 @@ static ir_reg _pick_reg(ir_ctx *ctx, ir_reg_alloc_fast_data *data, ir_type type,
 
 			if (!IR_REGSET_IS_EMPTY(available_preferred)) {
 				reg = IR_REGSET_FIRST(available_preferred);
-				if (IR_REGSET_IN(data->preserved, reg)) {
-					ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-					IR_REGSET_INCL(tmp, reg);
-					ctx->used_preserved_regs = tmp;
-				}
+				IR_REGSET_INCL(data->used, reg);
 				return reg;
 			}
 			reg = IR_REGSET_FIRST(available_unused);
-			if (IR_REGSET_IN(data->preserved, reg)) {
-				ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-				IR_REGSET_INCL(tmp, reg);
-				ctx->used_preserved_regs = tmp;
-			}
+			IR_REGSET_INCL(data->used, reg);
 			return reg;
 		}
 
@@ -630,6 +619,7 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 
 	data.scratch = IR_REGSET_DIFFERENCE(ir_scratch_regset[data.ra_data.cc->scratch_reg - IR_REG_NUM], data.fixed);
 	data.preserved = IR_REGSET_DIFFERENCE(data.ra_data.cc->preserved_regs, data.fixed);
+	data.used = IR_REGSET_EMPTY;
 	param_regs = IR_REGSET_EMPTY;
 
 	ctx->regs = ir_mem_malloc(sizeof(ir_regs) * ctx->insns_count);
@@ -1539,6 +1529,10 @@ pick:
 		ctx->ret_slot = -1;
 	}
 #endif
+
+	ctx->used_preserved_regs = IR_REGSET_UNION((ir_regset)ctx->fixed_save_regset,
+		IR_REGSET_DIFFERENCE(IR_REGSET_INTERSECTION(data.used, data.preserved),
+			(ctx->flags & IR_FUNCTION) ? (ir_regset)ctx->fixed_regset : data.preserved));
 
 	ctx->flags |= IR_NO_STACK_COMBINE;
 	ir_fix_stack_frame(ctx);

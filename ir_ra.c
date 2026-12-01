@@ -4731,6 +4731,24 @@ static void assign_regs(ir_ctx *ctx)
 		} while (ival);
 	}
 
+	/* Scracth registers */
+	for (i = 0; i < IR_REG_NUM; i++) {
+		ival = ctx->live_intervals[ctx->vregs_count + 1 + i];
+		if (ival) {
+			IR_ASSERT(i == ival->reg);
+			IR_REGSET_INCL(used_regs, i);
+		}
+	}
+
+	/* Scracth regsets */
+	for (i = IR_REG_NUM; i < IR_REG_SET_NUM; i++) {
+		ival = ctx->live_intervals[ctx->vregs_count + 1 + i];
+		if (ival) {
+			IR_ASSERT(i == ival->reg);
+			used_regs = IR_REGSET_UNION(used_regs, ir_scratch_regset[i - IR_REG_NUM]);
+		}
+	}
+
 	const ir_call_conv_dsc *cc = ((ir_reg_alloc_data*)(ctx->data))->cc;
 	if (ctx->fixed_stack_frame_size != -1) {
 		ctx->used_preserved_regs = (ir_regset)ctx->fixed_save_regset;
