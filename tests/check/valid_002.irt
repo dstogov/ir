@@ -1,7 +1,7 @@
 --TEST--
 Valid function passes the verifier after every pass
 --ARGS--
---check -O2 --save
+--verify-ir -O2 --save
 --CODE--
 {
 	l_1 = START(l_9);

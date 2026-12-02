@@ -1,2 +1,2 @@
 --ARGS--
---check -O0 -fsyntax-only
+--verify-ir -O0 -fsyntax-only

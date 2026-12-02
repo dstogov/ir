@@ -130,7 +130,7 @@ static void help(const char *cmd)
 #endif
 		"Utility Options\n"
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
-		"  --check                    - verify IR (with def->use lists) after each pass in any build, without aborting\n"
+		"  --[no-]verify-ir           - verify IR (with def->use lists) after each pass in any build, without aborting\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
 		"  --dump-size                - dump generated code size\n"
@@ -155,7 +155,7 @@ static void help(const char *cmd)
 #define IR_GDB                      (1<<9)
 
 #define IR_LOAD_ONLY                (1<<10)
-#define IR_CHECK                    (1<<11)
+#define IR_VERIFY                   (1<<11)
 
 #define IR_GEN_NATIVE               (IR_RUN|IR_DUMP_ASM|IR_DUMP_SIZE)
 #define IR_GEN_CODE                 (IR_DUMP_LLVM|IR_DUMP_C)
@@ -184,7 +184,7 @@ static void help(const char *cmd)
 static bool _check(ir_ctx *ctx, uint32_t dump)
 {
 #ifndef IR_DEBUG
-	if (!(dump & IR_CHECK)) {
+	if (!(dump & IR_VERIFY)) {
 		return 1;
 	}
 #endif
@@ -320,7 +320,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		return 0;
 	}
 
-	if (opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE|IR_CHECK))) {
+	if (opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE|IR_VERIFY))) {
 		ir_build_def_use_lists(ctx);
 		if ((dump & IR_DUMP_AFTER_USE_LISTS)
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_USE_LISTS, dump_file, func_name)) {
@@ -1424,8 +1424,10 @@ int main(int argc, char **argv)
 			dump |= IR_PERF;
 		} else if (strcmp(argv[i], "-fsyntax-only") == 0) {
 			dump |= IR_LOAD_ONLY;
-		} else if (strcmp(argv[i], "--check") == 0) {
-			dump |= IR_CHECK;
+		} else if (strcmp(argv[i], "--verify-ir") == 0) {
+			dump |= IR_VERIFY;
+		} else if (strcmp(argv[i], "--no-verify-ir") == 0) {
+			dump &= ~IR_VERIFY;
 		} else if (argv[i][0] == '-') {
 			fprintf(stderr, "ERROR: Unknown option '%s' (use --help)\n", argv[i]);
 			return 1;
