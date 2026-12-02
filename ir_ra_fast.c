@@ -857,8 +857,8 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 						ctx->rules[i] = IR_SKIPPED | IR_PARAM;
 						ctx->vregs[i] = 0;
 						continue;
-					} else if (insn->op == IR_CALL) {
-						/* unused CALL result */
+					} else if (insn->op == IR_CALL || insn->op == IR_LOAD_v || insn->op == IR_VLOAD_v) {
+						/* unused CALL result or volatile load (see ir_get_target_constraints()) */
 						ctx->vregs[i] = 0;
 					}
 

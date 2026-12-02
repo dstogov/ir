@@ -2096,6 +2096,11 @@ op2_const:
 			if (IR_IS_CONST_REF(insn->op2)) {
 				n = ir_add_const_tmp_reg(ctx, insn->op2, 2, n, constraints);
 			}
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[n] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
 			break;
 		case IR_LOAD_FP:
 			flags = IR_USE_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
@@ -2109,6 +2114,25 @@ op2_const:
 				n++;
 			}
 #endif
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[n] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
+			break;
+		case IR_VLOAD_v:
+			insn = &ctx->ir_base[ref];
+			if (ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+#if IR_X86_I64
+				if (insn->type == IR_I64 || insn->type == IR_U64) {
+					/* both halves are read into one 32-bit register (see ir_emit_vload()) */
+					constraints->tmp_regs[0] = IR_TMP_REG(0, IR_U32, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				} else
+#endif
+				constraints->tmp_regs[0] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n = 1;
+			}
 			break;
 		case IR_STORE_FP:
 			flags = IR_OP2_MUST_BE_IN_REG | IR_OP3_MUST_BE_IN_REG;
@@ -2461,6 +2485,11 @@ get_arg_hints:
 				constraints->tmp_regs[0] = IR_TMP_REG(3, IR_ADDR, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 				n = 1;
 			}
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[n] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
 			break;
 		case IR_TLS_STORE:
 			insn = &ctx->ir_base[ref];
@@ -2674,6 +2703,11 @@ get_arg_hints:
 					/* Base and Index registers used for LOAD inferes with at least one of the result registers */
 					flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS;
 				}
+			}
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed (see ir_emit_load_int()) */
+				constraints->tmp_regs[0] = IR_TMP_REG(0, IR_U32, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n = 1;
 			}
 			break;
 		case IR_RETURN_I64:
@@ -3432,6 +3466,12 @@ static void ir_match_fuse_load(ir_ctx *ctx, ir_ref ref, ir_ref root)
 			return;
 		}
 #endif
+		if ((ctx->ir_base[ref].op == IR_LOAD_v || ctx->ir_base[ref].op == IR_VLOAD_v)
+		 && !(ctx->flags & IR_OPT_CODEGEN)) {
+			/* without IR_OPT_CODEGEN (-O0) dead instructions are removed only by the register allocator,
+			 * and a volatile load fused into a dead instruction wouldn't be performed */
+			return;
+		}
 		if (ctx->use_lists[ref].count == 2
 		 && !ir_match_has_mem_deps(ctx, ref, root)) {
 			ir_ref addr_ref = ctx->ir_base[ref].op2;
@@ -3463,6 +3503,10 @@ static bool ir_match_try_fuse_load(ir_ctx *ctx, ir_ref ref, ir_ref root)
 			return 0;
 		}
 #endif
+		if ((insn->op == IR_LOAD_v || insn->op == IR_VLOAD_v) && !(ctx->flags & IR_OPT_CODEGEN)) {
+			/* see ir_match_fuse_load() */
+			return 0;
+		}
 		if (ctx->use_lists[ref].count == 2
 		 && !ir_match_has_mem_deps(ctx, ref, root)) {
 			ir_ref addr_ref = ctx->ir_base[ref].op2;
@@ -4915,11 +4959,12 @@ store_int:
 			}
 			return insn->op;
 		case IR_VLOAD:
-		case IR_VLOAD_v:
 			if (ctx->use_lists[ref].count == 1) {
 				/* dead load */
 				return IR_NOP | IR_SKIPPED;
 			}
+			IR_FALLTHROUGH;
+		case IR_VLOAD_v:
 #if IR_X86_I64
 			if (insn->type == IR_I64 || insn->type == IR_U64) {
 				return IR_TWO_REGS | insn->op;
@@ -4927,11 +4972,12 @@ store_int:
 #endif
 			return insn->op;
 		case IR_LOAD:
-		case IR_LOAD_v:
 			if (ctx->use_lists[ref].count == 1) {
 				/* dead load */
 				return IR_NOP | IR_SKIPPED;
 			}
+			IR_FALLTHROUGH;
+		case IR_LOAD_v:
 			if (ctx->ir_base[insn->op2].op == IR_TLS_ADDR && ir_may_fuse_tls_addr(ctx, insn->op2)) {
 				ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_TLS_ADDR;
 				return IR_TLS_LOAD;
@@ -12136,6 +12182,12 @@ static void ir_emit_vload(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_mem mem_hi = IR_MEM_I64_HI(mem);
 		ir_reg def_reg_hi = IR_REG_I64_HI(def_reg);
 
+		if (ctx->vregs[def] <= 0) {
+			/* unused VLOAD_v: both halves are read into one temporary register */
+			ir_emit_load_mem_int(ctx, IR_U32, def_reg, mem);
+			ir_emit_load_mem_int(ctx, IR_U32, def_reg, mem_hi);
+			return;
+		}
 		def_reg = IR_REG_I64_LO(def_reg);
 		ir_emit_load_mem_int(ctx, IR_U32, def_reg, mem);
 		ir_emit_load_mem_int(ctx, IR_U32, def_reg_hi, mem_hi);
@@ -12269,6 +12321,12 @@ static void ir_emit_load_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_mem mem_hi = IR_MEM_I64_HI(mem);
 		ir_reg def_reg_hi = IR_REG_I64_HI(def_reg);
 
+		if (ctx->vregs[def] <= 0) {
+			/* unused LOAD_v: both halves are read into one temporary register */
+			ir_emit_load_mem_int(ctx, IR_U32, def_reg, mem);
+			ir_emit_load_mem_int(ctx, IR_U32, def_reg, mem_hi);
+			return;
+		}
 		def_reg = IR_REG_I64_LO(def_reg);
 		if (IR_MEM_BASE(mem) != def_reg && IR_MEM_INDEX(mem) != def_reg) {
 			ir_emit_load_mem_int(ctx, IR_U32, def_reg, mem);

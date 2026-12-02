@@ -1,0 +1,77 @@
+--TEST--
+Unused volatile loads are performed
+--ARGS--
+-O1 -S
+--CODE--
+func load_v(uintptr_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t x, l_2 = LOAD_v(l_1, p);
+	l_3 = RETURN(l_2, c_0);
+}
+func load_v_fp(uintptr_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	double x, l_2 = LOAD_v(l_1, p);
+	l_3 = RETURN(l_2, c_0);
+}
+func load_v_dead_use(uintptr_t): int32_t
+{
+	int32_t c_0 = 0;
+	int32_t c_1 = 1;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t x, l_2 = LOAD_v(l_1, p);
+	int32_t y = ADD(x, c_1);
+	l_3 = RETURN(l_2, c_0);
+}
+func vload_v(int32_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_4);
+	int32_t a = PARAM(l_1, "a", 1);
+	int32_t v = VAR(l_1, "v");
+	l_2 = VSTORE(l_1, v, a);
+	int32_t x, l_3 = VLOAD_v(l_2, v);
+	l_4 = RETURN(l_3, c_0);
+}
+func load(uintptr_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t x, l_2 = LOAD(l_1, p);
+	l_3 = RETURN(l_2, c_0);
+}
+--EXPECT--
+load_v:
+	ldr w1, [x0]
+	mov w0, wzr
+	ret
+
+load_v_fp:
+	ldr d0, [x0]
+	mov w0, wzr
+	ret
+
+load_v_dead_use:
+	ldr w1, [x0]
+	mov w0, wzr
+	ret
+
+vload_v:
+	sub sp, sp, #0x10
+	str w0, [sp]
+	ldr w0, [sp]
+	mov w0, wzr
+	add sp, sp, #0x10
+	ret
+
+load:
+	mov w0, wzr
+	ret
+
