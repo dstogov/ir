@@ -2030,7 +2030,7 @@ op2_const:
 			flags = IR_USE_MUST_BE_IN_REG | IR_OP1_SHOULD_BE_IN_REG | IR_OP2_SHOULD_BE_IN_REG | IR_OP3_SHOULD_BE_IN_REG;
 			if (!(ctx->mflags & IR_X86_AVX)) {
 				insn = &ctx->ir_base[ref];
-				if (!IR_IS_CONST_REF(insn->op3) || ctx->vregs[insn->op3] > 0) {
+				if (!IR_IS_CONST_REF(insn->op3) && ctx->vregs[insn->op3] > 0) {
 					/* def_reg can't be the same as op3_reg */
 					flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS;
 				}
