@@ -1,0 +1,33 @@
+--TEST--
+A variable-size ALLOCA probes the new stack pages and keeps the values live across the probe
+--CODE--
+func var_alloca(uintptr_t, int32_t): int32_t
+{
+	int32_t c_1 = 1;
+	l_1 = START(l_5);
+	uintptr_t n = PARAM(l_1, "n", 1);
+	int32_t x = PARAM(l_1, "x", 2);
+	int32_t r = ADD(x, c_1);
+	uintptr_t p, l_2 = ALLOCA(l_1, n, 16);
+	l_3 = STORE(l_2, p, x);
+	int32_t y, l_4 = LOAD(l_3, p);
+	int32_t s = ADD(y, r);
+	l_5 = RETURN(l_4, s);
+}
+func main(): int32_t
+{
+	uintptr_t c_t = func var_alloca(uintptr_t, int32_t): int32_t;
+	uintptr_t c_p = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_f = "%d %d\n";
+	uintptr_t c_small = 16;
+	uintptr_t c_large = 200000;
+	int32_t c_5 = 5;
+	int32_t c_0 = 0;
+	l_1 = START(l_5);
+	int32_t d_1, l_2 = CALL/2(l_1, c_t, c_small, c_5);
+	int32_t d_2, l_3 = CALL/2(l_2, c_t, c_large, c_5);
+	int32_t d_3, l_4 = CALL/3(l_3, c_p, c_f, d_1, d_2);
+	l_5 = RETURN(l_4, c_0);
+}
+--EXPECT--
+11 11

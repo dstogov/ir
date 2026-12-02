@@ -2429,9 +2429,9 @@ get_arg_hints:
 #ifdef _WIN32
 		case IR_ALLOCA:
 			insn = &ctx->ir_base[ref];
-			if (IR_IS_CONST_REF(insn->op2)
-			 && IR_ALIGNED_SIZE(ctx->ir_base[insn->op2].val.i32, 16) >= WIN_CHKSTK_LIMIT) {
-				/* ir_stack_alloca() passes the size to __chkstk in RAX */
+			if (!IR_IS_CONST_REF(insn->op2) ||
+			    IR_ALIGNED_SIZE(ctx->ir_base[insn->op2].val.i32, 16) >= WIN_CHKSTK_LIMIT) {
+				/* the size is passed to __chkstk in RAX (see ir_emit_chkstk()) */
 				constraints->tmp_regs[0] = IR_SCRATCH_REG(IR_REG_RAX, IR_USE_SUB_REF, IR_DEF_SUB_REF);
 				n = 1;
 # ifdef _WIN64
@@ -7011,43 +7011,49 @@ static void ir_rodata(ir_ctx *ctx)
 	}
 }
 
+#ifdef _WIN32
+/* Allocates RAX bytes on the stack. __chkstk touches the new stack pages in order. */
+static void ir_emit_chkstk(ir_ctx *ctx)
+{
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+	void *addr = __chkstk;
+
+# ifdef _WIN64
+	if (IR_MAY_USE_32BIT_ADDR(ctx->code_buffer, addr)) {
+		|	call aword &addr
+	} else {
+		uint32_t addr_hi = (uintptr_t)addr >> 32;
+		uint32_t addr_lo = (uintptr_t)addr & 0xffffffff;
+
+		if (!data->chkstk_addr) {
+			data->chkstk_addr = 1;
+			ir_rodata(ctx);
+			|.align 8
+			|->chkstk_addr:
+			|	.dword addr_lo, addr_hi
+			|.code
+		}
+		|	call aword [->chkstk_addr]
+	}
+	|	sub Ra(IR_REG_RSP), Ra(IR_REG_RAX)
+# else
+	/* _chkstk moves ESP itself */
+	|	call aword &addr
+# endif
+}
+#endif
+
 static void ir_stack_alloca(ir_ctx *ctx, int32_t size)
 {
 	ir_backend_data *data = ctx->data;
 	dasm_State **Dst = &data->dasm_state;
 
 #ifdef _WIN32
-# ifdef _WIN64
 	if (size >= WIN_CHKSTK_LIMIT) {
-		void *addr = __chkstk;
-		if (IR_MAY_USE_32BIT_ADDR(ctx->code_buffer, addr)) {
-			|	mov Ra(IR_REG_RAX), size
-			|	call aword &addr
-			|	sub Ra(IR_REG_RSP), Ra(IR_REG_RAX)
-		} else {
-			uint32_t addr_hi = (uintptr_t)addr >> 32;
-			uint32_t addr_lo = (uintptr_t)addr & 0xffffffff;
-
-			if (!data->chkstk_addr) {
-				data->chkstk_addr = 1;
-				ir_rodata(ctx);
-				|.align 8
-				|->chkstk_addr:
-				|	.dword addr_lo, addr_hi
-				|.code
-			}
-			|	mov Ra(IR_REG_RAX), size
-			|	call aword [->chkstk_addr]
-			|	sub Ra(IR_REG_RSP), Ra(IR_REG_RAX)
-		}
-	} else
-# else
-	if (size >= WIN_CHKSTK_LIMIT) {
-		void *addr = __chkstk;
 		|	mov Ra(IR_REG_RAX), size
-		|	call aword &addr
+		ir_emit_chkstk(ctx);
 	} else
-# endif
 #endif
 	{
 		|	sub Ra(IR_REG_RSP), size
@@ -12652,6 +12658,11 @@ static void ir_emit_alloca(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		int32_t alignment = 16;
 		ir_reg op2_reg = ctx->regs[def][2];
 		ir_type type = ctx->ir_base[insn->op2].type;
+#ifdef _WIN32
+		ir_reg size_reg = IR_REG_RAX; /* for __chkstk */
+#else
+		ir_reg size_reg = def_reg;
+#endif
 
 		IR_ASSERT(ctx->flags & IR_FUNCTION);
 		IR_ASSERT(ctx->flags & IR_USE_FRAME_POINTER);
@@ -12660,17 +12671,21 @@ static void ir_emit_alloca(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			op2_reg = IR_REG_NUM(op2_reg);
 			ir_emit_load(ctx, type, op2_reg, insn->op2);
 		}
-		if (def_reg != op2_reg) {
+		if (size_reg != op2_reg) {
 			if (op2_reg != IR_REG_NONE) {
-				ir_emit_mov(ctx, type, def_reg, op2_reg);
+				ir_emit_mov(ctx, type, size_reg, op2_reg);
 			} else {
-				ir_emit_load(ctx, type, def_reg, insn->op2);
+				ir_emit_load(ctx, type, size_reg, insn->op2);
 			}
 		}
 
-		|	ASM_REG_IMM_OP add, IR_ADDR, def_reg, (alignment-1)
-		|	ASM_REG_IMM_OP and, IR_ADDR, def_reg, ~(alignment-1)
-		|	ASM_REG_REG_OP sub, IR_ADDR, IR_REG_RSP, def_reg
+		|	ASM_REG_IMM_OP add, IR_ADDR, size_reg, (alignment-1)
+		|	ASM_REG_IMM_OP and, IR_ADDR, size_reg, ~(alignment-1)
+#ifdef _WIN32
+		ir_emit_chkstk(ctx);
+#else
+		|	ASM_REG_REG_OP sub, IR_ADDR, IR_REG_RSP, size_reg
+#endif
 	}
 	if (def_reg != IR_REG_NONE) {
 		|	mov Ra(def_reg), Ra(IR_REG_RSP)
