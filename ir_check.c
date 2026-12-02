@@ -449,6 +449,28 @@ static bool ir_check_input(const ir_ctx *ctx, ir_ref i, const ir_insn *insn, int
 	return 1;
 }
 
+static bool ir_check_terminators(const ir_ctx *ctx)
+{
+	ir_ref ref, count = 0;
+
+	for (ref = ctx->ir_base[1].op1; ref; ref = ctx->ir_base[ref].op3) {
+		if (ref < 0 || ref >= ctx->insns_count) {
+			fprintf(stderr, "ir_base[1].op1 terminator list reference (%d) is out of range\n", ref);
+			return 0;
+		}
+		if (ctx->ir_base[ref].op >= IR_LAST_OP
+		 || !(ir_op_flags[ctx->ir_base[ref].op] & IR_OP_FLAG_TERMINATOR)) {
+			fprintf(stderr, "ir_base[1].op1 terminator list reference (%d) must be a terminator\n", ref);
+			return 0;
+		}
+		if (++count >= ctx->insns_count) {
+			fprintf(stderr, "ir_base[1].op1 terminator list is cyclic\n");
+			return 0;
+		}
+	}
+	return 1;
+}
+
 bool ir_check(const ir_ctx *ctx)
 {
 	ir_ref i, j, n, *p, use;
@@ -463,6 +485,8 @@ bool ir_check(const ir_ctx *ctx)
 	if (ctx->insns_count < 2 || ctx->ir_base[1].op != IR_START) {
 		fprintf(stderr, "ir_base[1].op invalid opcode (%d)\n",
 			(ctx->insns_count < 2) ? IR_NOP : ctx->ir_base[1].op);
+		ok = 0;
+	} else if (!ir_check_terminators(ctx)) {
 		ok = 0;
 	}
 

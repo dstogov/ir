@@ -1,0 +1,14 @@
+--TEST--
+Reject a cyclic START terminator list
+--CODE--
+{
+	l_1 = START(l_3);
+	uintptr_t d_2 = PARAM(l_1, "p", 1);
+	l_3 = IJMP(l_1, d_2, l_3);
+}
+--EXPECT--
+ir_base[1].op1 terminator list is cyclic
+ERROR: IR check failed
+ERROR: function compilation failed at line 6
+
+exit code = 2
