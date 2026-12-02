@@ -1,0 +1,14 @@
+--TEST--
+--no-verify-ir skips the verifier
+--ARGS--
+--verify-ir --no-verify-ir -O0 -fsyntax-only
+--CODE--
+{
+	l_1 = START(l_5);
+	bool d_2 = PARAM(l_1, "a", 1);
+	l_3 = IF(l_1, d_2);
+	l_4 = IF_TRUE(l_3);
+	l_5 = RETURN(l_4);
+}
+--EXPECT--
+

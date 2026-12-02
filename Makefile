@@ -23,7 +23,7 @@ LDFLAGS   += -ldl
 endif
 
 ifeq (debug, $(BUILD))
- override CFLAGS += -O0 -g -DIR_DEBUG=1
+ override CFLAGS += -O0 -g -DIR_DEBUG=1 -DIR_CHECK_NO_ABORT
  override BUILD_CFLAGS += -O2 -g -DIR_DEBUG=1
  MINILUA_CFLAGS = -O0 -g
 else ifeq (release, $(BUILD))
