@@ -6720,18 +6720,31 @@ static ir_mem ir_fuse_addr(ir_ctx *ctx, ir_ref root, ir_ref ref)
 
 	if (offset_insn) {
 		ir_insn *addr_insn = &ctx->ir_base[offset_insn->op2];
+		int32_t disp;
 
 		if (IR_IS_SYM_CONST(addr_insn->op)) {
 			void *addr = ir_sym_val(ctx, addr_insn);
 			IR_ASSERT(sizeof(void*) != 8 || IR_IS_SIGNED_32BIT((intptr_t)addr));
-			offset += (int32_t)(intptr_t)(addr);
+			disp = (int32_t)(intptr_t)(addr);
+		} else if (offset_insn->op == IR_SUB) {
+			disp = -addr_insn->val.i32;
 		} else {
-			if (offset_insn->op == IR_SUB) {
-				offset -= addr_insn->val.i32;
-			} else {
-				offset += addr_insn->val.i32;
-			}
+			disp = addr_insn->val.i32;
 		}
+
+#ifdef IR_TARGET_X64
+		long_offset = (intptr_t)offset + (intptr_t)disp;
+		if (UNEXPECTED(!IR_IS_SIGNED_32BIT(long_offset))) {
+			/* The stack offset of a fixed ALLOCA pushed the displacement out of disp32 */
+			IR_ASSERT(0 && "fused offset is too large");
+			ctx->status = IR_ERROR_FUSION;
+			offset = 0;
+		}
+		offset = (int32_t)long_offset;
+#else
+		/* On 32-bit x86 the displacement wraps around, as the address does */
+		offset = (int32_t)((uint32_t)offset + (uint32_t)disp);
+#endif
 	}
 
 	if (base_reg_ref) {
