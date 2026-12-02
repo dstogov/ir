@@ -862,16 +862,24 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 {
 	ir_ref from;
 	ir_mem tmp_spill_slot;
-	ir_type type;
-	int32_t to = root;
+	ir_type type, root_type;
+	ir_reg root_tmp;
+	int32_t to = root, last;
 
 	IR_MEM_VAL(tmp_spill_slot) = 0;
 	IR_ASSERT(!IR_IS_CONST_REF(to));
 	from = pred[to];
-	type = types[from];
 	IR_ASSERT(!IR_IS_CONST_REF(from));
 	IR_ASSERT(from != to);
 	IR_ASSERT(loc[from] == from);
+
+	/* The value of the root goes to the location whose source is the root, so the type
+	 * of that copy selects the temporary register. Other copies may have other types. */
+	last = from;
+	while (pred[last] != root) {
+		last = pred[last];
+	}
+	type = root_type = types[last];
 
 #if IR_DEBUG
 	if (ctx->debug_flags & IR_DEBUG_DESSA) {
@@ -903,6 +911,7 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 #endif
 		IR_ASSERT(tmp_reg != IR_REG_NONE);
 		IR_ASSERT(tmp_reg >= IR_REG_GP_FIRST && tmp_reg <= IR_REG_GP_LAST);
+		root_tmp = tmp_reg;
 		loc[to] = tmp_reg;
 		DESSA_LOG_EX("MOVE", to, "->", tmp_reg, type, "breake cycle, move root into TMP");
 		if (to < IR_REG_NUM) {
@@ -925,6 +934,7 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 #endif
 		IR_ASSERT(tmp_fp_reg != IR_REG_NONE);
 		IR_ASSERT(tmp_fp_reg >= IR_REG_FP_FIRST && tmp_fp_reg <= IR_REG_FP_LAST);
+		root_tmp = tmp_fp_reg;
 		loc[to] = tmp_fp_reg;
 		DESSA_LOG_EX("MOVE", to, "->", tmp_fp_reg, type, "break cycle, move into TMP");
 		if (to < IR_REG_NUM) {
@@ -947,11 +957,11 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 		if (to >= IR_REG_NUM && r >= IR_REG_NUM) {
 			ir_reg tmp = IR_IS_TYPE_INT(type) ?  tmp_reg : tmp_fp_reg;
 
-			if (!IR_MEM_VAL(tmp_spill_slot)) {
-				/* Free a register, saving it in a temporary spill slot */
-				DESSA_LOG_EX("MOVE", tmp, "->", DESSA_STACK, type, "free TMP");
+			if (tmp == root_tmp && !IR_MEM_VAL(tmp_spill_slot)) {
+				/* Free the register that holds the value of the root, saving it in a temporary spill slot */
+				DESSA_LOG_EX("MOVE", tmp, "->", DESSA_STACK, root_type, "free TMP");
 				tmp_spill_slot = IR_MEM_BO(IR_REG_STACK_POINTER, -16);
-				ir_emit_store_mem(ctx, type, tmp_spill_slot, tmp);
+				ir_emit_store_mem(ctx, root_type, tmp_spill_slot, tmp);
 			}
 			ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg);
 		} else {
@@ -962,11 +972,11 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 		to = from;
 	}
 
-	type = types[to];
+	IR_ASSERT(to == last);
+	type = root_type;
 	if (IR_MEM_VAL(tmp_spill_slot)) {
-		ir_reg reg = IR_IS_TYPE_INT(type) ? tmp_reg : tmp_fp_reg;
-		DESSA_LOG_EX("MOVE", DESSA_STACK, "->", reg, type, "restore TMP");
-		ir_emit_load_mem(ctx, type, reg, tmp_spill_slot);
+		DESSA_LOG_EX("MOVE", DESSA_STACK, "->", root_tmp, type, "restore TMP");
+		ir_emit_load_mem(ctx, type, root_tmp, tmp_spill_slot);
 	}
 	ir_emit_dessa_move(ctx, mem_slots, type, to, loc[from], IR_REG_NONE, IR_REG_NONE);
 	ir_bitset_excl(todo, to);

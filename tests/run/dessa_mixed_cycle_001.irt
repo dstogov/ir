@@ -1,0 +1,152 @@
+--TEST--
+DESSA: a cycle whose copies have different types must keep the root in a temporary of its class
+--CODE--
+func g(double, uint64_t): double
+{
+	uint64_t c_1 = 65535;
+	l_1 = START(l_7);
+	double d_2 = PARAM(l_1, "x", 1);
+	uint64_t d_3 = PARAM(l_1, "y", 2);
+	uint64_t d_4 = AND(d_3, c_1);
+	double d_5 = INT2FP(d_4);
+	double d_6 = ADD(d_2, d_5);
+	l_7 = RETURN(l_1, d_6);
+}
+func test(double, uint64_t, bool): uint64_t
+{
+	uintptr_t c_1 = func g(double, uint64_t): double;
+	uint64_t c_2 = 154325702054563568;
+	double c_3 = 2.375;
+	uint64_t c_4 = 299006047730716914;
+	uint64_t c_5 = 371346220568793587;
+	uint64_t c_6 = 443686393406870260;
+	double c_7 = 6.375;
+	double c_8 = 7.375;
+	uint64_t c_9 = 660706911921100279;
+	double c_10 = 9.375;
+	uint64_t c_11 = 805387257597253625;
+	uint64_t c_12 = 877727430435330298;
+	uint64_t c_13 = 950067603273406971;
+	double c_14 = 13.375;
+	double c_15 = 14.375;
+	double c_16 = 15.375;
+	double c_17 = 16.375;
+	double c_18 = 17.375;
+	uint64_t c_19 = 1384108640301867009;
+	double c_20 = 19.375;
+	uint64_t c_21 = 1528788985978020355;
+	uint64_t c_22 = 1601129158816097028;
+	uint64_t c_23 = 1673469331654173701;
+	double c_24 = 23.375;
+	double c_25 = 24.375;
+	double c_26 = 25.375;
+	double c_27 = 26.375;
+	double c_28 = 27.375;
+	uint32_t c_29 = 28;
+	uint32_t c_30 = 2596069104;
+	float c_31 = 30.625;
+	float c_32 = 31.625;
+	l_1 = START(l_85);
+	double d_a = PARAM(l_1, "a", 1);
+	uint64_t d_b = PARAM(l_1, "b", 2);
+	bool d_flag = PARAM(l_1, "flag", 3);
+	uint64_t d_2 = ADD(d_b, c_2);
+	double d_3 = ADD(d_a, c_3);
+	uint64_t d_4 = ADD(d_b, c_4);
+	uint64_t d_5 = ADD(d_b, c_5);
+	uint64_t d_6 = ADD(d_b, c_6);
+	double d_7 = ADD(d_a, c_7);
+	double d_8 = ADD(d_a, c_8);
+	l_9 = IF(l_1, d_flag);
+	l_10 = IF_TRUE(l_9);
+	uint64_t d_11 = MUL(d_b, c_9);
+	double d_12 = MUL(d_a, c_10);
+	uint64_t d_13 = SUB(d_b, c_11);
+	uint64_t d_14 = XOR(d_b, c_12);
+	uint64_t d_15 = MUL(d_b, c_13);
+	double d_16 = MUL(d_a, c_14);
+	double d_17 = MUL(d_a, c_15);
+	double d_18 = SUB(d_a, c_16);
+	double d_19 = SUB(d_a, c_17);
+	double d_20 = SUB(d_a, c_18);
+	double d_21, l_22 = CALL/2(l_10, c_1, d_a, d_b);
+	double d_23 = ADD(d_21, d_18);
+	double d_24 = ADD(d_23, d_19);
+	double d_25 = ADD(d_24, d_20);
+	l_26 = END(l_22);
+	l_27 = IF_FALSE(l_9);
+	uint64_t d_28 = MUL(d_b, c_19);
+	double d_29 = MUL(d_a, c_20);
+	uint64_t d_30 = MUL(d_b, c_21);
+	uint64_t d_31 = MUL(d_b, c_22);
+	uint64_t d_32 = XOR(d_b, c_23);
+	double d_33 = MUL(d_a, c_24);
+	double d_34 = MUL(d_a, c_25);
+	double d_35 = SUB(d_a, c_26);
+	double d_36 = SUB(d_a, c_27);
+	double d_37 = SUB(d_a, c_28);
+	double d_38, l_39 = CALL/2(l_27, c_1, d_a, d_b);
+	double d_40 = ADD(d_38, d_35);
+	double d_41 = ADD(d_40, d_36);
+	double d_42 = ADD(d_41, d_37);
+	l_43 = END(l_39);
+	l_44 = MERGE(l_26, l_43);
+	uint32_t d_45 = PHI(l_44, c_29, c_30);
+	float d_46 = PHI(l_44, c_31, c_32);
+	uint64_t d_47 = PHI(l_44, d_11, d_2);
+	uint64_t d_48 = PHI(l_44, d_2, d_28);
+	double d_49 = PHI(l_44, d_12, d_3);
+	double d_50 = PHI(l_44, d_3, d_29);
+	uint64_t d_51 = PHI(l_44, d_13, d_4);
+	uint64_t d_52 = PHI(l_44, d_4, d_30);
+	uint64_t d_53 = PHI(l_44, d_14, d_5);
+	uint64_t d_54 = PHI(l_44, d_5, d_31);
+	uint64_t d_55 = PHI(l_44, d_15, d_6);
+	uint64_t d_56 = PHI(l_44, d_6, d_32);
+	double d_57 = PHI(l_44, d_16, d_7);
+	double d_58 = PHI(l_44, d_7, d_33);
+	double d_59 = PHI(l_44, d_17, d_8);
+	double d_60 = PHI(l_44, d_8, d_34);
+	double d_61 = PHI(l_44, d_25, d_42);
+	double d_62 = ADD(d_a, d_49);
+	double d_63 = ADD(d_62, d_50);
+	double d_64 = ADD(d_63, d_57);
+	double d_65 = ADD(d_64, d_58);
+	double d_66 = ADD(d_65, d_59);
+	double d_67 = ADD(d_66, d_60);
+	double d_68 = ADD(d_67, d_61);
+	double d_69, l_70 = CALL/2(l_44, c_1, d_68, d_b);
+	uint64_t d_71 = XOR(d_56, d_48);
+	uint64_t d_72 = ADD(d_71, d_55);
+	uint32_t d_73 = BITCAST(d_46);
+	uint64_t d_74 = ZEXT(d_73);
+	uint64_t d_75 = ADD(d_72, d_74);
+	uint64_t d_76 = ADD(d_75, d_52);
+	uint64_t d_77 = XOR(d_76, d_53);
+	uint64_t d_78 = ADD(d_77, d_51);
+	uint64_t d_79 = BITCAST(d_69);
+	uint64_t d_80 = ADD(d_78, d_79);
+	uint64_t d_81 = ZEXT(d_45);
+	uint64_t d_82 = XOR(d_80, d_81);
+	uint64_t d_83 = XOR(d_82, d_54);
+	uint64_t d_84 = XOR(d_83, d_47);
+	l_85 = RETURN(l_70, d_84);
+}
+func main(): int32_t
+{
+	int32_t c_1 = 0;
+	uintptr_t c_2 = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_3 = func test(double, uint64_t, bool): uint64_t;
+	uintptr_t c_4 = "%llx %llx\n";
+	double c_5 = 2.5;
+	uint64_t c_6 = 1311768467463790320;
+	bool c_7 = 1;
+	bool c_8 = 0;
+	l_1 = START(l_5);
+	uint64_t d_2, l_2 = CALL/3(l_1, c_3, c_5, c_6, c_7);
+	uint64_t d_3, l_3 = CALL/3(l_2, c_3, c_5, c_6, c_8);
+	int32_t d_4, l_4 = CALL/3(l_3, c_2, c_4, d_2, d_3);
+	l_5 = RETURN(l_4, c_1);
+}
+--EXPECT--
+544730960ff9a75c 75cb9058b9a26aec
