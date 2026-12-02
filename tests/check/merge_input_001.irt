@@ -11,6 +11,6 @@ MERGE inputs must be BB_END
 ir_base[1].op (START) must have 1 successor (2)
 ir_base[3].ops[2] reference (1) must be BB_END
 ERROR: IR check failed
-ERROR: process_func error at line 7
+ERROR: function compilation failed at line 7
 
 exit code = 2

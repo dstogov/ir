@@ -11,6 +11,6 @@ VSTORE target must be VAR
 --EXPECT--
 ir_base[3].op2 must be 'VAR' (PARAM)
 ERROR: IR check failed
-ERROR: process_func error at line 8
+ERROR: function compilation failed at line 8
 
 exit code = 2

@@ -1526,7 +1526,7 @@ _yy_state_13:
 						}
 						bool ok = loader->func_process(loader, &ctx, name);
 						ir_free(&ctx);
-						if (!ok) yy_error("process_func error");
+						if (!ok) yy_error_str("function compilation failed for", name);
 					} else {
 						yy_error_sym("unexpected", sym);
 					}
@@ -1543,7 +1543,7 @@ _yy_state_13:
 		sym = parse_ir_func(sym, &p);
 		bool ok = loader->func_process(loader, &ctx, NULL);
 		ir_free(&ctx);
-		if (!ok) yy_error("process_func error");
+		if (!ok) yy_error("function compilation failed");
 	} else {
 		yy_error_sym("unexpected", sym);
 	}

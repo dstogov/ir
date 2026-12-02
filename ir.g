@@ -463,7 +463,7 @@ ir(ir_loader *loader):
 					}
 					{bool ok = loader->func_process(loader, &ctx, name);}
 					{ir_free(&ctx);}
-					{if (!ok) yy_error("process_func error");}
+					{if (!ok) yy_error_str("function compilation failed for", name);}
 				)
 			)
 		)+
@@ -473,7 +473,7 @@ ir(ir_loader *loader):
 		ir_func(&p)
 		{bool ok = loader->func_process(loader, &ctx, NULL);}
 		{ir_free(&ctx);}
-		{if (!ok) yy_error("process_func error");}
+		{if (!ok) yy_error("function compilation failed");}
 	)
 ;
 

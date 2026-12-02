@@ -11,6 +11,6 @@ PARAM number must match its position
 --EXPECT--
 ir_base[3].op3 PARAM number (3) doesn't match its position
 ERROR: IR check failed
-ERROR: process_func error at line 8
+ERROR: function compilation failed at line 8
 
 exit code = 2

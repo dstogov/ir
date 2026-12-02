@@ -10,6 +10,6 @@ AND result must be integer
 --EXPECT--
 ir_base[3].type must be integer or vector (instruction AND)
 ERROR: IR check failed
-ERROR: process_func error at line 7
+ERROR: function compilation failed at line 7
 
 exit code = 2

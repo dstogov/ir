@@ -11,6 +11,6 @@ Control input must not reference data
 ir_base[1].op (START) must have 1 successor (0)
 ir_base[4].op1 incorrect control order (3 instead of 1)
 ERROR: IR check failed
-ERROR: process_func error at line 7
+ERROR: function compilation failed at line 7
 
 exit code = 2

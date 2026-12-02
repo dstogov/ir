@@ -17,6 +17,6 @@ PHI inputs must match MERGE inputs
 --EXPECT--
 ir_base[10] inconsistent PHI inputs_count (4 != 3)
 ERROR: IR check failed
-ERROR: process_func error at line 14
+ERROR: function compilation failed at line 14
 
 exit code = 2

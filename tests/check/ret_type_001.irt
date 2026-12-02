@@ -15,6 +15,6 @@ All RETURNs must agree on return type
 --EXPECT--
 ir_base[7].type incompatible return type
 ERROR: IR check failed
-ERROR: process_func error at line 12
+ERROR: function compilation failed at line 12
 
 exit code = 2

@@ -11,6 +11,6 @@ Operand type must match result type
 --EXPECT--
 ir_base[4].ops[2] (3) type is incompatible with result type (I64 != I32)
 ERROR: IR check failed
-ERROR: process_func error at line 8
+ERROR: function compilation failed at line 8
 
 exit code = 2

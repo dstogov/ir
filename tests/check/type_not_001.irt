@@ -10,6 +10,6 @@ NOT result must be bool or integer
 --EXPECT--
 ir_base[3].type must be bool, integer or vector (instruction NOT)
 ERROR: IR check failed
-ERROR: process_func error at line 7
+ERROR: function compilation failed at line 7
 
 exit code = 2

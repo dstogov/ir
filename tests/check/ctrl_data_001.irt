@@ -11,6 +11,6 @@ Data operand must not reference control
 ir_base[3].ops[1] reference (1) must be DATA
 ir_base[3].ops[1] (1) type is incompatible with result type (void != I32)
 ERROR: IR check failed
-ERROR: process_func error at line 7
+ERROR: function compilation failed at line 7
 
 exit code = 2

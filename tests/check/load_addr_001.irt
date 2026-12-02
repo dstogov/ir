@@ -10,6 +10,6 @@ LOAD address must be ADDR type
 --EXPECT--
 ir_base[3].op2 must have ADDR type (I16)
 ERROR: IR check failed
-ERROR: process_func error at line 7
+ERROR: function compilation failed at line 7
 
 exit code = 2
