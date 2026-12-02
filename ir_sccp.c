@@ -3714,7 +3714,7 @@ static ir_ref ir_iter_optimize_condition(ir_ctx *ctx, ir_ref control, ir_ref con
 
 	if (condition_insn->op == IR_SHL && IR_IS_CONST_REF(condition_insn->op1)) {
 		ir_insn *val_insn = &ctx->ir_base[condition_insn->op1];
-		if (!IR_IS_SYM_CONST(val_insn->op) && val_insn->val.u64 == 1) {
+		if (!IR_IS_SYM_CONST(val_insn->op) && val_insn->val.u64 == 1 && ir_type_size[condition_insn->type] >= 4) {
 			return IR_TRUE;
 		}
 	} else if (condition_insn->op == IR_SHR
@@ -3769,10 +3769,10 @@ static ir_ref ir_iter_optimize_condition(ir_ctx *ctx, ir_ref control, ir_ref con
 
 		switch (ir_type_size[condition_insn->type]) {
 			case 1:
-				val.u64 = (uint8_t)((uint8_t)((uint8_t)(-1) << ((uint8_t)c2 & 7)) >> ((uint8_t)c1 & 7));
+				val.u64 = (uint8_t)((uint8_t)((uint32_t)0xff << (c2 & 0x1f)) >> (c1 & 0x1f));
 				break;
 			case 2:
-				val.u64 = (uint16_t)((uint16_t)((uint16_t)(-1) << ((uint16_t)c2 & 0xf)) >> ((uint16_t)c1 & 0xf));
+				val.u64 = (uint16_t)((uint16_t)((uint32_t)0xffff << (c2 & 0x1f)) >> (c1 & 0x1f));
 				break;
 			case 4:
 				val.u64 = (uint32_t)((uint32_t)((uint32_t)(-1) << ((uint32_t)c2 & 0x1f)) >> ((uint32_t)c1 & 0x1f));
