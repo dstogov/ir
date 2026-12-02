@@ -181,11 +181,8 @@ static void help(const char *cmd)
 
 #define IR_UNKNOWN_SIZE             1
 
-static bool _check(ir_ctx *ctx, uint32_t dump)
+static bool _check(ir_ctx *ctx)
 {
-	if (!(dump & IR_VERIFY)) {
-		return 1;
-	}
 	if (!ir_check(ctx)) {
 		fprintf(stderr, "ERROR: IR check failed\n");
 		return 0;
@@ -326,7 +323,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		}
 	}
 
-	if (!_check(ctx, dump)) return 0;
+	if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 	if (dump & IR_LOAD_ONLY) {
 		return 1;
@@ -338,7 +335,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_CFG, dump_file, func_name)) {
 			return 0;
 		}
-		if (!_check(ctx, dump)) return 0;
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		ir_build_dominators_tree(ctx);
 		if ((dump & IR_DUMP_AFTER_DOM)
@@ -353,7 +350,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_MEM2SSA, dump_file, func_name)) {
 			return 0;
 		}
-		if (!_check(ctx, dump)) return 0;
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	/* Global Optimization */
@@ -363,7 +360,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_SCCP, dump_file, func_name)) {
 			return 0;
 		}
-		if (!_check(ctx, dump)) return 0;
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	if ((opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE))) && !ctx->cfg_blocks) {
@@ -372,7 +369,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_CFG, dump_file, func_name)) {
 			return 0;
 		}
-		if (!_check(ctx, dump)) return 0;
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		if (opt_level > 0) {
 			ir_build_dominators_tree(ctx);
@@ -396,14 +393,14 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_GCM, dump_file, func_name)) {
 			return 0;
 		}
-		if (!_check(ctx, dump)) return 0;
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		ir_schedule(ctx);
 		if ((dump & IR_DUMP_AFTER_SCHEDULING)
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_SCHEDULING, dump_file, func_name)) {
 			return 0;
 		}
-		if (!_check(ctx, dump)) return 0;
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	if (dump & IR_GEN_NATIVE) {
@@ -460,7 +457,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		return 0;
 	}
 
-	if (!_check(ctx, dump)) return 0;
+	if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 	return 1;
 }
