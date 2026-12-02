@@ -1012,7 +1012,7 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 					IR_REGSET_INCL(data.clobbered[IR_LOAD_SUB_REF], reg);
 				}
 
-				if (input > 0) {
+				if (input > 0 && IR_OPND_KIND(ir_op_flags[insn->op], j) == IR_OPND_DATA) {
 					if (ctx->vregs[input] > 0) {
 						ir_live_interval *ival = ctx->live_intervals[ctx->vregs[input]];
 
