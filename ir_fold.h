@@ -3314,12 +3314,22 @@ IR_FOLD(GE(ABS, C_I8))
 IR_FOLD(GE(ABS, C_I16))
 IR_FOLD(GE(ABS, C_I32))
 IR_FOLD(GE(ABS, C_I64))
-IR_FOLD(GE(ABS, C_FLOAT))
-IR_FOLD(GE(ABS, C_DOUBLE))
 {
 	if (op2_insn->val.u64 == 0) {
 		/* abs() >= 0 => true (abs(INT_MIN) is UB, so this optimization may change the result) */
 		IR_FOLD_COPY(IR_TRUE);
+	}
+	IR_FOLD_NEXT;
+}
+
+IR_FOLD(GE(ABS, C_FLOAT))
+IR_FOLD(GE(ABS, C_DOUBLE))
+{
+	if (op2_insn->val.u64 == 0) {
+		/* abs(x) >= 0.0 => !isnan(x) */
+		opt = IR_OPT(IR_ORDERED, IR_BOOL);
+		op1 = op2 = op1_insn->op1;
+		IR_FOLD_RESTART;
 	}
 	IR_FOLD_NEXT;
 }
