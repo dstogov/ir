@@ -10,7 +10,7 @@ SWITCH 001
 	int32_t c_6 = 3;
 	int32_t c_7 = 4;
 	l_1 = START(l_16);
-	int32_t d_2 = PARAM(l_1, "z", 0);
+	int32_t d_2 = PARAM(l_1, "z", 1);
 	l_4 = SWITCH(l_1, d_2);
 	l_5 = CASE_VAL(l_4, c_4);
 	int32_t x_1 = COPY(c_4);

@@ -10,7 +10,7 @@
 	uintptr_t c_4 = 0x1;
 	uintptr_t c_5 = 0xbad;
 	l_1 = START(l_15);
-	uintptr_t d_2 = PARAM(l_1, "ptr", 0);
+	uintptr_t d_2 = PARAM(l_1, "ptr", 1);
 	uintptr_t d_3, l_3 = LOAD(l_1, d_2);
 	uintptr_t d_4 = AND(d_3, c_4);
 	l_5 = IF(l_3, d_4);

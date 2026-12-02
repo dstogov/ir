@@ -11,9 +11,9 @@ DESSA 003
 	int32_t c_4 = 1;
 	int32_t c_12 = 12;
 	l_1 = START(l_11);
-	int32_t x0 = PARAM(l_1, "x", 0);
-	int32_t y1 = PARAM(l_1, "y", 1);
-	int32_t cond = PARAM(l_1, "z", 2);
+	int32_t x0 = PARAM(l_1, "x", 1);
+	int32_t y1 = PARAM(l_1, "y", 2);
+	int32_t cond = PARAM(l_1, "z", 3);
 	int32_t x1 = DIV(x0, c_12);
 	l_3 = END(l_1);
 	l_4 = LOOP_BEGIN(l_3, l_9);

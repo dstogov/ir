@@ -12,7 +12,7 @@ SWITCH 003
 	int64_t c_6 = 8589935594;
 	int64_t c_7 = 8589934595;
 	l_1 = START(l_16);
-	int64_t d_2 = PARAM(l_1, "z", 0);
+	int64_t d_2 = PARAM(l_1, "z", 1);
 	l_4 = SWITCH(l_1, d_2);
 	l_5 = CASE_VAL(l_4, c_4);
 	int64_t x_1 = COPY(c_4);

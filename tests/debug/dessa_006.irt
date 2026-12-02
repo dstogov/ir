@@ -73,16 +73,16 @@ test:
 	nop
 .L1:
 	xorl %ebx, %ebx
-	movsd (%rsp), %xmm0
-	movsd %xmm0, 8(%rsp)
-	movsd 0x10(%rsp), %xmm0
-	movsd %xmm0, (%rsp)
-	movsd 0x18(%rsp), %xmm0
-	movsd %xmm0, 0x10(%rsp)
-	movsd 0x20(%rsp), %xmm0
-	movsd %xmm0, 0x18(%rsp)
-	movsd (%rsp), %xmm0
-	movsd %xmm0, 0x20(%rsp)
+	movsd (%rsp), %xmm1
+	movsd %xmm1, 8(%rsp)
+	movsd 0x10(%rsp), %xmm1
+	movsd %xmm1, (%rsp)
+	movsd 0x18(%rsp), %xmm1
+	movsd %xmm1, 0x10(%rsp)
+	movsd 0x20(%rsp), %xmm1
+	movsd %xmm1, 0x18(%rsp)
+	movsd (%rsp), %xmm1
+	movsd %xmm1, 0x20(%rsp)
 .L2:
 	leaq .L4(%rip), %rdi
 	xorl %eax, %eax

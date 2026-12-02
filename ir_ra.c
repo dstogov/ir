@@ -946,6 +946,8 @@ int ir_compute_live_ranges(ir_ctx *ctx)
 								/* Input is the same as "op1" */
 								use_pos = IR_LOAD_LIVE_POS_FROM_REF(ref);
 							}
+						} else if ((def_flags & IR_CALL_WITH_ARGS) && j > 2) {
+							use_pos = IR_LOAD_LIVE_POS_FROM_REF(ref);
 						}
 						if (!ir_bitset_in(live, v)) {
 							/* live.add(opd) */
@@ -1688,6 +1690,8 @@ int ir_compute_live_ranges(ir_ctx *ctx)
 								/* Input is the same as "op1" */
 								use_pos = IR_LOAD_LIVE_POS_FROM_REF(ref);
 							}
+						} else if ((def_flags & IR_CALL_WITH_ARGS) && j > 2) {
+							use_pos = IR_LOAD_LIVE_POS_FROM_REF(ref);
 						}
 						if (!IS_LIVE_IN_BLOCK(v, b)) {
 							/* live.add(opd) */
@@ -3526,8 +3530,17 @@ static ir_reg ir_try_allocate_free_reg(ir_ctx *ctx, ir_live_interval *ival, ir_l
 				ival->list_next = *active;
 				*active = ival;
 			}
-			ir_add_to_unhandled(unhandled, other);
-			IR_LOG_LSRA("      ---- Queue", other, "");
+			if (other->use_pos) {
+				split_pos = ir_first_use_pos_after(other, other->range.start,
+					IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+				if (split_pos > other->range.start && split_pos < other->end) {
+					other = ir_split_interval_at(ctx, other, split_pos);
+				}
+				ir_add_to_unhandled(unhandled, other);
+				IR_LOG_LSRA("      ---- Queue", other, "");
+			} else {
+				IR_LOG_LSRA("      ---- Finish", other, "");
+			}
 			return reg;
 		}
 	}
@@ -3819,8 +3832,17 @@ select_register:
 			IR_LOG_LSRA("    ---- Conflict with others", ival, " (all others are used before)");
 			other = ir_split_interval_at(ctx, ival, split_pos);
 			IR_LOG_LSRA("    ---- Spill", ival, "");
-			ir_add_to_unhandled(unhandled, other);
-			IR_LOG_LSRA("    ---- Queue", other, "");
+			if (other->use_pos) {
+				split_pos = ir_first_use_pos_after(other, other->range.start,
+					IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+				if (split_pos > other->range.start && split_pos < other->end) {
+					other = ir_split_interval_at(ctx, other, split_pos);
+				}
+				ir_add_to_unhandled(unhandled, other);
+				IR_LOG_LSRA("      ---- Queue", other, "");
+			} else {
+				IR_LOG_LSRA("      ---- Finish", other, "");
+			}
 			return IR_REG_NONE;
 		}
 	}
@@ -3829,21 +3851,34 @@ select_register:
 		/* spilling make a register free only for the first part of current */
 		IR_LOG_LSRA("    ---- Conflict with others", ival, " (spilling make a register free only for the first part)");
 		/* split current at optimal position before block_pos[reg] */
-		ir_live_pos split_pos = ir_last_use_pos_before(ival,  block_pos + 1,
+		ir_live_pos split_pos = ir_last_use_pos_before(ival,  block_pos,
 			IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG);
 		if (split_pos == 0) {
 			split_pos = ir_first_use_pos_after(ival, block_pos,
 				IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
-			other = ir_split_interval_at(ctx, ival, split_pos);
-			ir_add_to_unhandled(unhandled, other);
-			IR_LOG_LSRA("      ---- Queue", other, "");
+			if (split_pos < ival->end) {
+				other = ir_split_interval_at(ctx, ival, split_pos);
+				ir_add_to_unhandled(unhandled, other);
+				IR_LOG_LSRA("      ---- Queue", other, "");
+			} else {
+				IR_LOG_LSRA("      ---- Finish", other, "");
+			}
 			return IR_REG_NONE;
 		}
 		// ??? IR_ASSERT(split_pos != block_pos);
 		split_pos = ir_find_optimal_split_position(ctx, ival, split_pos, block_pos, 1);
 		other = ir_split_interval_at(ctx, ival, split_pos);
-		ir_add_to_unhandled(unhandled, other);
-		IR_LOG_LSRA("      ---- Queue", other, "");
+		if (other->use_pos) {
+			split_pos = ir_first_use_pos_after(other, other->range.start,
+				IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+			if (split_pos > other->range.start && split_pos < other->end) {
+				other = ir_split_interval_at(ctx, other, split_pos);
+			}
+			ir_add_to_unhandled(unhandled, other);
+			IR_LOG_LSRA("      ---- Queue", other, "");
+		} else {
+			IR_LOG_LSRA("      ---- Finish", other, "");
+		}
 	}
 
 	/* spill intervals that currently block reg */
@@ -3915,12 +3950,30 @@ try_next_available_register:
 					}
 					child2 = ir_split_interval_at(ctx, child, split_pos);
 					IR_LOG_LSRA("      ---- Spill", child, "");
-					ir_add_to_unhandled(unhandled, child2);
-					IR_LOG_LSRA("      ---- Queue", child2, "");
+					if (child2->use_pos) {
+						split_pos = ir_first_use_pos_after(child2, child2->range.start,
+							IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+						if (split_pos > child2->range.start && split_pos < child2->end) {
+							child2 = ir_split_interval_at(ctx, child2, split_pos);
+						}
+						ir_add_to_unhandled(unhandled, child2);
+						IR_LOG_LSRA("      ---- Queue", child2, "");
+					} else {
+						IR_LOG_LSRA("      ---- Finish", child2, "");
+					}
 				} else if (child != other) {
-					// TODO: this may cause endless loop
-					ir_add_to_unhandled(unhandled, child);
-					IR_LOG_LSRA("      ---- Queue", child, "");
+					if (child->use_pos) {
+						split_pos = ir_first_use_pos_after(child, child->range.start,
+							IR_USE_MUST_BE_IN_REG | IR_USE_SHOULD_BE_IN_REG) - 1;
+						if (split_pos > child->range.start && split_pos < child->end) {
+							child = ir_split_interval_at(ctx, child, split_pos);
+						}
+						// TODO: this may cause endless loop
+						ir_add_to_unhandled(unhandled, child);
+						IR_LOG_LSRA("      ---- Queue", child, "");
+					} else {
+						IR_LOG_LSRA("      ---- Finish", child, "");
+					}
 				} else {
 					goto try_next_available_register;
 				}
@@ -4676,6 +4729,24 @@ static void assign_regs(ir_ctx *ctx)
 			ir_set_alocated_tmp_reg(ctx, ival->tmp_ref, ival->tmp_op_num, reg);
 			ival = ival->next;
 		} while (ival);
+	}
+
+	/* Scracth registers */
+	for (i = 0; i < IR_REG_NUM; i++) {
+		ival = ctx->live_intervals[ctx->vregs_count + 1 + i];
+		if (ival) {
+			IR_ASSERT(i == ival->reg);
+			IR_REGSET_INCL(used_regs, i);
+		}
+	}
+
+	/* Scracth regsets */
+	for (i = IR_REG_NUM; i < IR_REG_SET_NUM; i++) {
+		ival = ctx->live_intervals[ctx->vregs_count + 1 + i];
+		if (ival) {
+			IR_ASSERT(i == ival->reg);
+			used_regs = IR_REGSET_UNION(used_regs, ir_scratch_regset[i - IR_REG_NUM]);
+		}
 	}
 
 	const ir_call_conv_dsc *cc = ((ir_reg_alloc_data*)(ctx->data))->cc;
