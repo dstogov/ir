@@ -22,6 +22,18 @@
 #include "ir_private.h"
 
 typedef struct {
+	uint8_t type;
+	int8_t  start;
+	int8_t  end;
+	int8_t  hint;
+	int8_t  flags;
+	ir_ref  root;
+	ir_ref  ref;
+	ir_ref  op;
+	ir_ref  def;
+} ir_reg_info;
+
+typedef struct {
 	ir_reg_alloc_data ra_data;
 	ir_block *bb;
 	int32_t  num;
@@ -29,6 +41,7 @@ typedef struct {
 	ir_regset scratch;
 	ir_regset preserved;
 	ir_regset fixed;
+	ir_regset used;
 	ir_regset allocated;
 	ir_regset clobbered_args;
 	ir_regset clobbered[IR_SUB_REFS_COUNT];
@@ -38,17 +51,7 @@ typedef struct {
 		ir_ref use;
 		ir_ref op;
 	} state[IR_REG_NUM];
-	struct {
-		uint8_t type;
-		int8_t  start;
-		int8_t  end;
-		int8_t  hint;
-		int8_t  flags;
-		ir_ref  root;
-		ir_ref  ref;
-		ir_ref  op;
-		ir_ref  def;
-	} regs[32], tmp_regs[32];
+	ir_reg_info regs[32], tmp_regs[32];
 } ir_reg_alloc_fast_data;
 
 #ifdef IR_DEBUG
@@ -139,18 +142,22 @@ static void _add_scratch(ir_reg_alloc_fast_data *data, ir_reg reg, int8_t start,
 	if (start < 0) {
 		/* ARGVAL support */
 		if (reg >= IR_REG_NUM) {
+			data->used = IR_REGSET_UNION(data->used, ir_scratch_regset[reg - IR_REG_NUM]);
 			data->clobbered_args = IR_REGSET_UNION(data->clobbered_args, ir_scratch_regset[reg - IR_REG_NUM]);
 		} else {
+			IR_REGSET_INCL(data->used, reg);
 			IR_REGSET_INCL(data->clobbered_args, reg);
 		}
 		start = 0;
 	}
 	IR_ASSERT(start >= 0 && end <= IR_SUB_REFS_COUNT);
 	if (reg >= IR_REG_NUM) {
+		data->used = IR_REGSET_UNION(data->used, ir_scratch_regset[reg - IR_REG_NUM]);
 		for (j = start; j < end; j++) {
 			data->clobbered[j] = IR_REGSET_UNION(data->clobbered[j], ir_scratch_regset[reg - IR_REG_NUM]);
 		}
 	} else {
+		IR_REGSET_INCL(data->used, reg);
 		for (j = start; j < end; j++) {
 			IR_REGSET_INCL(data->clobbered[j], reg);
 		}
@@ -309,19 +316,11 @@ static ir_reg _pick_free_reg(ir_ctx *ctx, ir_reg_alloc_fast_data *data, ir_type 
 
 		if (!IR_REGSET_IS_EMPTY(preferred)) {
 			reg = IR_REGSET_FIRST(preferred);
-			if (IR_REGSET_IN(data->preserved, reg)) {
-				ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-				IR_REGSET_INCL(tmp, reg);
-				ctx->used_preserved_regs = tmp;
-			}
+			IR_REGSET_INCL(data->used, reg);
 			return reg;
 		}
 		reg = IR_REGSET_FIRST(available);
-		if (IR_REGSET_IN(data->preserved, reg)) {
-			ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-			IR_REGSET_INCL(tmp, reg);
-			ctx->used_preserved_regs = tmp;
-		}
+		IR_REGSET_INCL(data->used, reg);
 		return reg;
 	}
 	return IR_REG_NONE;
@@ -356,19 +355,11 @@ static ir_reg _pick_reg(ir_ctx *ctx, ir_reg_alloc_fast_data *data, ir_type type,
 
 			if (!IR_REGSET_IS_EMPTY(available_preferred)) {
 				reg = IR_REGSET_FIRST(available_preferred);
-				if (IR_REGSET_IN(data->preserved, reg)) {
-					ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-					IR_REGSET_INCL(tmp, reg);
-					ctx->used_preserved_regs = tmp;
-				}
+				IR_REGSET_INCL(data->used, reg);
 				return reg;
 			}
 			reg = IR_REGSET_FIRST(available_unused);
-			if (IR_REGSET_IN(data->preserved, reg)) {
-				ir_regset tmp = (ir_regset)ctx->used_preserved_regs;
-				IR_REGSET_INCL(tmp, reg);
-				ctx->used_preserved_regs = tmp;
-			}
+			IR_REGSET_INCL(data->used, reg);
 			return reg;
 		}
 
@@ -443,6 +434,27 @@ static bool _may_coalesce(ir_ctx *ctx, ir_ref input, ir_ref def)
 {
 	/* Coalescing of values connected trough PHI requires global live range analyzes */
 	return 0;
+}
+
+static void _sort_input_regs(ir_reg_alloc_fast_data *data)
+{
+	/* insert sort */
+	int i, n = data->num;
+
+	for (i = 1; i < n; i++) {
+		int8_t pos = data->regs[i].end;
+
+		if (pos < data->regs[i-1].end) {
+			int j = i - 1;
+			ir_reg_info tmp = data->regs[i];
+
+			do {
+				data->regs[j + 1] = data->regs[j];
+				j--;
+			} while (j >= 0 && pos < data->regs[j].end);
+			data->regs[j + 1] = tmp;
+		}
+	}
 }
 
 static void ir_add_fusion_data(ir_ctx *ctx, ir_ref ref, ir_ref input, ir_reg_alloc_fast_data *data, ir_ref start)
@@ -540,6 +552,41 @@ static void ir_add_fusion_data(ir_ctx *ctx, ir_ref ref, ir_ref input, ir_reg_all
 	}
 }
 
+/* _pick_reg() evicted "reg" to get a temporary register for the DESSA moves. Let these moves
+ * read every PHI input that was in "reg" from its spill slot. Only PHIs of the same register
+ * class are affected: other uses of the MERGE aren't DESSA moves, and on 32-bit x86 a register
+ * pair is encoded as "lo | (hi << 3)", which may look like an FP register. */
+static void _clear_evicted_phi_inputs(ir_ctx *ctx, ir_use_list *use_list, ir_ref k, ir_reg reg, bool fp)
+{
+	ir_ref n = use_list->count, *p = ctx->use_edges + use_list->refs;
+
+	for (; n > 0; p++, n--) {
+		ir_ref use = *p;
+		ir_insn *insn = &ctx->ir_base[use];
+		ir_reg old_reg;
+
+		if (insn->op != IR_PHI || IR_IS_TYPE_INT(insn->type) == fp) {
+			continue;
+		}
+		old_reg = ir_get_alocated_reg(ctx, use, k);
+		if (old_reg == IR_REG_NONE) {
+			continue;
+		}
+#if IR_X86_I64
+		if (insn->type == IR_I64 || insn->type == IR_U64) {
+			if (IR_REG_I64_LO(old_reg) == reg || IR_REG_I64_HI(old_reg) == reg) {
+				ir_set_alocated_reg(ctx, use, k, IR_REG_NONE);
+			}
+			continue;
+		}
+#endif
+		/* _evict_reg() may have marked the input with IR_REG_SPILL_LOAD */
+		if (IR_REG_NUM(old_reg) == reg) {
+			ir_set_alocated_reg(ctx, use, k, IR_REG_NONE);
+		}
+	}
+}
+
 int ir_reg_alloc_fast(ir_ctx *ctx)
 {
 	uint32_t b;
@@ -572,6 +619,7 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 
 	data.scratch = IR_REGSET_DIFFERENCE(ir_scratch_regset[data.ra_data.cc->scratch_reg - IR_REG_NUM], data.fixed);
 	data.preserved = IR_REGSET_DIFFERENCE(data.ra_data.cc->preserved_regs, data.fixed);
+	data.used = IR_REGSET_EMPTY;
 	param_regs = IR_REGSET_EMPTY;
 
 	ctx->regs = ir_mem_malloc(sizeof(ir_regs) * ctx->insns_count);
@@ -741,23 +789,7 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 				reg = _pick_free_reg(ctx, &data, IR_I32, 0, 0);
 				if (reg == IR_REG_NONE) {
 					reg = _pick_reg(ctx, &data, IR_I32, IR_REGSET_EMPTY, IR_USE_MUST_BE_IN_REG, 0, 0);
-					/* clear the assignment of the evicted register(s) */
-					n = use_list->count;
-					for (p = ctx->use_edges + use_list->refs; n > 0; p++, n--) {
-						ir_ref use = *p;
-						ir_reg old_reg = ir_get_alocated_reg(ctx, use, k);
-						if (old_reg == reg) {
-							ir_set_alocated_reg(ctx, use, k, IR_REG_NONE);
-						}
-#if IR_X86_I64
-						if (old_reg != IR_REG_NONE
-						 && (ctx->ir_base[use].type == IR_I64 || ctx->ir_base[use].type == IR_U64)) {
-							if (IR_REG_I64_LO(old_reg) == reg || IR_REG_I64_HI(old_reg) == reg) {
-								ir_set_alocated_reg(ctx, use, k, IR_REG_NONE);
-							}
-						}
-#endif
-					}
+					_clear_evicted_phi_inputs(ctx, use_list, k, reg, 0);
 				}
 				ctx->regs[bb->end][0] = reg;
 			}
@@ -765,15 +797,7 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 				reg = _pick_free_reg(ctx, &data, IR_DOUBLE, 0, 0);
 				if (reg == IR_REG_NONE) {
 					reg = _pick_reg(ctx, &data, IR_DOUBLE, IR_REGSET_EMPTY, IR_USE_MUST_BE_IN_REG, 0, 0);
-					/* clear the assignment of the evicted register */
-					n = use_list->count;
-					for (p = ctx->use_edges + use_list->refs; n > 0; p++, n--) {
-						ir_ref use = *p;
-						ir_reg old_reg = ir_get_alocated_reg(ctx, use, k);
-						if (old_reg == reg) {
-							ir_set_alocated_reg(ctx, use, k, IR_REG_NONE);
-						}
-					}
+					_clear_evicted_phi_inputs(ctx, use_list, k, reg, 1);
 				}
 				ctx->regs[bb->end][1] = reg;
 			}
@@ -1026,6 +1050,8 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 								/* Input is the same as "op1" */
 								use_pos = IR_LOAD_SUB_REF;
 							}
+						} else if ((def_flags & IR_CALL_WITH_ARGS) && j > 2) {
+							use_pos = IR_LOAD_SUB_REF;
 						}
 						_add_reg(&data, ctx->ir_base[input].type, IR_LOAD_SUB_REF, use_pos, reg, use_flags,
 							IR_UNUSED, i, j, input);
@@ -1037,6 +1063,11 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 						}
 					}
 				}
+			}
+
+			if ((def_flags & IR_CALL_WITH_ARGS) && !IR_IS_CONST_REF(insn->op2)) {
+				/* stable sort according to "end" pos */
+				_sort_input_regs(&data);
 			}
 
 			/* allocate output register */
@@ -1264,7 +1295,7 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 			}
 
 			/* allocate input registers */
-			for (j = 0; j < data.num; j++) {
+			for (j = data.num - 1; j >= 0; j--) {
 				ir_regset used = data.clobbered_args;
 				ir_live_interval *ival;
 
@@ -1287,22 +1318,15 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 						if (reg_lo != IR_REG_NONE && reg_hi != IR_REG_NONE) {
 							IR_ASSERT(data.state[reg_lo].def == data.regs[j].def);
 							IR_ASSERT(data.state[reg_hi].def == data.regs[j].def);
-							if ((data.state[reg_lo].root == 0 && data.state[reg_lo].use == i)
-							 || data.state[reg_lo].root == i) {
-								/* keep previous operand of the same instraction as "last use" */
-								break;
-							} else {
-								/* update "last use" */
-								IR_ASSERT(!IR_REGSET_IN(used, reg_lo) && !IR_REGSET_IN(used, ival->reg_hi));
-								data.state[reg_lo].root = data.regs[j].root;
-								data.state[reg_lo].use = data.regs[j].ref;
-								data.state[reg_lo].op = data.regs[j].op;
-								data.state[reg_hi].root = data.regs[j].root;
-								data.state[reg_hi].use = data.regs[j].ref;
-								data.state[reg_hi].op = data.regs[j].op;
-								reg = IR_REG_I64_PAIR(reg_lo, reg_hi);
-								break;
-							}
+							/* update "last use" */
+							data.state[reg_lo].root = data.regs[j].root;
+							data.state[reg_lo].use = data.regs[j].ref;
+							data.state[reg_lo].op = data.regs[j].op;
+							data.state[reg_hi].root = data.regs[j].root;
+							data.state[reg_hi].use = data.regs[j].ref;
+							data.state[reg_hi].op = data.regs[j].op;
+							reg = IR_REG_I64_PAIR(reg_lo, reg_hi);
+							break;
 						}
 
 						/* try fixed register hint */
@@ -1400,18 +1424,11 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 					/* reuse previously allocated registers if possible */
 					if (reg != IR_REG_NONE) {
 						IR_ASSERT(data.state[reg].def == data.regs[j].def);
-						if ((data.state[reg].root == 0 && data.state[reg].use == i)
-						 || data.state[reg].root == i) {
-							/* keep previous operand of the same instraction as "last use" */
-							break;
-						} else {
-							/* update "last use" */
-							IR_ASSERT(!IR_REGSET_IN(used, reg));
-							data.state[reg].root = data.regs[j].root;
-							data.state[reg].use = data.regs[j].ref;
-							data.state[reg].op = data.regs[j].op;
-							break;
-						}
+						/* update "last use" */
+						data.state[reg].root = data.regs[j].root;
+						data.state[reg].use = data.regs[j].ref;
+						data.state[reg].op = data.regs[j].op;
+						break;
 					}
 
 					reg = data.regs[j].hint;
@@ -1512,6 +1529,10 @@ pick:
 		ctx->ret_slot = -1;
 	}
 #endif
+
+	ctx->used_preserved_regs = IR_REGSET_UNION((ir_regset)ctx->fixed_save_regset,
+		IR_REGSET_DIFFERENCE(IR_REGSET_INTERSECTION(data.used, data.preserved),
+			(ctx->flags & IR_FUNCTION) ? (ir_regset)ctx->fixed_regset : data.preserved));
 
 	ctx->flags |= IR_NO_STACK_COMBINE;
 	ir_fix_stack_frame(ctx);

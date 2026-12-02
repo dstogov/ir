@@ -14,8 +14,8 @@ Test
 	double c_8 = 16;
 	int32_t c_9 = 1000;
 	l_1 = START(l_35);
-	double d_2 = PARAM(l_1, "x", 0);
-	double d_3 = PARAM(l_1, "y", 1);
+	double d_2 = PARAM(l_1, "x", 1);
+	double d_3 = PARAM(l_1, "y", 2);
 	double d_5 = SUB(d_3, c_4);
 	l_10 = END(l_1);
 	l_11 = LOOP_BEGIN(l_10, l_37);
@@ -55,8 +55,8 @@ Test
 	double c_8 = 16;
 	int32_t c_9 = 1000;
 	l_1 = START(l_22);
-	double d_2 = PARAM(l_1, "x", 0);
-	double d_3 = PARAM(l_1, "y", 1);
+	double d_2 = PARAM(l_1, "x", 1);
+	double d_3 = PARAM(l_1, "y", 2);
 	double d_4 = SUB(d_3, c_4);
 	l_5 = END(l_1);
 	l_6 = LOOP_BEGIN(l_5, l_29);

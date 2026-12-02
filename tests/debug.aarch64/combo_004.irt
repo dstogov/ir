@@ -11,8 +11,8 @@ Combo 004
 	int32_t i_1 = 1;
 	int32_t i_2 = 2;
 	ll_1 = START(ll_16);                     
-	bool cond = PARAM(ll_1, "cond", 0);
-	int32_t ret = PARAM(ll_1, "ret", 1);
+	bool cond = PARAM(ll_1, "cond", 1);
+	int32_t ret = PARAM(ll_1, "ret", 2);
 	int32_t x_0 = COPY(i_1);
 	ll_2 = END(ll_1);
 	ll_3 = LOOP_BEGIN(ll_2, ll_12);

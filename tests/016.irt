@@ -10,7 +10,7 @@
 	int32_t c_4 = 1;
 	int32_t c_5 = 2;
 	l_1 = START(l_20);
-	bool d_2 = PARAM(l_1, "cond", 0);
+	bool d_2 = PARAM(l_1, "cond", 1);
 	int32_t d_3 = COPY(c_4);
 	l_4 = END(l_1);
 	l_5 = LOOP_BEGIN(l_4, l_18);
@@ -37,7 +37,7 @@
 	bool c_3 = 1;
 	int32_t c_4 = 1;
 	l_1 = START(l_9); # USE_LIST(2)=[00002, 00003];
-	bool d_2 = PARAM(l_1, "cond", 0); # USE_LIST(1)=[00005];
+	bool d_2 = PARAM(l_1, "cond", 1); # USE_LIST(1)=[00005];
 	l_3 = END(l_1); # USE_LIST(1)=[00004];
 	l_4 = LOOP_BEGIN(l_3, l_7); # USE_LIST(1)=[00005];
 	l_5 = IF(l_4, d_2); # USE_LIST(2)=[00006, 00008];

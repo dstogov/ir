@@ -9,7 +9,7 @@ func @check_float(float): int32_t
 	int32_t c_2 = 4;
 	int32_t c_3 = 8;
 	l_1 = START(l_17);
-	float d_2 = PARAM(l_1, "x", 0);
+	float d_2 = PARAM(l_1, "x", 1);
 	bool d_3 = ULT(d_2, d_2);
 	bool d_4 = UGT(d_2, d_2);
 	bool d_5 = ULE(d_2, d_2);
@@ -32,7 +32,7 @@ func @check_double(double): int32_t
 	int32_t c_2 = 4;
 	int32_t c_3 = 8;
 	l_1 = START(l_17);
-	double d_2 = PARAM(l_1, "x", 0);
+	double d_2 = PARAM(l_1, "x", 1);
 	bool d_3 = ULT(d_2, d_2);
 	bool d_4 = UGT(d_2, d_2);
 	bool d_5 = ULE(d_2, d_2);
@@ -55,7 +55,7 @@ func @check_uint32_t(uint32_t): int32_t
 	int32_t c_2 = 4;
 	int32_t c_3 = 8;
 	l_1 = START(l_17);
-	uint32_t d_2 = PARAM(l_1, "x", 0);
+	uint32_t d_2 = PARAM(l_1, "x", 1);
 	bool d_3 = ULT(d_2, d_2);
 	bool d_4 = UGT(d_2, d_2);
 	bool d_5 = ULE(d_2, d_2);
@@ -78,7 +78,7 @@ func @check_uintptr_t(uintptr_t): int32_t
 	int32_t c_2 = 4;
 	int32_t c_3 = 8;
 	l_1 = START(l_17);
-	uintptr_t d_2 = PARAM(l_1, "x", 0);
+	uintptr_t d_2 = PARAM(l_1, "x", 1);
 	bool d_3 = ULT(d_2, d_2);
 	bool d_4 = UGT(d_2, d_2);
 	bool d_5 = ULE(d_2, d_2);

@@ -10,16 +10,16 @@ Fig -O0
 	int32_t i_1 = 1;
 	int32_t i_4 = 4;
 	ll_1 = START(ll_16);                # <-
-	int32_t a_0 = PARAM(ll_1, "a", 0);
-	int32_t b_0 = PARAM(ll_1, "b", 1);
-	int32_t c_0 = PARAM(ll_1, "c", 2);
-	int32_t d_0 = PARAM(ll_1, "d", 3);
-	int32_t l_0 = PARAM(ll_1, "l", 4);
-	int32_t m_0 = PARAM(ll_1, "m", 5);
-	int32_t s_0 = PARAM(ll_1, "s", 6);
-	int32_t t_0 = PARAM(ll_1, "t", 7);	
-	int32_t cond1 = PARAM(ll_1, "cond1", 8);	
-	int32_t cond2 = PARAM(ll_1, "cond2", 9);	
+	int32_t a_0 = PARAM(ll_1, "a", 1);
+	int32_t b_0 = PARAM(ll_1, "b", 2);
+	int32_t c_0 = PARAM(ll_1, "c", 3);
+	int32_t d_0 = PARAM(ll_1, "d", 4);
+	int32_t l_0 = PARAM(ll_1, "l", 5);
+	int32_t m_0 = PARAM(ll_1, "m", 6);
+	int32_t s_0 = PARAM(ll_1, "s", 7);
+	int32_t t_0 = PARAM(ll_1, "t", 8);	
+	int32_t cond1 = PARAM(ll_1, "cond1", 9);	
+	int32_t cond2 = PARAM(ll_1, "cond2", 10);	
 	ll_2 = END(ll_1);
 	ll_3 = LOOP_BEGIN(ll_2, ll_12);     # <-
 	int32_t a_1 = PHI(ll_3, a_0, a_3);
@@ -126,15 +126,15 @@ test:
 	movl %eax, 0x38(%rsp)
 	jmp .L1
 .L4:
-	movl 0x1c(%rsp), %eax
-	addl 0x20(%rsp), %eax
-	addl 0x18(%rsp), %eax
-	addl 0x14(%rsp), %eax
-	addl 0x10(%rsp), %eax
-	addl 0xc(%rsp), %eax
-	addl 8(%rsp), %eax
-	addl 4(%rsp), %eax
-	movl (%rsp), %ecx
-	leal 1(%rax, %rcx), %eax
+	movl 0x1c(%rsp), %ecx
+	addl 0x20(%rsp), %ecx
+	addl 0x18(%rsp), %ecx
+	addl 0x14(%rsp), %ecx
+	addl 0x10(%rsp), %ecx
+	addl 0xc(%rsp), %ecx
+	addl 8(%rsp), %ecx
+	addl 4(%rsp), %ecx
+	movl (%rsp), %eax
+	leal 1(%rcx, %rax), %eax
 	addq $0x40, %rsp
 	retq

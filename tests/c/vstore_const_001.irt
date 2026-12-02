@@ -15,6 +15,8 @@
 int32_t test(void)
 {
 	int32_t v;
+	int32_t d_1;
 	v = 42;
-	return v;
+	d_1 = v;
+	return d_1;
 }
