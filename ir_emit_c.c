@@ -1100,11 +1100,15 @@ static void ir_emit_vload(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 {
 	ir_insn *var = &ctx->ir_base[insn->op2];
 
-	if (ctx->vregs[def] <= 0) {
+	if (ctx->vregs[def] > 0) {
+		ir_emit_def_ref(ctx, f, def);
+	} else if (insn->op == IR_VLOAD_v) {
+		/* the result of a volatile load is unused, but the load must be performed */
+		fprintf(f, "\t");
+	} else {
 		return;
 	}
 	IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
-	ir_emit_def_ref(ctx, f, def);
 	if (insn->op == IR_VLOAD) {
 		fprintf(f, "%s;\n", ir_get_str(ctx, var->op2));
 	} else {
