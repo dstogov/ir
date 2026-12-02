@@ -7,9 +7,9 @@ Dominator intersections across fixed predecessor chains on both arms
     int32_t zero = 0;
     int32_t one = 1;
     start = START(exit_zero);
-    int32_t x = PARAM(start, "x", 0);
-    int32_t y = PARAM(start, "y", 1);
-    int32_t z = PARAM(start, "z", 2);
+    int32_t x = PARAM(start, "x", 1);
+    int32_t y = PARAM(start, "y", 2);
+    int32_t z = PARAM(start, "z", 3);
     dispatch = IF(start, x);
     join = MERGE(right_end, left_end);
     exit_one = RETURN(join, one);
@@ -45,9 +45,9 @@ Dominator intersections across fixed predecessor chains on both arms
 	int32_t c_5 = 1;
 #BB1: end=l_5, succ(2)=[BB3, BB6]
 	l_1 = START(l_30);
-	int32_t d_2 = PARAM(l_1, "x", 0);
-	int32_t d_3 = PARAM(l_1, "y", 1);
-	int32_t d_4 = PARAM(l_1, "z", 2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = PARAM(l_1, "z", 3);
 	l_5 = IF(l_1, d_2);
 #BB2: end=l_7, idom=BB1(1), pred(2)=[BB8, BB5]
 	l_6 = MERGE(l_19, l_13);
