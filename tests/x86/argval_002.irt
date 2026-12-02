@@ -10,9 +10,9 @@ func @main(): int32_t
 	bool c_3 = 1;
 	uint32_t c_4 = 12;
 	int32_t c_5 = 1;
-	uint32_t c_6 = 4;
+	uintptr_t c_6 = 4;
 	int32_t c_7 = 2;
-	uint32_t c_8 = 8;
+	uintptr_t c_8 = 8;
 	int32_t c_9 = 3;
 	uintptr_t c_10 = func @test(uintptr_t, ...): int32_t;
 	uintptr_t c_11 = sym(@str.1);
