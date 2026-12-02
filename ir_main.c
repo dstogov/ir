@@ -1047,7 +1047,9 @@ static bool ir_loader_func_process(ir_loader *loader, ir_ctx *ctx, const char *n
 	// TODO: remove this
 	if (ctx->ret_type == (ir_type)-1 && ctx->insns_count > 1 && ctx->ir_base[1].op == IR_START) {
 		ir_ref ref = ctx->ir_base[1].op1;
-		while (ref) {
+		ir_ref count = 0;
+		/* a malformed list is reported by ir_check() */
+		while (ref > 0 && ref < ctx->insns_count && ++count < ctx->insns_count) {
 			ir_insn *insn = &ctx->ir_base[ref];
 			if (insn->op == IR_RETURN) {
 				ctx->ret_type = insn->op2 ? ctx->ir_base[insn->op2].type : IR_VOID;
