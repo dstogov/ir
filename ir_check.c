@@ -603,7 +603,7 @@ bool ir_check(const ir_ctx *ctx)
 				break;
 			case IR_BLOCK_END:
 				if (ctx->ir_base[insn->op2].op != IR_BLOCK_BEGIN) {
-					fprintf(stderr, "ir_base[%d].op2 must be 'ALLOCA' (%s)\n",
+					fprintf(stderr, "ir_base[%d].op2 must be 'BLOCK_BEGIN' (%s)\n",
 						i, ir_op_name[ctx->ir_base[insn->op2].op]);
 					ok = 0;
 				}
