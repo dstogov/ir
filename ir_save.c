@@ -393,8 +393,7 @@ void ir_save(const ir_ctx *ctx, uint32_t save_flags, FILE *f)
 						first = 0;
 						break;
 					case IR_OPND_LABEL_REF:
-						if (ref) {
-							IR_ASSERT(IR_IS_CONST_REF(ref));
+						if (IR_IS_CONST_REF(ref)) {
 							fprintf(f, "%sc_%d", first ? "(" : ", ", -ref);
 							first = 0;
 						}
