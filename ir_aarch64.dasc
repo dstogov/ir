@@ -2880,6 +2880,42 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 	}
 }
 
+static void ir_emit_fix_type(ir_ctx *ctx, ir_type type, ir_reg dst_reg, ir_reg src_reg)
+{
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+
+	// TODO: prevent repeatable sign/zero extension ???
+	if (ir_type_size[type] == 2) {
+		if (IR_IS_TYPE_SIGNED(type)) {
+			|	sxth Rw(dst_reg), Rw(src_reg)
+		} else {
+			|	uxth Rw(dst_reg), Rw(src_reg)
+		}
+	} else if (ir_type_size[type] == 1) {
+		if (IR_IS_TYPE_SIGNED(type)) {
+			|	sxtb Rw(dst_reg), Rw(src_reg)
+		} else {
+			|	uxtb Rw(dst_reg), Rw(src_reg)
+		}
+	}
+}
+
+/* Upper bits of 8/16-bit values are undefined, but SDIV/UDIV read the whole register */
+static void ir_emit_narrow_div_operands(ir_ctx *ctx, ir_type type, ir_reg dst_reg,
+                                        ir_ref op1, ir_reg *op1_reg, ir_ref op2, ir_reg *op2_reg)
+{
+	/* the divisor goes first, as dst_reg may be the same as op2_reg */
+	if (!IR_IS_CONST_REF(op2) || *op2_reg == dst_reg) {
+		ir_emit_fix_type(ctx, type, IR_REG_INT_TMP, *op2_reg);
+		*op2_reg = IR_REG_INT_TMP;
+	}
+	if (!IR_IS_CONST_REF(op1)) {
+		ir_emit_fix_type(ctx, type, dst_reg, *op1_reg);
+		*op1_reg = dst_reg;
+	}
+}
+
 static void ir_emit_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 {
 	ir_backend_data *data = ctx->data;
@@ -3047,6 +3083,9 @@ static void ir_emit_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				}
 				break;
 			case IR_DIV:
+				if (ir_type_size[type] < 4) {
+					ir_emit_narrow_div_operands(ctx, type, def_reg, op1, &op1_reg, op2, &op2_reg);
+				}
 				if (IR_IS_TYPE_SIGNED(type)) {
 					|	ASM_REG_REG_REG_OP sdiv, type, def_reg, op1_reg, op2_reg
 				} else {
@@ -3056,7 +3095,18 @@ static void ir_emit_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			case IR_MOD:
 				tmp_reg = ctx->regs[def][3];
 				IR_ASSERT(tmp_reg != IR_REG_NONE);
-				if (IR_IS_TYPE_SIGNED(type)) {
+				if (ir_type_size[type] < 4) {
+					ir_reg div_op1_reg = op1_reg, div_op2_reg = op2_reg;
+
+					/* MSUB keeps the low bits right without extended operands */
+					ir_emit_narrow_div_operands(ctx, type, tmp_reg, op1, &div_op1_reg, op2, &div_op2_reg);
+					if (IR_IS_TYPE_SIGNED(type)) {
+						|	ASM_REG_REG_REG_OP sdiv, type, tmp_reg, div_op1_reg, div_op2_reg
+					} else {
+						|	ASM_REG_REG_REG_OP udiv, type, tmp_reg, div_op1_reg, div_op2_reg
+					}
+					|	ASM_REG_REG_REG_REG_OP msub, type, def_reg, tmp_reg, op2_reg, op1_reg
+				} else if (IR_IS_TYPE_SIGNED(type)) {
 					|	ASM_REG_REG_REG_OP sdiv, type, tmp_reg, op1_reg, op2_reg
 					|	ASM_REG_REG_REG_REG_OP msub, type, def_reg, tmp_reg, op2_reg, op1_reg
 				} else {
@@ -3571,7 +3621,13 @@ static void ir_emit_mul_div_mod_pwr2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		}
 	} else if (insn->op == IR_DIV) {
 		uint32_t shift = IR_LOG2(ctx->ir_base[insn->op2].val.u64);
-		|	ASM_REG_REG_IMM_OP lsr, type, def_reg, op1_reg, shift
+		if (ir_type_size[type] < 4) {
+			/* take the value bits only, the upper bits of 8/16-bit values are undefined */
+			uint32_t width = ir_type_size[type] * 8 - shift;
+			|	ubfx Rw(def_reg), Rw(op1_reg), #shift, #width
+		} else {
+			|	ASM_REG_REG_IMM_OP lsr, type, def_reg, op1_reg, shift
+		}
 	} else {
 		IR_ASSERT(insn->op == IR_MOD);
 		uint64_t mask = ctx->ir_base[insn->op2].val.u64 - 1;
@@ -3607,6 +3663,11 @@ static void ir_emit_sdiv_pwr2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	if (op2_reg != IR_REG_NONE) {
 		op2_reg = IR_REG_NUM(op2_reg);
 		ir_emit_load_imm_int(ctx, type, op2_reg, offset);
+	}
+
+	if (ir_type_size[type] < 4) {
+		ir_emit_fix_type(ctx, type, IR_REG_INT_TMP, op1_reg);
+		op1_reg = IR_REG_INT_TMP;
 	}
 
 	if (ir_type_size[type] == 8) {
@@ -3679,6 +3740,9 @@ static void ir_emit_smod_pwr2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		} else {
 			ir_emit_load(ctx, type, def_reg, op1);
 		}
+	}
+	if (ir_type_size[type] < 4) {
+		ir_emit_fix_type(ctx, type, def_reg, def_reg);
 	}
 
 //	|	ASM_REG_REG_IMM_OP asr, type, tmp_reg, def_reg, (ir_type_size[type]*8-1)
@@ -4117,27 +4181,6 @@ static void ir_emit_binop_fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	}
 	if (IR_REG_SPILLED(ctx->regs[def][0])) {
 		ir_emit_store(ctx, insn->type, def, def_reg);
-	}
-}
-
-static void ir_emit_fix_type(ir_ctx *ctx, ir_type type, ir_reg op1_reg)
-{
-	ir_backend_data *data = ctx->data;
-	dasm_State **Dst = &data->dasm_state;
-
-	// TODO: prevent repeatable sign/zero extension ???
-	if (ir_type_size[type] == 2) {
-		if (IR_IS_TYPE_SIGNED(type)) {
-			|	sxth Rw(op1_reg), Rw(op1_reg)
-		} else {
-			|	uxth Rw(op1_reg), Rw(op1_reg)
-		}
-	} else if (ir_type_size[type] == 1) {
-		if (IR_IS_TYPE_SIGNED(type)) {
-			|	sxtb Rw(op1_reg), Rw(op1_reg)
-		} else {
-			|	uxtb Rw(op1_reg), Rw(op1_reg)
-		}
 	}
 }
 
@@ -5085,9 +5128,9 @@ static void ir_emit_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	} else {
 		if (IR_IS_TYPE_SIGNED(src_type)) {
 			if (ir_type_size[src_type] == 2) {
-				ir_emit_fix_type(ctx, IR_I16, op1_reg);
+				ir_emit_fix_type(ctx, IR_I16, op1_reg, op1_reg);
 			} else if (ir_type_size[src_type] == 1) {
-				ir_emit_fix_type(ctx, IR_I8, op1_reg);
+				ir_emit_fix_type(ctx, IR_I8, op1_reg, op1_reg);
 			}
 			if (dst_type == IR_DOUBLE) {
 				|	scvtf Rd(def_reg-IR_REG_FP_FIRST), Rw(op1_reg)
@@ -5097,9 +5140,9 @@ static void ir_emit_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			}
 		} else {
 			if (ir_type_size[src_type] == 2) {
-				ir_emit_fix_type(ctx, IR_U16, op1_reg);
+				ir_emit_fix_type(ctx, IR_U16, op1_reg, op1_reg);
 			} else if (ir_type_size[src_type] == 1) {
-				ir_emit_fix_type(ctx, IR_U8, op1_reg);
+				ir_emit_fix_type(ctx, IR_U8, op1_reg, op1_reg);
 			}
 			if (dst_type == IR_DOUBLE) {
 				|	ucvtf Rd(def_reg-IR_REG_FP_FIRST), Rw(op1_reg)
@@ -6133,7 +6176,7 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 		op2_reg = IR_REG_NUM(op2_reg);
 		ir_emit_load(ctx, type, op2_reg, insn->op2);
 	}
-	ir_emit_fix_type(ctx, type, op2_reg);
+	ir_emit_fix_type(ctx, type, op2_reg, op2_reg);
 
 	/* Generate a table jmp or a sequence of calls */
 	if (!has_case_range && count > 2 && (max.u64 - min.u64) < (uint64_t)count * 8) {
