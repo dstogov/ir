@@ -1,0 +1,32 @@
+--TEST--
+VLOAD forwarding must not truncate a wider double load
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @test(double): int32_t;
+func @test(double): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t empty = "";
+	l_1 = START(l_E);
+	double a = PARAM(l_1, "a", 1);
+	double x = VAR(l_1, "x");
+	l_2 = VSTORE(l_1, x, a);
+	int32_t r0, l_3 = CALL/1(l_2, fp, empty);
+	double d, l_4 = VLOAD(l_3, x);
+	int32_t i, l_5 = VLOAD(l_4, x);
+	l_E = RETURN(l_5, i);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d\n";
+	uintptr_t f_test = func @test(double): int32_t;
+	double v = 0.1;
+	int32_t z = 0;
+	l_0 = START(l_end);
+	int32_t r, c0 = CALL/1(l_0, f_test, v);
+	p0 = CALL/2(c0, fp, fmt, r);
+	l_end = RETURN(p0, z);
+}
+--EXPECT--
+-1717986918
