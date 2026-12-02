@@ -130,7 +130,7 @@ static void help(const char *cmd)
 #endif
 		"Utility Options\n"
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
-		"  --[no-]verify-ir           - verify IR (with def->use lists) after each pass in any build, without aborting\n"
+		"  --[no-]verify-ir           - verify IR (with def->use lists) after each pass (on by default in debug builds)\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
 		"  --dump-size                - dump generated code size\n"
@@ -183,11 +183,9 @@ static void help(const char *cmd)
 
 static bool _check(ir_ctx *ctx, uint32_t dump)
 {
-#ifndef IR_DEBUG
 	if (!(dump & IR_VERIFY)) {
 		return 1;
 	}
-#endif
 	if (!ir_check(ctx)) {
 		fprintf(stderr, "ERROR: IR check failed\n");
 		return 0;
@@ -1179,7 +1177,11 @@ int main(int argc, char **argv)
 	bool force_tail_calls = 0;
 	bool disable_mem2ssa = 0;
 	uint32_t save_flags = 0;
+#ifdef IR_DEBUG
+	uint32_t dump = IR_VERIFY;
+#else
 	uint32_t dump = 0;
+#endif
 	int opt_level = 2;
 	uint32_t flags = 0;
 	uint32_t mflags = 0;
