@@ -5,8 +5,8 @@ LEA 001
 	int32_t i_1 = 10;
 	int32_t i_4 = 4;
 	l_1 = START(l_2);
-	int32_t x = PARAM(l_1, "x", 0);
-	int32_t y = PARAM(l_1, "y", 0);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
 	int32_t z1 = ADD(x, i_1);
 	int32_t z2 = MUL(y, i_4);
 	int32_t z3 = ADD(z1, z2);
