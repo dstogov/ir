@@ -280,6 +280,7 @@ typedef enum _ir_type {
  * src - reference to a previous control region (IF, IF_TRUE, IF_FALSE, MERGE, LOOP_BEGIN, LOOP_END, RETURN)
  * reg - data-control dependency on region (PHI, VAR, PARAM)
  * grd - optional data-control dependency guard (DIV, MOD)
+ * all - data-control dependency AFREE -> ALLOCA
  * ret - reference to a previous RETURN instruction (RETURN)
  * str - string: variable/argument name (VAR, PARAM, CALL, TAILCALL)
  * num - number: argument number (PARAM)
@@ -410,7 +411,7 @@ typedef enum _ir_type {
 	\
 	/* memory reference and load/store ops                              */ \
 	_(ALLOCA,       a2X1, src, def, alg) /* alloca(def)                 */ \
-	_(AFREE,        s2,   src, def, ___) /* revert alloca(def)          */ \
+	_(AFREE,        s3,   src, def, all) /* revert alloca(size, alloca) */ \
 	_(BLOCK_BEGIN,  a1,   src, ___, ___) /* stacksave                   */ \
 	_(BLOCK_END,    s2,   src, def, ___) /* stackrestore                */ \
 	_(VLOAD,        l2,   src, var, ___) /* load value of local var     */ \

@@ -401,6 +401,7 @@ void ir_print_const(const ir_ctx *ctx, const ir_insn *insn, FILE *f, bool quoted
 #define ir_op_kind_src     IR_OPND_CONTROL
 #define ir_op_kind_reg     IR_OPND_CONTROL_DEP
 #define ir_op_kind_ret     IR_OPND_CONTROL_REF
+#define ir_op_kind_all     IR_OPND_CONTROL_ALLOCA
 #define ir_op_kind_grd     IR_OPND_CONTROL_GUARD
 #define ir_op_kind_str     IR_OPND_STR
 #define ir_op_kind_num     IR_OPND_NUM
@@ -3578,10 +3579,10 @@ ir_ref _ir_ALLOCA(ir_ctx *ctx, ir_ref size)
 	return ctx->control = ir_emit2(ctx, IR_OPT(IR_ALLOCA, IR_ADDR), ctx->control, size);
 }
 
-void _ir_AFREE(ir_ctx *ctx, ir_ref size)
+void _ir_AFREE(ir_ctx *ctx, ir_ref size, ir_ref _alloca)
 {
 	IR_ASSERT(ctx->control);
-	ctx->control = ir_emit2(ctx, IR_AFREE, ctx->control, size);
+	ctx->control = ir_emit3(ctx, IR_AFREE, ctx->control, size, _alloca);
 }
 
 ir_ref _ir_VLOAD(ir_ctx *ctx, ir_type type, ir_ref var)
