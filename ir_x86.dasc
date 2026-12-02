@@ -1842,6 +1842,17 @@ static int ir_add_const_tmp_reg(ir_ctx *ctx, ir_ref ref, uint32_t num, int n, ir
 	return n;
 }
 
+#ifdef _WIN32
+# ifdef _WIN64
+#  define WIN_CHKSTK_LIMIT (8 * 1024)
+extern size_t __chkstk(size_t);
+# else
+#  define WIN_CHKSTK_LIMIT (4 * 1024)
+#  define __chkstk _chkstk
+extern size_t _chkstk(size_t);
+# endif
+#endif
+
 int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *constraints)
 {
 	uint32_t rule = ir_rule(ctx, ref);
@@ -2415,6 +2426,23 @@ get_arg_hints:
 				n = 2;
 			}
 			break;
+#ifdef _WIN32
+		case IR_ALLOCA:
+			insn = &ctx->ir_base[ref];
+			if (IR_IS_CONST_REF(insn->op2)
+			 && IR_ALIGNED_SIZE(ctx->ir_base[insn->op2].val.i32, 16) >= WIN_CHKSTK_LIMIT) {
+				/* ir_stack_alloca() passes the size to __chkstk in RAX */
+				constraints->tmp_regs[0] = IR_SCRATCH_REG(IR_REG_RAX, IR_USE_SUB_REF, IR_DEF_SUB_REF);
+				n = 1;
+# ifdef _WIN64
+				/* __chkstk may modify R10 and R11 */
+				constraints->tmp_regs[1] = IR_SCRATCH_REG(IR_REG_R10, IR_USE_SUB_REF, IR_DEF_SUB_REF);
+				constraints->tmp_regs[2] = IR_SCRATCH_REG(IR_REG_R11, IR_USE_SUB_REF, IR_DEF_SUB_REF);
+				n = 3;
+# endif
+			}
+			break;
+#endif
 		case IR_VA_ARG:
 			flags = IR_USE_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG | IR_DEF_CONFLICTS_WITH_INPUT_REGS;
 			constraints->tmp_regs[0] = IR_TMP_REG(3, IR_ADDR, IR_LOAD_SUB_REF, IR_SAVE_SUB_REF);
@@ -6982,17 +7010,6 @@ static void ir_rodata(ir_ctx *ctx)
 		|=>label:
 	}
 }
-
-#ifdef _WIN32
-# ifdef _WIN64
-#  define WIN_CHKSTK_LIMIT (8 * 1024)
-extern size_t __chkstk(size_t);
-# else
-#  define WIN_CHKSTK_LIMIT (4 * 1024)
-#  define __chkstk _chkstk
-extern size_t _chkstk(size_t);
-# endif
-#endif
 
 static void ir_stack_alloca(ir_ctx *ctx, int32_t size)
 {
