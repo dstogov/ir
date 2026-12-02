@@ -973,7 +973,8 @@ int ir_compute_live_ranges(ir_ctx *ctx);
 int ir_coalesce(ir_ctx *ctx);
 int ir_compute_dessa_moves(ir_ctx *ctx);
 int ir_reg_alloc(ir_ctx *ctx);
-int ir_reg_alloc_simple(ir_ctx *ctx);
+
+/* Fast Register Allocation (implementation in ir_ra_fast.c) */
 int ir_reg_alloc_fast(ir_ctx *ctx);
 
 #define ir_reg_alloc_O0(_ctx) ir_reg_alloc_fast(_ctx)
