@@ -16305,14 +16305,12 @@ extern int32_t __popcountdi2(uint64_t);
 
 static uint64_t __roldi3(uint64_t a, uint64_t b)
 {
-	b &= 63;
-	return (a << b) | (a >> (64 - b));
+	return (a << (b & 63)) | (a >> (-b & 63));
 }
 
 static uint64_t __rordi3(uint64_t a, uint64_t b)
 {
-	b &= 63;
-	return (a >> b) | (a << (64 - b));
+	return (a >> (b & 63)) | (a << (-b & 63));
 }
 
 static void ir_emit_binop_helper_i64(ir_ctx *ctx, ir_ref def, ir_insn *insn)
