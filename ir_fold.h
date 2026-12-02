@@ -3620,7 +3620,7 @@ IR_FOLD(AND(SHL, C_I8))
 IR_FOLD(AND(SHL, C_U8))
 {
 	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint8_t)-1) << (ctx->ir_base[op1_insn->op2].val.u8 & 0x7) == op2_insn->val.u8) {
+		if ((uint8_t)(((uint8_t)-1) << (ctx->ir_base[op1_insn->op2].val.u8 & 0x7)) == op2_insn->val.u8) {
 			/* (x << N) & (0xff << N) => x << N */
 			IR_FOLD_COPY(op1);
 		}
@@ -3632,7 +3632,7 @@ IR_FOLD(AND(SHL, C_I16))
 IR_FOLD(AND(SHL, C_U16))
 {
 	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint16_t)-1) << (ctx->ir_base[op1_insn->op2].val.u16 & 0xf) == op2_insn->val.u16) {
+		if ((uint16_t)(((uint16_t)-1) << (ctx->ir_base[op1_insn->op2].val.u16 & 0xf)) == op2_insn->val.u16) {
 			IR_FOLD_COPY(op1);
 		}
 	}
@@ -3714,7 +3714,7 @@ IR_FOLD(SHR(AND, C_I8))
 IR_FOLD(SHR(AND, C_U8))
 {
 	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint8_t)-1) << (op2_insn->val.u8 & 0x7) == ctx->ir_base[op1_insn->op2].val.u8) {
+		if ((uint8_t)(((uint8_t)-1) << (op2_insn->val.u8 & 0x7)) == ctx->ir_base[op1_insn->op2].val.u8) {
 			/* (x & (0xff << N) >> N) => x >> N */
 			op1 = op1_insn->op1;
 			IR_FOLD_RESTART;
@@ -3727,7 +3727,7 @@ IR_FOLD(SHR(AND, C_I16))
 IR_FOLD(SHR(AND, C_U16))
 {
 	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint16_t)-1) << (op2_insn->val.u16 & 0xf) == ctx->ir_base[op1_insn->op2].val.u16) {
+		if ((uint16_t)(((uint16_t)-1) << (op2_insn->val.u16 & 0xf)) == ctx->ir_base[op1_insn->op2].val.u16) {
 			op1 = op1_insn->op1;
 			IR_FOLD_RESTART;
 		}
