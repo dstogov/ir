@@ -70,8 +70,8 @@ test:
 	leal 1(%r13), %r13d
 	cmpl %ebx, %r13d
 	jl .L1
-	vmovdqu (%rsp), %ymm1
-	vmovdqu %ymm1, (%r12)
+	vmovdqu (%rsp), %ymm2
+	vmovdqu %ymm2, (%r12)
 	addq $0x68, %rsp
 	popq %r13
 	popq %r12
