@@ -22,7 +22,7 @@ typedef struct _ir_mem {uint64_t v;} ir_mem;
 
 # define IR_MEM_NONE                (ir_mem){0}
 # define IR_MEM_VAL(loc)            ((loc).v)
-# define IR_MEM_ADD(mem, offset)    IR_MEM(IR_MEM_BASE(mem), IR_MEM_OFFSET(mem) + (offset), IR_MEM_INDEX(mem), IR_MEM_SCALE(mem))
+# define IR_MEM_ADD(mem, offset)    ir_mem_add(ctx, mem, offset)
 #else
 typedef uint64_t ir_mem;
 
@@ -74,6 +74,25 @@ IR_ALWAYS_INLINE ir_mem IR_MEM(ir_reg base, int32_t offset, ir_reg index, int32_
 	((ctx->flags & IR_USE_FRAME_POINTER) ? \
 		((offset) - ctx->stack_frame_size) : \
 		((offset) + ctx->call_stack_size))
+
+#ifdef IR_DEBUG
+IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
+{
+# ifdef IR_TARGET_X64
+	intptr_t long_offset = (intptr_t)IR_MEM_OFFSET(mem) + (intptr_t)offset;
+
+	if (UNEXPECTED(!IR_IS_SIGNED_32BIT(long_offset))) {
+		IR_ASSERT(0 && "fused offset is too large");
+		ctx->status = IR_ERROR_FUSION;
+	}
+	offset = (int32_t)long_offset;
+# else
+	/* On 32-bit x86 the displacement wraps around, as the address does */
+	offset = (int32_t)((uint32_t)IR_MEM_OFFSET(mem) + (uint32_t)(offset));
+# endif
+	return IR_MEM(IR_MEM_BASE(mem), offset, IR_MEM_INDEX(mem), IR_MEM_SCALE(mem));
+}
+#endif
 
 |.macro ASM_EXPAND_OP_MEM, MACRO, op, type, op1
 ||	do {
@@ -6738,7 +6757,6 @@ static ir_mem ir_fuse_addr(ir_ctx *ctx, ir_ref root, ir_ref ref)
 			/* The stack offset of a fixed ALLOCA pushed the displacement out of disp32 */
 			IR_ASSERT(0 && "fused offset is too large");
 			ctx->status = IR_ERROR_FUSION;
-			offset = 0;
 		}
 		offset = (int32_t)long_offset;
 #else
