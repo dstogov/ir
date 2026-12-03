@@ -8,15 +8,6 @@
 #include "ir.h"
 #include "ir_private.h"
 
-static void ir_check_print_type(ir_type type)
-{
-	if (IR_IS_TYPE_VECTOR(type)) {
-		fprintf(stderr, "<%s*%d>", ir_type_name[IR_VECTOR_BASE_TYPE(type)], IR_VECTOR_LENGTH(type));
-	} else {
-		fprintf(stderr, "%s", ir_type_name[type]);
-	}
-}
-
 void ir_consistency_check(void)
 {
 	IR_ASSERT(IR_UNUSED == 0);
