@@ -1,0 +1,89 @@
+--TEST--
+Unused volatile loads are not fused into dead instructions at -O0
+--ARGS--
+-O0 -S
+--CODE--
+func load_v_dead_sub(uintptr_t, int32_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t a = PARAM(l_1, "a", 2);
+	int32_t x, l_2 = LOAD_v(l_1, p);
+	int32_t y = SUB(a, x);
+	l_3 = RETURN(l_2, c_0);
+}
+func load_v_dead_add(uintptr_t, int32_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t a = PARAM(l_1, "a", 2);
+	int32_t x, l_2 = LOAD_v(l_1, p);
+	int32_t y = ADD(a, x);
+	l_3 = RETURN(l_2, c_0);
+}
+func load_v_dead_cmp(uintptr_t, int32_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t a = PARAM(l_1, "a", 2);
+	int32_t x, l_2 = LOAD_v(l_1, p);
+	bool y = LT(x, a);
+	l_3 = RETURN(l_2, c_0);
+}
+func load_v_dead_fsub(uintptr_t, double): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	double a = PARAM(l_1, "a", 2);
+	double x, l_2 = LOAD_v(l_1, p);
+	double y = SUB(a, x);
+	l_3 = RETURN(l_2, c_0);
+}
+func vload_v_dead_sub(int32_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_4);
+	int32_t a = PARAM(l_1, "a", 1);
+	int32_t v = VAR(l_1, "v");
+	l_2 = VSTORE(l_1, v, a);
+	int32_t x, l_3 = VLOAD_v(l_2, v);
+	int32_t y = SUB(a, x);
+	l_4 = RETURN(l_3, c_0);
+}
+--EXPECT--
+load_v_dead_sub:
+	movq %rdi, %rcx
+	movl (%rcx), %eax
+	xorl %eax, %eax
+	retq
+
+load_v_dead_add:
+	movq %rdi, %rcx
+	movl (%rcx), %eax
+	xorl %eax, %eax
+	retq
+
+load_v_dead_cmp:
+	movq %rdi, %rcx
+	movl (%rcx), %eax
+	xorl %eax, %eax
+	retq
+
+load_v_dead_fsub:
+	movq %rdi, %rax
+	movsd (%rax), %xmm0
+	xorl %eax, %eax
+	retq
+
+vload_v_dead_sub:
+	subq $8, %rsp
+	movl %edi, (%rsp)
+	movl (%rsp), %eax
+	xorl %eax, %eax
+	addq $8, %rsp
+	retq
+
