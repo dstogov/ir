@@ -1,0 +1,107 @@
+--TEST--
+Narrow SHL/SHR/SAR by a count not below the type width
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func shl8(uint8_t, uint8_t): int32_t
+{
+	l_1 = START(l_6);
+	uint8_t d_2 = PARAM(l_1, "x", 1);
+	uint8_t d_3 = PARAM(l_1, "n", 2);
+	uint8_t d_4 = SHL(d_2, d_3);
+	int32_t d_5 = ZEXT(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func shr8(uint8_t, uint8_t): int32_t
+{
+	l_1 = START(l_6);
+	uint8_t d_2 = PARAM(l_1, "x", 1);
+	uint8_t d_3 = PARAM(l_1, "n", 2);
+	uint8_t d_4 = SHR(d_2, d_3);
+	int32_t d_5 = ZEXT(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func sar8(int8_t, int8_t): int32_t
+{
+	l_1 = START(l_6);
+	int8_t d_2 = PARAM(l_1, "x", 1);
+	int8_t d_3 = PARAM(l_1, "n", 2);
+	int8_t d_4 = SAR(d_2, d_3);
+	int32_t d_5 = SEXT(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func shl16(uint16_t, uint16_t): int32_t
+{
+	l_1 = START(l_6);
+	uint16_t d_2 = PARAM(l_1, "x", 1);
+	uint16_t d_3 = PARAM(l_1, "n", 2);
+	uint16_t d_4 = SHL(d_2, d_3);
+	int32_t d_5 = ZEXT(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func shr16(uint16_t, uint16_t): int32_t
+{
+	l_1 = START(l_6);
+	uint16_t d_2 = PARAM(l_1, "x", 1);
+	uint16_t d_3 = PARAM(l_1, "n", 2);
+	uint16_t d_4 = SHR(d_2, d_3);
+	int32_t d_5 = ZEXT(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func sar16(int16_t, int16_t): int32_t
+{
+	l_1 = START(l_6);
+	int16_t d_2 = PARAM(l_1, "x", 1);
+	int16_t d_3 = PARAM(l_1, "n", 2);
+	int16_t d_4 = SAR(d_2, d_3);
+	int32_t d_5 = SEXT(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%d %d %d %d %d %d\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	int32_t z = 0;
+	uint8_t x0 = 3;
+	uint8_t n0 = 9;
+	uintptr_t f0 = func shl8(uint8_t, uint8_t): int32_t;
+	uint8_t x1 = 128;
+	uint8_t n1 = 9;
+	uintptr_t f1 = func shr8(uint8_t, uint8_t): int32_t;
+	int8_t x2 = -128;
+	int8_t n2 = 9;
+	uintptr_t f2 = func sar8(int8_t, int8_t): int32_t;
+	uint16_t x3 = 3;
+	uint16_t n3 = 17;
+	uintptr_t f3 = func shl16(uint16_t, uint16_t): int32_t;
+	uint16_t x4 = 32768;
+	uint16_t n4 = 17;
+	uintptr_t f4 = func shr16(uint16_t, uint16_t): int32_t;
+	int16_t x5 = -32768;
+	int16_t n5 = 17;
+	uintptr_t f5 = func sar16(int16_t, int16_t): int32_t;
+	l_0 = START(l_end);
+	int32_t r0, c0 = CALL/2(l_0, f0, x0, n0);
+	int32_t r1, c1 = CALL/2(c0, f1, x1, n1);
+	int32_t r2, c2 = CALL/2(c1, f2, x2, n2);
+	int32_t r3, c3 = CALL/2(c2, f3, x3, n3);
+	int32_t r4, c4 = CALL/2(c3, f4, x4, n4);
+	int32_t r5, c5 = CALL/2(c4, f5, x5, n5);
+	uint8_t k0 = SHL(x0, n0);
+	int32_t e0 = ZEXT(k0);
+	uint8_t k1 = SHR(x1, n1);
+	int32_t e1 = ZEXT(k1);
+	int8_t k2 = SAR(x2, n2);
+	int32_t e2 = SEXT(k2);
+	uint16_t k3 = SHL(x3, n3);
+	int32_t e3 = ZEXT(k3);
+	uint16_t k4 = SHR(x4, n4);
+	int32_t e4 = ZEXT(k4);
+	int16_t k5 = SAR(x5, n5);
+	int32_t e5 = SEXT(k5);
+	int32_t p0, l_p0 = CALL/7(c5, pf, fmt, r0, r1, r2, r3, r4, r5);
+	int32_t p1, l_p1 = CALL/7(l_p0, pf, fmt, e0, e1, e2, e3, e4, e5);
+	l_end = RETURN(l_p1, z);
+}
+--EXPECT--
+0 0 -1 0 0 -1
+0 0 -1 0 0 -1
