@@ -3258,7 +3258,14 @@ static void ir_extend_spill_ranges_over_phi_moves(ir_ctx *ctx)
 
 				if (insn->op == IR_PHI) {
 					for (k = 2; k <= insn->inputs_count; k++) {
+						/* Each call changes something only for one kind of edge.
+						 * Back-edge: the predecessor ends after the PHI starts, and the PHI may be
+						 * dead before that. Keep the PHI's slot, so no input of the edge defined
+						 * in the loop gets it. */
 						ir_extend_spill_range(ctx, *p, IR_END_LIVE_POS_FROM_REF(ir_insn_op(merge, k - 1)));
+						/* Forward edge: the input ends at or before the start of the PHI, so the
+						 * PHI could get the input's slot. Keep the input's slot past that point.
+						 * On a back-edge the input already lives past it. */
 						ir_extend_spill_range(ctx, ir_insn_op(insn, k), IR_START_LIVE_POS_FROM_REF(bb->start) + 1);
 					}
 				}
