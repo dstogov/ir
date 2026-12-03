@@ -578,9 +578,17 @@ bool ir_check(const ir_ctx *ctx)
 						break;
 					case IR_ROL:
 					case IR_ROR:
+						if (!IR_IS_TYPE_INT(insn->type)) {
+							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+						}
+						break;
 					case IR_BSWAP:
 						if (!IR_IS_TYPE_INT(insn->type)) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+						} else if (ir_type_size[insn->type] < 2) {
+							fprintf(stderr, "ir_base[%d].type size must be at least 16 bits (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						}
 						break;
