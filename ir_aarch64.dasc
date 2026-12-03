@@ -687,6 +687,20 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 				constraints->tmp_regs[n] = IR_TMP_REG(2, IR_ADDR, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 				n++;
 			}
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[n] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
+			break;
+		case IR_LOAD_INT:
+		case IR_VLOAD_v:
+			insn = &ctx->ir_base[ref];
+			if ((insn->op == IR_LOAD_v || insn->op == IR_VLOAD_v) && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[0] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n = 1;
+			}
 			break;
 		case IR_STORE_INT:
 		case IR_STORE_FP:
@@ -869,6 +883,11 @@ get_arg_hints:
 			if (!IR_IS_TYPE_INT(insn->type)) {
 				constraints->tmp_regs[0] = IR_TMP_REG(3, IR_ADDR, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 				n = 1;
+			}
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[n] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
 			}
 			break;
 		case IR_TLS_STORE:
@@ -1631,18 +1650,20 @@ binop_fp:
 		case IR_BLOCK_BEGIN:
 		case IR_TLS_ADDR:
 		case IR_VLOAD:
-		case IR_VLOAD_v:
 			if (ctx->use_lists[ref].count == 1) {
 				/* dead load */
 				return IR_NOP | IR_SKIPPED;
 			}
 			return insn->op;
+		case IR_VLOAD_v:
+			return insn->op;
 		case IR_LOAD:
-		case IR_LOAD_v:
 			if (ctx->use_lists[ref].count == 1) {
 				/* dead load */
 				return IR_NOP | IR_SKIPPED;
 			}
+			IR_FALLTHROUGH;
+		case IR_LOAD_v:
 			if (ctx->ir_base[insn->op2].op == IR_TLS_ADDR && ir_may_fuse_tls_addr(ctx, insn->op2)) {
 				ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_TLS_ADDR;
 				return IR_TLS_LOAD;
