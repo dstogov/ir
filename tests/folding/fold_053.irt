@@ -1,0 +1,27 @@
+--TEST--
+053: FOLD: SUB/MUL/DIV/MOD of CHAR constants
+--CODE--
+{
+	char c_1 = 100;
+	char c_2 = 7;
+	char c_3 = -3;
+	l_1 = START(l_2);
+	char d_2 = SUB(c_1, c_2);
+	char d_3 = MUL(c_2, c_3);
+	char d_4 = DIV(d_2, d_3);
+	char d_5 = MOD(c_1, c_3);
+	char d_6 = ADD(d_4, d_5);
+	int32_t d_7 = SEXT(d_6);
+	int32_t d_8 = SEXT(d_3);
+	int32_t d_9 = ADD(d_7, d_8);
+	l_2 = RETURN(l_1, d_9);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = -24;
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, c_4);
+}
