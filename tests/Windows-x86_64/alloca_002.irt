@@ -14,6 +14,7 @@ test:
 	movl %ecx, %eax
 	addq $0xf, %rax
 	andq $0xfffffffffffffff0, %rax
+	callq __chkstk
 	subq %rax, %rsp
 	movq %rsp, %rax
 	movq %rbp, %rsp

@@ -20,6 +20,17 @@
 # include <alloca.h>
 #endif
 
+#ifdef _WIN32
+/* the stack probe called by ir_emit_chkstk() */
+# ifdef _WIN64
+extern size_t __chkstk(size_t);
+#  define IR_CHKSTK __chkstk
+# else
+extern size_t _chkstk(size_t);
+#  define IR_CHKSTK _chkstk
+# endif
+#endif
+
 #ifndef _WIN32
 # include <sys/time.h>
 static double ir_time(void)
@@ -1602,6 +1613,19 @@ int main(int argc, char **argv)
 		} else {
 			ir_loader_add_sym(&loader.loader, (void*)"putchar", putchar);
 		}
+#ifdef _WIN32
+		/* ir_emit_chkstk() asks the loader for __chkstk, and the disassembler names the call */
+		if (ir_needs_thunk(&loader.code_buffer, (void*)IR_CHKSTK)) {
+			ir_mem_unprotect(loader.code_buffer.start, (char*)loader.code_buffer.end - (char*)loader.code_buffer.start);
+			entry = ir_emit_thunk(&loader.code_buffer, (void*)IR_CHKSTK, &size);
+			ir_mem_protect(loader.code_buffer.start, (char*)loader.code_buffer.end - (char*)loader.code_buffer.start);
+			ir_loader_add_sym(&loader.loader, (void*)"__chkstk", entry);
+			ir_disasm_add_symbol("__chkstk", (uint64_t)(uintptr_t)entry, size);
+		} else {
+			ir_loader_add_sym(&loader.loader, (void*)"__chkstk", (void*)IR_CHKSTK);
+			ir_disasm_add_symbol("__chkstk", (uint64_t)(uintptr_t)IR_CHKSTK, IR_UNKNOWN_SIZE);
+		}
+#endif
 	}
 
 #ifndef _WIN32
