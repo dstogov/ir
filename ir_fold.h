@@ -1010,8 +1010,13 @@ IR_FOLD(MUL_OV(C_I64, C_I64))
 
 IR_FOLD(OVERFLOW(_))
 {
-	if (op1_insn->op != IR_ADD_OV && op1_insn->op != IR_SUB_OV && op1_insn->op != IR_MUL_OV) {
+	if (IR_IS_CONST_OP(op1_insn->op)) {
+		/* an ADD_OV/SUB_OV/MUL_OV folded to a constant only when it doesn't overflow */
 		IR_FOLD_COPY(IR_FALSE);
+	}
+	if (op1_insn->op != IR_ADD_OV && op1_insn->op != IR_SUB_OV && op1_insn->op != IR_MUL_OV) {
+		/* ill-formed: left for ir_check() to report */
+		IR_FOLD_NEXT;
 	}
 	if (IR_IS_CONST_REF(op1_insn->op2)
 	 && !IR_IS_SYM_CONST(ctx->ir_base[op1_insn->op2].op)
@@ -2452,31 +2457,9 @@ IR_FOLD(SUB(_, C_I16))
 IR_FOLD(SUB(_, C_I32))
 IR_FOLD(SUB(_, C_I64))
 IR_FOLD(SUB(_, C_ADDR))
-IR_FOLD(ADD_OV(_, C_U8))
-IR_FOLD(ADD_OV(_, C_U16))
-IR_FOLD(ADD_OV(_, C_U32))
-IR_FOLD(ADD_OV(_, C_U64))
-IR_FOLD(ADD_OV(_, C_I8))
-IR_FOLD(ADD_OV(_, C_I16))
-IR_FOLD(ADD_OV(_, C_I32))
-IR_FOLD(ADD_OV(_, C_I64))
-IR_FOLD(ADD_OV(_, C_ADDR))
-IR_FOLD(SUB_OV(_, C_U8))
-IR_FOLD(SUB_OV(_, C_U16))
-IR_FOLD(SUB_OV(_, C_U32))
-IR_FOLD(SUB_OV(_, C_U64))
-IR_FOLD(SUB_OV(_, C_I8))
-IR_FOLD(SUB_OV(_, C_I16))
-IR_FOLD(SUB_OV(_, C_I32))
-IR_FOLD(SUB_OV(_, C_I64))
-IR_FOLD(SUB_OV(_, C_ADDR))
 {
 	if (op2_insn->val.u64 == 0) {
 		/* a +/- 0 => a */
-		if (op1_insn->op >= IR_ADD_OV && op1_insn->op <= IR_MUL_OV) {
-			/* OVERFLOW() of the result would test op1's overflow flag */
-			IR_FOLD_NEXT;
-		}
 		if (op1_insn->type != IR_OPT_TYPE(opt)) {
 			opt = IR_BITCAST | (opt & IR_OPT_TYPE_MASK);
 			op2 = IR_UNUSED;

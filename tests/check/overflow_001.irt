@@ -1,0 +1,19 @@
+--TEST--
+OVERFLOW operand must be an ADD_OV, SUB_OV or MUL_OV, also when folding
+--ARGS--
+--verify-ir -O2 -fsyntax-only
+--CODE--
+{
+	l_1 = START(l_6);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "b", 2);
+	int32_t d_4 = ADD(d_2, d_3);
+	bool d_5 = OVERFLOW(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+--EXPECT--
+ir_base[5].ops[1] (4) must be ADD_OV, SUB_OV or MUL_OV (instruction OVERFLOW)
+ERROR: IR check failed
+ERROR: function compilation failed at line 9
+
+exit code = 2

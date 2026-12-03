@@ -1,0 +1,65 @@
+--TEST--
+OVERFLOW of an ADD_OV/SUB_OV that folds away
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @ov(int32_t, bool): int32_t;
+func @ov(int32_t, bool): int32_t
+{
+	int32_t z = 0;
+	int32_t one = 1;
+	int32_t two = 2;
+	int32_t max = 2147483647;
+	l_1 = START(l_E);
+	int32_t x = PARAM(l_1, "x", 1);
+	bool c = PARAM(l_1, "c", 2);
+	l_2 = IF(l_1, c);
+	l_3 = IF_TRUE(l_2);
+	l_4 = END(l_3);
+	l_5 = IF_FALSE(l_2);
+	l_6 = END(l_5);
+	l_7 = MERGE(l_4, l_6);
+	int32_t m = PHI(l_7, max, max);
+	int32_t a1 = ADD_OV(one, two);
+	bool o1 = OVERFLOW(a1);
+	int32_t a2 = ADD_OV(x, z);
+	bool o2 = OVERFLOW(a2);
+	int32_t a3 = SUB_OV(x, x);
+	bool o3 = OVERFLOW(a3);
+	int32_t a4 = ADD_OV(m, z);
+	bool o4 = OVERFLOW(a4);
+	int32_t a5 = ADD_OV(m, one);
+	bool o5 = OVERFLOW(a5);
+	int32_t b1 = ZEXT(o1);
+	int32_t b2 = ZEXT(o2);
+	int32_t b3 = ZEXT(o3);
+	int32_t b4 = ZEXT(o4);
+	int32_t b5 = ZEXT(o5);
+	int32_t s2 = SHL(b2, one);
+	int32_t s3 = SHL(b3, two);
+	int32_t three = 3;
+	int32_t four = 4;
+	int32_t s4 = SHL(b4, three);
+	int32_t s5 = SHL(b5, four);
+	int32_t r1 = OR(b1, s2);
+	int32_t r2 = OR(r1, s3);
+	int32_t r3 = OR(r2, s4);
+	int32_t r4 = OR(r3, s5);
+	l_E = RETURN(l_7, r4);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d %d\n";
+	uintptr_t f = func @ov(int32_t, bool): int32_t;
+	int32_t z = 0;
+	int32_t max = 2147483647;
+	bool t = 1;
+	bool n = 0;
+	l_0 = START(l_end);
+	int32_t r0, c0 = CALL/2(l_0, f, max, t);
+	int32_t r1, c1 = CALL/2(c0, f, z, n);
+	p0 = CALL/3(c1, fp, fmt, r0, r1);
+	l_end = RETURN(p0, z);
+}
+--EXPECT--
+16 16
