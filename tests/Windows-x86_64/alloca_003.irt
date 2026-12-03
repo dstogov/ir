@@ -47,10 +47,11 @@ test:
 	jmp .L2
 .L1:
 	movq %rsp, %r13
-	movl %edi, %ecx
-	addq $0xf, %rcx
-	andq $0xfffffffffffffff0, %rcx
-	subq %rcx, %rsp
+	movl %edi, %eax
+	addq $0xf, %rax
+	andq $0xfffffffffffffff0, %rax
+	callq __chkstk
+	subq %rax, %rsp
 	movq %rsp, %rcx
 	subq $0x20, %rsp
 	callq *%rsi
