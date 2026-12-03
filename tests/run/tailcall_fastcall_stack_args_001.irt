@@ -1,0 +1,41 @@
+--TEST--
+TAILCALL to a __fastcall function with stack arguments falls back to CALL and RETURN
+--CODE--
+func h(uintptr_t, uintptr_t, uintptr_t): uintptr_t __fastcall
+{
+	uintptr_t c_10 = 10;
+	l_1 = START(l_2);
+	uintptr_t p_1 = PARAM(l_1, "p1", 1);
+	uintptr_t p_2 = PARAM(l_1, "p2", 2);
+	uintptr_t p_3 = PARAM(l_1, "p3", 3);
+	uintptr_t a = MUL(p_1, c_10);
+	uintptr_t b = ADD(a, p_2);
+	uintptr_t c = MUL(b, c_10);
+	uintptr_t r = ADD(c, p_3);
+	l_2 = RETURN(l_1, r);
+}
+func test(uintptr_t, uintptr_t): uintptr_t __fastcall
+{
+	uintptr_t c_3 = 3;
+	uintptr_t f = func h(uintptr_t, uintptr_t, uintptr_t): uintptr_t __fastcall;
+	l_1 = START(l_3);
+	uintptr_t p_1 = PARAM(l_1, "p1", 1);
+	uintptr_t p_2 = PARAM(l_1, "p2", 2);
+	uintptr_t d, l_2 = TAILCALL/3(l_1, f, p_1, p_2, c_3);
+	l_3 = UNREACHABLE(l_2);
+}
+func main(): int32_t
+{
+	uintptr_t c_1 = 1;
+	uintptr_t c_2 = 2;
+	int32_t c_0 = 0;
+	uintptr_t t = func test(uintptr_t, uintptr_t): uintptr_t __fastcall;
+	uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%lu\n";
+	l_1 = START(l_4);
+	uintptr_t r, l_2 = CALL/2(l_1, t, c_1, c_2);
+	int32_t d, l_3 = CALL/2(l_2, printf, fmt, r);
+	l_4 = RETURN(l_3, c_0);
+}
+--EXPECT--
+123

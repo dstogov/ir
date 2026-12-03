@@ -1,0 +1,54 @@
+--TEST--
+TAILCALL to a __fastcall function with stack arguments restores callee-saved registers
+--CODE--
+func h(uintptr_t, uintptr_t, uintptr_t, uintptr_t): uintptr_t __fastcall
+{
+	uintptr_t c_10 = 10;
+	l_1 = START(l_2);
+	uintptr_t p_1 = PARAM(l_1, "p1", 1);
+	uintptr_t p_2 = PARAM(l_1, "p2", 2);
+	uintptr_t p_3 = PARAM(l_1, "p3", 3);
+	uintptr_t p_4 = PARAM(l_1, "p4", 4);
+	uintptr_t a = MUL(p_1, c_10);
+	uintptr_t b = ADD(a, p_2);
+	uintptr_t c = MUL(b, c_10);
+	uintptr_t d = ADD(c, p_3);
+	uintptr_t e = MUL(d, c_10);
+	uintptr_t r = ADD(e, p_4);
+	l_2 = RETURN(l_1, r);
+}
+func g(uintptr_t): uintptr_t
+{
+	uintptr_t c_2 = 2;
+	l_1 = START(l_2);
+	uintptr_t p_1 = PARAM(l_1, "p1", 1);
+	uintptr_t r = ADD(p_1, c_2);
+	l_2 = RETURN(l_1, r);
+}
+func test(uintptr_t, uintptr_t): uintptr_t __fastcall
+{
+	uintptr_t c_4 = 4;
+	uintptr_t f = func h(uintptr_t, uintptr_t, uintptr_t, uintptr_t): uintptr_t __fastcall;
+	uintptr_t gg = func g(uintptr_t): uintptr_t;
+	l_1 = START(l_4);
+	uintptr_t p_1 = PARAM(l_1, "p1", 1);
+	uintptr_t p_2 = PARAM(l_1, "p2", 2);
+	uintptr_t x, l_2 = CALL/1(l_1, gg, p_1);
+	uintptr_t d, l_3 = TAILCALL/4(l_2, f, p_1, p_2, x, c_4);
+	l_4 = UNREACHABLE(l_3);
+}
+func main(): int32_t
+{
+	uintptr_t c_1 = 1;
+	uintptr_t c_2 = 2;
+	int32_t c_0 = 0;
+	uintptr_t t = func test(uintptr_t, uintptr_t): uintptr_t __fastcall;
+	uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%lu\n";
+	l_1 = START(l_4);
+	uintptr_t r, l_2 = CALL/2(l_1, t, c_1, c_2);
+	int32_t d, l_3 = CALL/2(l_2, printf, fmt, r);
+	l_4 = RETURN(l_3, c_0);
+}
+--EXPECT--
+1234
