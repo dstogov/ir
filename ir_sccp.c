@@ -316,15 +316,25 @@ IR_ALWAYS_INLINE bool ir_sccp_meet(const ir_ctx *ctx, ir_sccp_val *_values, ir_b
 }
 #endif
 
+/* Folding rules recognize BOOL constants by comparing refs with IR_TRUE/IR_FALSE */
+static ir_ref ir_sccp_fold_operand(const ir_ctx *ctx, const ir_sccp_val *_values, ir_ref ref)
+{
+	ref = ir_sccp_identity(ctx, _values, ref);
+	if (ref > 0 && _values[ref].op == IR_C_BOOL) {
+		ref = _values[ref].val.b ? IR_TRUE : IR_FALSE;
+	}
+	return ref;
+}
+
 static ir_ref ir_sccp_fold(const ir_ctx *ctx, ir_sccp_val *_values, ir_bitqueue *worklist, ir_ref ref, const ir_insn *insn)
 {
 	const ir_insn *op1_insn, *op2_insn, *op3_insn;
 	ir_ref op1, op2, op3, copy;
 	uint32_t opt = insn->opt;
 
-	op1 = ir_sccp_identity(ctx, _values, insn->op1);
-	op2 = ir_sccp_identity(ctx, _values, insn->op2);
-	op3 = ir_sccp_identity(ctx, _values, insn->op3);
+	op1 = ir_sccp_fold_operand(ctx, _values, insn->op1);
+	op2 = ir_sccp_fold_operand(ctx, _values, insn->op2);
+	op3 = ir_sccp_fold_operand(ctx, _values, insn->op3);
 
 restart:
 	op1_insn = (op1 > 0 && IR_IS_CONST_OP(_values[op1].op)) ? &_values[op1].insn : ctx->ir_base + op1;
