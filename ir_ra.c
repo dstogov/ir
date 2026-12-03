@@ -3220,6 +3220,53 @@ static void ir_add_to_unhandled_spill(ir_live_interval **unhandled, ir_live_inte
 	}
 }
 
+static void ir_extend_spill_range(ir_ctx *ctx, ir_ref ref, ir_live_pos pos)
+{
+	if (ref > 0 && ctx->vregs[ref]) {
+		ir_live_interval *ival = ctx->live_intervals[ctx->vregs[ref]];
+
+		if (ival
+		 && (ival->flags & IR_LIVE_INTERVAL_SPILLED)
+		 && !(ival->flags & IR_LIVE_INTERVAL_MEM_PARAM)
+		 && ival->stack_spill_pos == -1
+		 && ival->end < pos) {
+			ival->end = pos;
+		}
+	}
+}
+
+/* The moves for the PHIs of an edge are performed at the end of its predecessor block, and they
+ * read all their sources before they write any destination (see ir_dessa_parallel_copy()).
+ * So a spill slot written by one of these moves must not overlap one that another of them reads.
+ * Keep the slot of a PHI until the end of each predecessor, and the slot of a PHI input until
+ * the start of the PHI's block. */
+static void ir_extend_spill_ranges_over_phi_moves(ir_ctx *ctx)
+{
+	uint32_t b;
+	ir_block *bb;
+
+	for (b = 1, bb = ctx->cfg_blocks + 1; b <= ctx->cfg_blocks_count; b++, bb++) {
+		if (bb->flags & IR_BB_HAS_PHI) {
+			ir_insn *merge = &ctx->ir_base[bb->start];
+			ir_use_list *use_list = &ctx->use_lists[bb->start];
+			ir_ref *p = &ctx->use_edges[use_list->refs];
+			ir_ref n = use_list->count;
+
+			for (; n > 0; p++, n--) {
+				ir_insn *insn = &ctx->ir_base[*p];
+				ir_ref k;
+
+				if (insn->op == IR_PHI) {
+					for (k = 2; k <= insn->inputs_count; k++) {
+						ir_extend_spill_range(ctx, *p, IR_END_LIVE_POS_FROM_REF(ir_insn_op(merge, k - 1)));
+						ir_extend_spill_range(ctx, ir_insn_op(insn, k), IR_START_LIVE_POS_FROM_REF(bb->start) + 1);
+					}
+				}
+			}
+		}
+	}
+}
+
 static ir_reg ir_try_allocate_free_reg(ir_ctx *ctx, ir_live_interval *ival, ir_live_interval **active, ir_live_interval *inactive, ir_live_interval **unhandled)
 {
 	ir_live_pos freeUntilPos[IR_REG_NUM];
@@ -4340,6 +4387,8 @@ static int ir_linear_scan(ir_ctx *ctx, ir_ref vars)
 		if (unhandled) {
 			ir_live_interval *handled[7] = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
 			ir_live_interval *old;
+
+			ir_extend_spill_ranges_over_phi_moves(ctx);
 
 			((ir_reg_alloc_data*)(ctx->data))->handled = handled;
 			active = NULL;
