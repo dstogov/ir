@@ -14,8 +14,14 @@
 #ifdef IR_DEBUG
 # include <assert.h>
 # define IR_ASSERT(x) assert(x)
+# define IR_ASSERT_ERROR(ctx, x) do { \
+		if (!((ctx)->flags & IR_NO_ABORT_ON_ERROR)) { \
+			assert(x); \
+		} \
+	} while (0)
 #else
 # define IR_ASSERT(x)
+# define IR_ASSERT_ERROR(ctx, x)
 #endif
 
 #ifdef _WIN32

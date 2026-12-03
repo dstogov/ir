@@ -28166,7 +28166,7 @@ next_block:;
 
 	ret = dasm_encode(&data.dasm_state, entry);
 	if (ret != DASM_S_OK) {
-		IR_ASSERT(0);
+		IR_ASSERT_ERROR(ctx, 0);
 		dasm_free(&data.dasm_state);
 		if (ctx->code_buffer) {
 			if (ctx->code_buffer->pos == (char*)entry + size) {

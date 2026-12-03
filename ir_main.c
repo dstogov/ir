@@ -142,6 +142,7 @@ static void help(const char *cmd)
 		"Utility Options\n"
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
 		"  --[no-]verify-ir           - verify IR (with def->use lists) after each pass (on by default in debug builds)\n"
+		"  --[no-]abort-on-error      - assert on compilation errors (on by default, works only in debug builds)\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
 		"  --dump-size                - dump generated code size\n"
@@ -194,7 +195,14 @@ static void help(const char *cmd)
 
 static bool _check(ir_ctx *ctx)
 {
-	if (!ir_check(ctx)) {
+	uint32_t flags = ctx->flags;
+	bool ok;
+
+	/* --verify-ir reports the failure and exits with an error code instead */
+	ctx->flags |= IR_NO_ABORT_ON_ERROR;
+	ok = ir_check(ctx);
+	ctx->flags = flags;
+	if (!ok) {
 		fprintf(stderr, "ERROR: IR check failed\n");
 		return 0;
 	}
@@ -1440,6 +1448,10 @@ int main(int argc, char **argv)
 			dump |= IR_VERIFY;
 		} else if (strcmp(argv[i], "--no-verify-ir") == 0) {
 			dump &= ~IR_VERIFY;
+		} else if (strcmp(argv[i], "--abort-on-error") == 0) {
+			flags &= ~IR_NO_ABORT_ON_ERROR;
+		} else if (strcmp(argv[i], "--no-abort-on-error") == 0) {
+			flags |= IR_NO_ABORT_ON_ERROR;
 		} else if (argv[i][0] == '-') {
 			fprintf(stderr, "ERROR: Unknown option '%s' (use --help)\n", argv[i]);
 			return 1;

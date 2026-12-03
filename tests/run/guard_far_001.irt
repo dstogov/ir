@@ -1,0 +1,22 @@
+--TEST--
+GUARD to an address out of the B.cond range
+--TARGET--
+aarch64*
+--ARGS--
+--no-abort-on-error --run 5
+--CODE--
+func test(int32_t): int32_t
+{
+	uintptr_t addr = 0x1000;
+	int32_t c_0 = 0;
+	l_0 = START(l_99);
+	int32_t d_0 = PARAM(l_0, "p", 1);
+	bool d_1 = NE(d_0, c_0);
+	l_8 = GUARD(l_0, d_1, addr);
+	l_99 = RETURN(l_8, d_0);
+}
+--EXPECT--
+ERROR: 5
+ERROR: function compilation failed for 'test' at line 11
+
+exit code = 2

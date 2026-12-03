@@ -965,9 +965,7 @@ bool ir_check(const ir_ctx *ctx)
 //		ir_dump_codegen(ctx, stderr);
 //	}
 
-#ifndef IR_CHECK_NO_ABORT
-	IR_ASSERT(ok);
-#endif
+	IR_ASSERT_ERROR(ctx, ok);
 
 	return ok;
 }

@@ -9546,7 +9546,6 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	size_t size;
 	ir_ref igoto_dup_ref = IR_UNUSED;
 	uint32_t igoto_dup_block = 0;
-	uint32_t guards_count = 0;
 
 	memset(&data, 0, sizeof(data));
 	data.ra_data.cc = ir_get_call_conv_dsc(ctx->flags);
@@ -9721,11 +9720,9 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 					ir_emit_cmp_and_branch_fp(ctx, b, i, insn, _ir_next_block(ctx, _b));
 					break;
 				case IR_GUARD_CMP_INT:
-					guards_count++;
 					ir_emit_guard_cmp_int(ctx, b, i, insn);
 					break;
 				case IR_GUARD_CMP_FP:
-					guards_count++;
 					ir_emit_guard_cmp_fp(ctx, b, i, insn);
 					break;
 				case IR_IF_INT:
@@ -9880,11 +9877,9 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 					break;
 				case IR_GUARD:
 				case IR_GUARD_NOT:
-					guards_count++;
 					ir_emit_guard(ctx, i, insn);
 					break;
 				case IR_GUARD_OVERFLOW:
-					guards_count++;
 					ir_emit_guard_overflow(ctx, i, insn);
 					break;
 				case IR_TLS_ADDR:
@@ -10130,14 +10125,6 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	}
 	size = *size_ptr;
 
-	/* B.cond, CBZ, LDR literal and ADR reach +/-1MB; each guard may add a 4-byte veneer after the code */
-	if (size + (size_t)guards_count * 4 > ADR_IMM) {
-		dasm_free(&data.dasm_state);
-		ctx->data = NULL;
-		ctx->status = IR_ERROR_TOO_LARGE;
-		return NULL;
-	}
-
 	if (ctx->code_buffer) {
 		entry = ctx->code_buffer->pos;
 		entry = (void*)IR_ALIGNED_SIZE(((size_t)(entry)), 16);
@@ -10168,7 +10155,7 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	ir_current_ctx = ctx;
 	ret = dasm_encode(&data.dasm_state, entry);
 	if (ret != DASM_S_OK) {
-		IR_ASSERT(0);
+		IR_ASSERT_ERROR(ctx, 0);
 		dasm_free(&data.dasm_state);
 		if (ctx->code_buffer) {
 			if (ctx->code_buffer->pos == (char*)entry + size) {
@@ -10325,7 +10312,7 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 			veneer = ctx->get_veneer(ctx, addr);
 		}
 	} else {
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	}
 
@@ -10357,7 +10344,7 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 
 	veneer = ctx->code_buffer->pos;
 	if ((char*)ctx->code_buffer->end - (char*)veneer < 4 ) {
-		IR_ASSERT(0 && "too long jmp distance" && "jit buffer overflow");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance" && "jit buffer overflow");
 		return 0; /* jit_buffer_size overflow */
 	}
 
@@ -10366,34 +10353,34 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 
 	/* check if we can jump to veneer */
 	if ((ptrdiff_t)n != na) {
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	} else if (!(ins & 0xf800)) {  /* B, BL */
 		if ((n & 3) != 0 || ((n+0x08000000) >> 28) != 0) {
-			IR_ASSERT(0 && "too long jmp distance");
+			IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 			return 0;
 		}
 	} else if ((ins & 0x800)) {  /* B.cond, CBZ, CBNZ, LDR* literal */
 		if ((n & 3) != 0 || ((n+0x00100000) >> 21) != 0) {
-			IR_ASSERT(0 && "too long jmp distance");
+			IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 			return 0;
 		}
 	} else if ((ins & 0x3000) == 0x2000) {  /* ADR */
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	} else if ((ins & 0x3000) == 0x3000) {  /* ADRP */
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	} else if ((ins & 0x1000)) {  /* TBZ, TBNZ */
 		if ((n & 3) != 0 || ((n+0x00008000) >> 16) != 0) {
-			IR_ASSERT(0 && "too long jmp distance");
+			IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 			return 0;
 		}
 	} else if ((ins & 0x8000)) {  /* absolute */
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	} else {
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	}
 
@@ -10401,15 +10388,15 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 	na = (ptrdiff_t)cp + offset - (ptrdiff_t)veneer - 4;
 	m = (int)na;
 	if ((ptrdiff_t)m != na) {
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	} else if ((m & 3) != 0 || ((m+0x08000000) >> 28) != 0) {
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	}
 
 	if (!ctx->set_veneer || !ctx->set_veneer(ctx, addr, veneer)) {
-		IR_ASSERT(0 && "too long jmp distance");
+		IR_ASSERT_ERROR(ctx, 0 && "too long jmp distance");
 		return 0;
 	}
 
