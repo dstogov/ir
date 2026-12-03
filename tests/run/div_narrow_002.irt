@@ -1,0 +1,77 @@
+--TEST--
+DIV of narrow integers by themselves with not normalized upper bits
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @div_u8(uint8_t): int32_t;
+func @div_u8(uint8_t): int32_t
+{
+	uint8_t c = 250;
+	l_1 = START(l_E);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t s = ADD(x, c);
+	uint8_t r = DIV(s, s);
+	int32_t e = ZEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @div_i8(int8_t): int32_t;
+func @div_i8(int8_t): int32_t
+{
+	int8_t c = 100;
+	l_1 = START(l_E);
+	int8_t x = PARAM(l_1, "x", 1);
+	int8_t s = ADD(x, c);
+	int8_t r = DIV(s, s);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @div_u16(uint16_t): int32_t;
+func @div_u16(uint16_t): int32_t
+{
+	uint16_t c = 65500;
+	l_1 = START(l_E);
+	uint16_t x = PARAM(l_1, "x", 1);
+	uint16_t s = ADD(x, c);
+	uint16_t r = DIV(s, s);
+	int32_t e = ZEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @div_i16(int16_t): int32_t;
+func @div_i16(int16_t): int32_t
+{
+	int16_t c = 32700;
+	l_1 = START(l_E);
+	int16_t x = PARAM(l_1, "x", 1);
+	int16_t s = ADD(x, c);
+	int16_t r = DIV(s, s);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d\n";
+	int32_t zero = 0;
+	uint8_t x_u8 = 100;
+	int8_t x_i8 = 100;
+	uint16_t x_u16 = 100;
+	int16_t x_i16 = 100;
+	uintptr_t f0 = func @div_u8(uint8_t): int32_t;
+	uintptr_t f1 = func @div_i8(int8_t): int32_t;
+	uintptr_t f2 = func @div_u16(uint16_t): int32_t;
+	uintptr_t f3 = func @div_i16(int16_t): int32_t;
+	l_0 = START(l_end);
+	int32_t r0, c0 = CALL/1(l_0, f0, x_u8);
+	p0 = CALL/2(c0, fp, fmt, r0);
+	int32_t r1, c1 = CALL/1(p0, f1, x_i8);
+	p1 = CALL/2(c1, fp, fmt, r1);
+	int32_t r2, c2 = CALL/1(p1, f2, x_u16);
+	p2 = CALL/2(c2, fp, fmt, r2);
+	int32_t r3, c3 = CALL/1(p2, f3, x_i16);
+	p3 = CALL/2(c3, fp, fmt, r3);
+	l_end = RETURN(p3, zero);
+}
+--EXPECT--
+1
+1
+1
+1
