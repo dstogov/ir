@@ -1,0 +1,187 @@
+--TEST--
+MOD of narrow integers with not normalized upper bits
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @mod_u8(uint8_t, uint8_t): int32_t;
+func @mod_u8(uint8_t, uint8_t): int32_t
+{
+	uint8_t c = 250;
+	l_1 = START(l_E);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t y = PARAM(l_1, "y", 2);
+	uint8_t s = ADD(x, c);
+	uint8_t r = MOD(s, y);
+	int32_t e = ZEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod3_u8(uint8_t, uint8_t): int32_t;
+func @mod3_u8(uint8_t, uint8_t): int32_t
+{
+	uint8_t c = 250;
+	uint8_t k = 3;
+	l_1 = START(l_E);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t y = PARAM(l_1, "y", 2);
+	uint8_t s = ADD(x, c);
+	uint8_t r = MOD(s, k);
+	int32_t e = ZEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod_i8(int8_t, int8_t): int32_t;
+func @mod_i8(int8_t, int8_t): int32_t
+{
+	int8_t c = 100;
+	l_1 = START(l_E);
+	int8_t x = PARAM(l_1, "x", 1);
+	int8_t y = PARAM(l_1, "y", 2);
+	int8_t s = ADD(x, c);
+	int8_t r = MOD(s, y);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod3_i8(int8_t, int8_t): int32_t;
+func @mod3_i8(int8_t, int8_t): int32_t
+{
+	int8_t c = 100;
+	int8_t k = 3;
+	l_1 = START(l_E);
+	int8_t x = PARAM(l_1, "x", 1);
+	int8_t y = PARAM(l_1, "y", 2);
+	int8_t s = ADD(x, c);
+	int8_t r = MOD(s, k);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod16_i8(int8_t, int8_t): int32_t;
+func @mod16_i8(int8_t, int8_t): int32_t
+{
+	int8_t c = 100;
+	int8_t k = 16;
+	l_1 = START(l_E);
+	int8_t x = PARAM(l_1, "x", 1);
+	int8_t y = PARAM(l_1, "y", 2);
+	int8_t s = ADD(x, c);
+	int8_t r = MOD(s, k);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod_u16(uint16_t, uint16_t): int32_t;
+func @mod_u16(uint16_t, uint16_t): int32_t
+{
+	uint16_t c = 65500;
+	l_1 = START(l_E);
+	uint16_t x = PARAM(l_1, "x", 1);
+	uint16_t y = PARAM(l_1, "y", 2);
+	uint16_t s = ADD(x, c);
+	uint16_t r = MOD(s, y);
+	int32_t e = ZEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod3_u16(uint16_t, uint16_t): int32_t;
+func @mod3_u16(uint16_t, uint16_t): int32_t
+{
+	uint16_t c = 65500;
+	uint16_t k = 3;
+	l_1 = START(l_E);
+	uint16_t x = PARAM(l_1, "x", 1);
+	uint16_t y = PARAM(l_1, "y", 2);
+	uint16_t s = ADD(x, c);
+	uint16_t r = MOD(s, k);
+	int32_t e = ZEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod_i16(int16_t, int16_t): int32_t;
+func @mod_i16(int16_t, int16_t): int32_t
+{
+	int16_t c = 32700;
+	l_1 = START(l_E);
+	int16_t x = PARAM(l_1, "x", 1);
+	int16_t y = PARAM(l_1, "y", 2);
+	int16_t s = ADD(x, c);
+	int16_t r = MOD(s, y);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod3_i16(int16_t, int16_t): int32_t;
+func @mod3_i16(int16_t, int16_t): int32_t
+{
+	int16_t c = 32700;
+	int16_t k = 3;
+	l_1 = START(l_E);
+	int16_t x = PARAM(l_1, "x", 1);
+	int16_t y = PARAM(l_1, "y", 2);
+	int16_t s = ADD(x, c);
+	int16_t r = MOD(s, k);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @mod64_i16(int16_t, int16_t): int32_t;
+func @mod64_i16(int16_t, int16_t): int32_t
+{
+	int16_t c = 32700;
+	int16_t k = 64;
+	l_1 = START(l_E);
+	int16_t x = PARAM(l_1, "x", 1);
+	int16_t y = PARAM(l_1, "y", 2);
+	int16_t s = ADD(x, c);
+	int16_t r = MOD(s, k);
+	int32_t e = SEXT(r);
+	l_E = RETURN(l_1, e);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d\n";
+	int32_t zero = 0;
+	uint8_t x_u8 = 100;
+	uint8_t y_u8 = 7;
+	int8_t x_i8 = 100;
+	int8_t y_i8 = 7;
+	uint16_t x_u16 = 100;
+	uint16_t y_u16 = 7;
+	int16_t x_i16 = 100;
+	int16_t y_i16 = 7;
+	uintptr_t f0 = func @mod_u8(uint8_t, uint8_t): int32_t;
+	uintptr_t f1 = func @mod3_u8(uint8_t, uint8_t): int32_t;
+	uintptr_t f2 = func @mod_i8(int8_t, int8_t): int32_t;
+	uintptr_t f3 = func @mod3_i8(int8_t, int8_t): int32_t;
+	uintptr_t f4 = func @mod16_i8(int8_t, int8_t): int32_t;
+	uintptr_t f5 = func @mod_u16(uint16_t, uint16_t): int32_t;
+	uintptr_t f6 = func @mod3_u16(uint16_t, uint16_t): int32_t;
+	uintptr_t f7 = func @mod_i16(int16_t, int16_t): int32_t;
+	uintptr_t f8 = func @mod3_i16(int16_t, int16_t): int32_t;
+	uintptr_t f9 = func @mod64_i16(int16_t, int16_t): int32_t;
+	l_0 = START(l_end);
+	int32_t r0, c0 = CALL/2(l_0, f0, x_u8, y_u8);
+	p0 = CALL/2(c0, fp, fmt, r0);
+	int32_t r1, c1 = CALL/2(p0, f1, x_u8, y_u8);
+	p1 = CALL/2(c1, fp, fmt, r1);
+	int32_t r2, c2 = CALL/2(p1, f2, x_i8, y_i8);
+	p2 = CALL/2(c2, fp, fmt, r2);
+	int32_t r3, c3 = CALL/2(p2, f3, x_i8, y_i8);
+	p3 = CALL/2(c3, fp, fmt, r3);
+	int32_t r4, c4 = CALL/2(p3, f4, x_i8, y_i8);
+	p4 = CALL/2(c4, fp, fmt, r4);
+	int32_t r5, c5 = CALL/2(p4, f5, x_u16, y_u16);
+	p5 = CALL/2(c5, fp, fmt, r5);
+	int32_t r6, c6 = CALL/2(p5, f6, x_u16, y_u16);
+	p6 = CALL/2(c6, fp, fmt, r6);
+	int32_t r7, c7 = CALL/2(p6, f7, x_i16, y_i16);
+	p7 = CALL/2(c7, fp, fmt, r7);
+	int32_t r8, c8 = CALL/2(p7, f8, x_i16, y_i16);
+	p8 = CALL/2(c8, fp, fmt, r8);
+	int32_t r9, c9 = CALL/2(p8, f9, x_i16, y_i16);
+	p9 = CALL/2(c9, fp, fmt, r9);
+	l_end = RETURN(p9, zero);
+}
+--EXPECT--
+3
+1
+0
+-2
+-8
+1
+1
+-4
+0
+-32
