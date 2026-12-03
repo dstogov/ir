@@ -4182,8 +4182,26 @@ IR_FOLD(ADD(SHL, SHR))
 IR_FOLD(ADD(SHR, SHL))
 {
 	if (IR_IS_TYPE_INT(IR_OPT_TYPE(opt)) && op1_insn->op1 == op2_insn->op1) {
-		if (IR_IS_CONST_REF(op1_insn->op2) && IR_IS_CONST_REF(op2_insn->op2)) {
-			if (ctx->ir_base[op1_insn->op2].val.u64 + ctx->ir_base[op2_insn->op2].val.u64 ==
+		ir_ref lshift = op1_insn->op2;
+		ir_ref rshift = op2_insn->op2;
+		bool lshift_truncated = 0, rshift_truncated = 0;
+
+		/* skip AND(_, type_bits-1) */
+		if (ctx->ir_base[lshift].op == IR_AND
+		 && IR_IS_CONST_REF(ctx->ir_base[lshift].op2)
+		 && ctx->ir_base[ctx->ir_base[lshift].op2].val.u64 == (size_t)ir_type_size[IR_OPT_TYPE(opt)] * 8 - 1) {
+			lshift = ctx->ir_base[lshift].op1;
+			lshift_truncated = 1;
+		}
+		if (ctx->ir_base[rshift].op == IR_AND
+		 && IR_IS_CONST_REF(ctx->ir_base[rshift].op2)
+		 && ctx->ir_base[ctx->ir_base[rshift].op2].val.u64 == (size_t)ir_type_size[IR_OPT_TYPE(opt)] * 8 - 1) {
+			rshift = ctx->ir_base[rshift].op1;
+			rshift_truncated = 1;
+		}
+
+		if (IR_IS_CONST_REF(lshift) && IR_IS_CONST_REF(rshift)) {
+			if (ctx->ir_base[lshift].val.u64 + ctx->ir_base[rshift].val.u64 ==
 					ir_type_size[IR_OPT_TYPE(opt)] * 8) {
 				/* (x << c) | (x >> (32 - c)) -> ROL(x, c) */
 				op1 = op1_insn->op1;
@@ -4191,20 +4209,36 @@ IR_FOLD(ADD(SHR, SHL))
 				opt = op1_insn->opt + 3; /* SHL -> ROL, SHR -> ROR */
 				IR_FOLD_RESTART;
 			}
-		} else if (ctx->ir_base[op2_insn->op2].op == IR_SUB
-				&& IR_IS_CONST_REF(ctx->ir_base[op2_insn->op2].op1)
-				&& ctx->ir_base[op2_insn->op2].op2 == op1_insn->op2
-				&& ctx->ir_base[ctx->ir_base[op2_insn->op2].op1].val.u64 == ir_type_size[IR_OPT_TYPE(opt)] * 8) {
+		} else if (ctx->ir_base[rshift].op == IR_SUB
+				&& IR_IS_CONST_REF(ctx->ir_base[rshift].op1)
+				&& (ctx->ir_base[rshift].op2 == lshift || ctx->ir_base[rshift].op2 == op1_insn->op2)
+				&& ctx->ir_base[ctx->ir_base[rshift].op1].val.u64 == ir_type_size[IR_OPT_TYPE(opt)] * 8) {
 			/* (x << y) | (x >> (32 - y)) -> ROL(x, y) */
 			op1 = op1_insn->op1;
 			op2 = op1_insn->op2;
 			opt = op1_insn->opt + 3; /* SHL -> ROL, SHR -> ROR */
 			IR_FOLD_RESTART;
-		} else if (ctx->ir_base[op1_insn->op2].op == IR_SUB
-				&& IR_IS_CONST_REF(ctx->ir_base[op1_insn->op2].op1)
-				&& ctx->ir_base[op1_insn->op2].op2 == op2_insn->op2
-				&& ctx->ir_base[ctx->ir_base[op1_insn->op2].op1].val.u64 == ir_type_size[IR_OPT_TYPE(opt)] * 8) {
+		} else if (ctx->ir_base[lshift].op == IR_SUB
+				&& IR_IS_CONST_REF(ctx->ir_base[lshift].op1)
+				&& (ctx->ir_base[lshift].op2 == rshift || ctx->ir_base[lshift].op2 == op2_insn->op1)
+				&& ctx->ir_base[ctx->ir_base[lshift].op1].val.u64 == ir_type_size[IR_OPT_TYPE(opt)] * 8) {
 			/* (x << (32 - y)) | (x >> y) -> ROR(x, y) */
+			op1 = op2_insn->op1;
+			op2 = op2_insn->op2;
+			opt = op2_insn->opt + 3; /* SHL -> ROL, SHR -> ROR */
+			IR_FOLD_RESTART;
+		} else if (rshift_truncated
+		        && ctx->ir_base[rshift].op == IR_NEG
+				&& (ctx->ir_base[rshift].op1 == lshift || ctx->ir_base[rshift].op1 == op1_insn->op2)) {
+			/* (x << y) | (x >> ((-y) & 31)) -> ROL(x, y) */
+			op1 = op1_insn->op1;
+			op2 = op1_insn->op2;
+			opt = op1_insn->opt + 3; /* SHL -> ROL, SHR -> ROR */
+			IR_FOLD_RESTART;
+		} else if (lshift_truncated
+				&& ctx->ir_base[lshift].op == IR_NEG
+				&& (ctx->ir_base[lshift].op1 == rshift || ctx->ir_base[lshift].op1 == op2_insn->op2)) {
+			/* (x << ((-y) & 31)) | (x >> y) -> ROR(x, y) */
 			op1 = op2_insn->op1;
 			op2 = op2_insn->op2;
 			opt = op2_insn->opt + 3; /* SHL -> ROL, SHR -> ROR */
