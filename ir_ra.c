@@ -4515,19 +4515,17 @@ static int ir_linear_scan(ir_ctx *ctx, ir_ref vars)
 	return 1;
 }
 
-static bool needs_spill_reload(ir_ctx *ctx, ir_live_interval *ival, uint32_t b0, ir_bitset available)
+static bool needs_spill_reload(ir_ctx *ctx, ir_live_interval *ival, uint32_t b0, ir_bitset available, ir_worklist *worklist)
 {
-    ir_worklist worklist;
 	ir_block *bb;
 	uint32_t b, *p, n;
 
-	ir_worklist_init(&worklist, ctx->cfg_blocks_count + 1);
-	ir_worklist_push(&worklist, b0);
-	while (ir_worklist_len(&worklist) != 0) {
-		b = ir_worklist_pop(&worklist);
+	ir_worklist_clear(worklist);
+	ir_worklist_push(worklist, b0);
+	while (ir_worklist_len(worklist) != 0) {
+		b = ir_worklist_pop(worklist);
         bb = &ctx->cfg_blocks[b];
 		if (bb->flags & (IR_BB_ENTRY|IR_BB_START)) {
-			ir_worklist_free(&worklist);
 			return 1;
 		}
 		n = bb->predecessors_count;
@@ -4536,14 +4534,12 @@ static bool needs_spill_reload(ir_ctx *ctx, ir_live_interval *ival, uint32_t b0,
 			bb = &ctx->cfg_blocks[b];
 
 			if (!ir_ival_covers(ival, IR_SAVE_LIVE_POS_FROM_REF(bb->end))) {
-				ir_worklist_free(&worklist);
 				return 1;
 			} else if (!ir_bitset_in(available, b)) {
-				ir_worklist_push(&worklist, b);
+				ir_worklist_push(worklist, b);
 			}
 		}
 	}
-	ir_worklist_free(&worklist);
 	return 0;
 }
 
@@ -4601,6 +4597,9 @@ static void assign_regs(ir_ctx *ctx)
 		}
 	} else {
 		ir_bitset available = ir_bitset_malloc(ctx->cfg_blocks_count + 1);
+		ir_worklist spill_worklist;
+
+		ir_worklist_init(&spill_worklist, ctx->cfg_blocks_count + 1);
 
 		for (i = 1; i <= ctx->vregs_count; i++) {
 			top_ival = ival = ctx->live_intervals[i];
@@ -4687,7 +4686,7 @@ static void assign_regs(ir_ctx *ctx)
 									}
 								} else {
 									if ((!prev_use_ref || ctx->cfg_map[prev_use_ref] != ctx->cfg_map[ref])
-									 && needs_spill_reload(ctx, ival, ctx->cfg_map[ref], available)) {
+									 && needs_spill_reload(ctx, ival, ctx->cfg_map[ref], available, &spill_worklist)) {
 										if (!(use_pos->flags & IR_USE_MUST_BE_IN_REG)
 //										 && ctx->ir_base[ref].op != IR_CALL
 //										 && ctx->ir_base[ref].op != IR_TAILCALL) {
@@ -4780,6 +4779,7 @@ static void assign_regs(ir_ctx *ctx)
 			}
 		}
 		ir_mem_free(available);
+		ir_worklist_free(&spill_worklist);
 	}
 
 	/* Temporary registers */
