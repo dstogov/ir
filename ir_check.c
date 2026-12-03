@@ -383,6 +383,12 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			if (j != 2) {
 				return NULL;
 			}
+			if (IR_IS_CONST_REF(input)
+			 && ctx->ir_base[input].op != IR_FUNC
+			 && ctx->ir_base[input].op != IR_FUNC_ADDR
+			 && ctx->ir_base[input].op != IR_ADDR) {
+				return "a function or an address";
+			}
 			IR_FALLTHROUGH;
 		case IR_PROTO:
 		case IR_ARGVAL:
