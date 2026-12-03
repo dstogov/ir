@@ -2100,7 +2100,7 @@ IR_FOLD(NOT(NOT))
 
 IR_FOLD(EQ(_, C_BOOL))
 {
-	if (op2 == IR_TRUE) {
+	if (op2_insn->val.b) {
 		IR_FOLD_COPY(op1);
 	} else {
 		opt = IR_OPT(IR_NOT, IR_BOOL);
@@ -2111,7 +2111,7 @@ IR_FOLD(EQ(_, C_BOOL))
 
 IR_FOLD(NE(_, C_BOOL))
 {
-	if (op2 != IR_TRUE) {
+	if (!op2_insn->val.b) {
 		IR_FOLD_COPY(op1);
 	} else {
 		opt = IR_OPT(IR_NOT, IR_BOOL);
