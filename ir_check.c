@@ -462,6 +462,62 @@ static bool ir_check_terminators(const ir_ctx *ctx)
 	return 1;
 }
 
+/* finds data dependency cycles that don't go through a PHI (in linear IR they are reported as forward references) */
+static bool ir_check_data_cycles(const ir_ctx *ctx)
+{
+	ir_ref i, n, sp, ref, use = IR_UNUSED;
+	int j;
+	const ir_insn *insn;
+	uint8_t *state = ir_mem_calloc(ctx->insns_count, sizeof(uint8_t)); /* 0 - new, 1 - on stack, 2 - done */
+	ir_ref *stack = ir_mem_malloc(ctx->insns_count * sizeof(ir_ref));
+	int *next = ir_mem_malloc(ctx->insns_count * sizeof(int));
+	bool ok = 1;
+
+	for (i = 1; i < ctx->insns_count; i += ir_insn_inputs_to_len(ir_input_edges_count(ctx, &ctx->ir_base[i]))) {
+		if (state[i]) {
+			continue;
+		}
+		sp = 0;
+		stack[sp] = i;
+		next[sp++] = 1;
+		state[i] = 1;
+		while (sp) {
+			ref = stack[sp - 1];
+			insn = &ctx->ir_base[ref];
+			n = (insn->op == IR_PHI) ? 0 : ir_input_edges_count(ctx, insn);
+			for (j = next[sp - 1]; j <= n; j++) {
+				use = ir_insn_op(insn, j);
+				if (use > 0
+				 && use < ctx->insns_count
+				 && IR_OPND_KIND(ir_op_flags[insn->op], j) == IR_OPND_DATA
+				 && ctx->ir_base[use].op < IR_LAST_OP
+				 && state[use] != 2) {
+					break;
+				}
+			}
+			if (j > n) {
+				state[ref] = 2;
+				sp--;
+			} else if (state[use] == 1) {
+				fprintf(stderr, "ir_base[%d].ops[%d] reference (%d) forms a data cycle without PHI\n", ref, j, use);
+				ok = 0;
+				goto done;
+			} else {
+				next[sp - 1] = j + 1;
+				stack[sp] = use;
+				next[sp++] = 1;
+				state[use] = 1;
+			}
+		}
+	}
+
+done:
+	ir_mem_free(next);
+	ir_mem_free(stack);
+	ir_mem_free(state);
+	return ok;
+}
+
 bool ir_check(const ir_ctx *ctx)
 {
 	ir_ref i, j, n, *p, use;
@@ -967,6 +1023,10 @@ bool ir_check(const ir_ctx *ctx)
 
 	if (check_ctx.arena) {
 		ir_arena_free(check_ctx.arena);
+	}
+
+	if (ok && !(ctx->flags2 & IR_LINEAR) && !ir_check_data_cycles(ctx)) {
+		ok = 0;
 	}
 
 	if (!ok && (ctx->flags & IR_ABORT_ON_ERROR)) {
