@@ -31,7 +31,7 @@ LDFLAGS=/nologo
 CFLAGS=$(CFLAGS) /MT /Ox
 LDFLAGS=$(LDFLAGS) /LTCG
 !else
-CFLAGS=$(CFLAGS) /MTd /Od /DEBUG /D_DEBUG /DIR_DEBUG=1
+CFLAGS=$(CFLAGS) /MTd /Od /DEBUG /D_DEBUG /DIR_DEBUG=1 /DIR_CHECK_NO_ABORT
 LDFLAGS=$(LDFLAGS) /DEBUG
 !endif
 
@@ -75,7 +75,7 @@ OBJS_COMMON=$(BUILD_DIR)\ir.obj $(BUILD_DIR)\ir_strtab.obj $(BUILD_DIR)\ir_cfg.o
 	$(BUILD_DIR)\ir_sccp.obj $(BUILD_DIR)\ir_gcm.obj $(BUILD_DIR)\ir_ra.obj $(BUILD_DIR)\ir_emit.obj \
 	$(BUILD_DIR)\ir_load.obj $(BUILD_DIR)\ir_save.obj $(BUILD_DIR)\ir_emit_c.obj $(BUILD_DIR)\ir_dump.obj \
 	$(BUILD_DIR)\ir_disasm.obj $(BUILD_DIR)\ir_check.obj $(BUILD_DIR)\ir_cpuinfo.obj \
-	$(BUILD_DIR)\ir_emit_llvm.obj $(BUILD_DIR)\ir_mem2ssa.obj $(BUILD_DIR)\ir_ra_simple.obj \
+	$(BUILD_DIR)\ir_emit_llvm.obj $(BUILD_DIR)\ir_mem2ssa.obj \
 	$(BUILD_DIR)\ir_ra_fast.obj
 OBJS_IR = $(BUILD_DIR)\ir_main.obj
 EXAMPLE_EXES = $(EXAMPLES_BUILD_DIR)/mandelbrot.exe \
@@ -108,8 +108,6 @@ $(OBJS_COMMON): $(SRC_DIR)\ir.h $(SRC_DIR)\ir_private.h
 $(BUILD_DIR)\ir_main.obj: $(SRC_DIR)\ir.h
 $(BUILD_DIR)\ir.obj: $(SRC_DIR)\ir_fold.h $(BUILD_DIR)\ir_fold_hash.h
 $(BUILD_DIR)\ir_ra.obj: $(SRC_DIR)\ir_$(DASM_ARCH).h
-$(BUILD_DIR)\ir_ra_simple.obj: $(SRC_DIR)\ir_$(DASM_ARCH).h
-$(BUILD_DIR)\ir_ra_fast.obj: $(SRC_DIR)\ir_$(DASM_ARCH).h
 $(BUILD_DIR)\ir_ra_fast.obj: $(SRC_DIR)\ir_$(DASM_ARCH).h
 $(BUILD_DIR)\ir_emit.obj: $(SRC_DIR)\ir_$(DASM_ARCH).h $(BUILD_DIR)\ir_emit_$(DASM_ARCH).h
 $(BUILD_DIR)\ir_disasm.obj: capstone

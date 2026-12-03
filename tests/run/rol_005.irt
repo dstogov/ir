@@ -1,0 +1,21 @@
+--TEST--
+ROL 005: const by const, count equal to type width
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func main(): int32_t
+{
+	int32_t c_1 = 0x12345678;
+	int32_t c_2 = 32;
+	int64_t c_3 = 0x123456789abcdef0;
+	int64_t c_4 = 64;
+	uintptr_t c_5 = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_6 = "%x %llx\n";
+	int32_t c_7 = 0;
+	l_1 = START(l_3);
+	int32_t d_2 = ROL(c_1, c_2);
+	int64_t d_3 = ROL(c_3, c_4);
+	int32_t d_4, l_2 = CALL/3(l_1, c_5, c_6, d_2, d_3);
+	l_3 = RETURN(l_2, c_7);
+}
+--EXPECT--
+12345678 123456789abcdef0

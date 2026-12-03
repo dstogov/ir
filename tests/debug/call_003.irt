@@ -10,7 +10,7 @@ Simple CALL (dup reg params)
 	uintptr_t c_5 = func printf(uintptr_t, ...): int32_t;
 	uintptr_t c_6 = "hello %d %d!\n";
 	l_1 = START(l_4);
-	int32_t p_1 = PARAM(l_1, "x", 0);
+	int32_t p_1 = PARAM(l_1, "x", 1);
 	int32_t d_2, l_2 = CALL/3(l_1, c_5, c_6, p_1, p_1);
 	l_4 = RETURN(l_2, d_2);
 }

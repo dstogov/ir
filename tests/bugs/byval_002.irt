@@ -1,0 +1,13 @@
+--TEST--
+ByVal on a PARAM before START
+--CODE--
+func test(uintptr_t): int32_t
+{
+	uintptr_t d_1 = PARAM(l_1, "a", 0) ByVal(12, 4);
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1);
+}
+--EXPECT--
+ERROR: unexpectd PARAM, first instruction must be START at line 3
+
+exit code = 2

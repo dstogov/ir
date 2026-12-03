@@ -1,0 +1,62 @@
+--TEST--
+EQ/NE with a BOOL constant that only SCCP can prove
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @test(bool, int32_t, int32_t): int32_t;
+func @test(bool, int32_t, int32_t): int32_t
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 2;
+	int32_t c_3 = 3;
+	l_1 = START(l_9);
+	bool t = PARAM(l_1, "t", 1);
+	int32_t b = PARAM(l_1, "b", 2);
+	int32_t c = PARAM(l_1, "c", 3);
+	bool dead = NE(b, b);
+	l_2 = IF(l_1, dead);
+	l_3 = IF_TRUE(l_2);
+	int32_t x = XOR(b, c);
+	l_4 = END(l_3);
+	l_5 = IF_FALSE(l_2);
+	l_6 = END(l_5);
+	l_7 = MERGE(l_4, l_6);
+	int32_t p = PHI(l_7, x, b);
+	bool yes = EQ(b, p);
+	bool no = NE(b, p);
+	bool n = NOT(t);
+	bool eq_t = EQ(n, yes);
+	bool ne_t = NE(n, yes);
+	bool eq_f = EQ(n, no);
+	bool ne_f = NE(n, no);
+	int32_t z1 = ZEXT(eq_t);
+	int32_t z2 = ZEXT(ne_t);
+	int32_t z3 = ZEXT(eq_f);
+	int32_t z4 = ZEXT(ne_f);
+	int32_t s2 = SHL(z2, c_1);
+	int32_t s3 = SHL(z3, c_2);
+	int32_t s4 = SHL(z4, c_3);
+	int32_t o1 = OR(z1, s2);
+	int32_t o2 = OR(s3, s4);
+	int32_t r = OR(o1, o2);
+	l_9 = RETURN(l_7, r);
+}
+func @main(): int32_t
+{
+	uintptr_t f = func @test(bool, int32_t, int32_t): int32_t;
+	uintptr_t pf = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d\n";
+	bool t1 = 1;
+	bool t0 = 0;
+	int32_t b = 7;
+	int32_t c = 3;
+	int32_t zero = 0;
+	l_1 = START(l_6);
+	int32_t r1, l_2 = CALL/3(l_1, f, t1, b, c);
+	int32_t z1, l_3 = CALL/2(l_2, pf, fmt, r1);
+	int32_t r0, l_4 = CALL/3(l_3, f, t0, b, c);
+	int32_t z0, l_5 = CALL/2(l_4, pf, fmt, r0);
+	l_6 = RETURN(l_5, zero);
+}
+--EXPECT--
+6
+9

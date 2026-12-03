@@ -14,9 +14,9 @@ aarch64-*-sysv
 	uintptr_t c_6 = "hello %d!\n";
 	l_1 = START(l_4);
 	int32_t p_1 = PARAM(l_1, "p1", 1);
-	int32_t p_2 = PARAM(l_1, "p2", 1);
-	int32_t p_3 = PARAM(l_1, "p3", 1);
-	int32_t p_4 = PARAM(l_1, "p4", 1);
+	int32_t p_2 = PARAM(l_1, "p2", 2);
+	int32_t p_3 = PARAM(l_1, "p3", 3);
+	int32_t p_4 = PARAM(l_1, "p4", 4);
 	int32_t d_2, l_2 = CALL/4(l_1, c_5, c_6, p_3, p_4, p_2);
 	int32_t d_3 = ADD(d_2, p_1);
 	l_4 = RETURN(l_2, d_3);

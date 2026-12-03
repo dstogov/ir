@@ -1815,15 +1815,12 @@ static bool ir_may_promote_trunc(const ir_ctx *ctx, ir_type type, ir_ref ref)
 			case IR_TRUNC:
 				return ctx->ir_base[insn->op1].type == type || ctx->use_lists[ref].count == 1;
 			case IR_NEG:
-			case IR_ABS:
 			case IR_NOT:
 				return ctx->use_lists[ref].count == 1 &&
 					ir_may_promote_trunc(ctx, type, insn->op1);
 			case IR_ADD:
 			case IR_SUB:
 			case IR_MUL:
-			case IR_MIN:
-			case IR_MAX:
 			case IR_OR:
 			case IR_AND:
 			case IR_XOR:
@@ -1946,7 +1943,6 @@ static ir_ref ir_promote_i2i(ir_ctx *ctx, ir_type type, ir_ref ref, ir_ref use)
 				}
 				return insn->op1;
 			case IR_NEG:
-			case IR_ABS:
 			case IR_NOT:
 				op = ir_promote_i2i(ctx, type, insn->op1, ref);
 				insn = &ctx->ir_base[ref];
@@ -1956,8 +1952,6 @@ static ir_ref ir_promote_i2i(ir_ctx *ctx, ir_type type, ir_ref ref, ir_ref use)
 			case IR_ADD:
 			case IR_SUB:
 			case IR_MUL:
-			case IR_MIN:
-			case IR_MAX:
 			case IR_OR:
 			case IR_AND:
 			case IR_XOR:
@@ -3720,7 +3714,7 @@ static ir_ref ir_iter_optimize_condition(ir_ctx *ctx, ir_ref control, ir_ref con
 
 	if (condition_insn->op == IR_SHL && IR_IS_CONST_REF(condition_insn->op1)) {
 		ir_insn *val_insn = &ctx->ir_base[condition_insn->op1];
-		if (!IR_IS_SYM_CONST(val_insn->op) && val_insn->val.u64 == 1) {
+		if (!IR_IS_SYM_CONST(val_insn->op) && val_insn->val.u64 == 1 && ir_type_size[condition_insn->type] >= 4) {
 			return IR_TRUE;
 		}
 	} else if (condition_insn->op == IR_SHR
@@ -3775,10 +3769,10 @@ static ir_ref ir_iter_optimize_condition(ir_ctx *ctx, ir_ref control, ir_ref con
 
 		switch (ir_type_size[condition_insn->type]) {
 			case 1:
-				val.u64 = (uint8_t)((uint8_t)((uint8_t)(-1) << ((uint8_t)c2 & 7)) >> ((uint8_t)c1 & 7));
+				val.u64 = (uint8_t)((uint8_t)((uint32_t)0xff << (c2 & 0x1f)) >> (c1 & 0x1f));
 				break;
 			case 2:
-				val.u64 = (uint16_t)((uint16_t)((uint16_t)(-1) << ((uint16_t)c2 & 0xf)) >> ((uint16_t)c1 & 0xf));
+				val.u64 = (uint16_t)((uint16_t)((uint32_t)0xffff << (c2 & 0x1f)) >> (c1 & 0x1f));
 				break;
 			case 4:
 				val.u64 = (uint32_t)((uint32_t)((uint32_t)(-1) << ((uint32_t)c2 & 0x1f)) >> ((uint32_t)c1 & 0x1f));

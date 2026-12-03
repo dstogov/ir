@@ -12,7 +12,7 @@ Combo 001
 	int32_t i_1 = 1;
 	int32_t i_2 = 2;
 	ll_1 = START(ll_14);
-	bool cond = PARAM(ll_1, "cond", 0);
+	bool cond = PARAM(ll_1, "cond", 1);
 	int32_t x_0 = COPY(i_1);
 	ll_2 = END(ll_1);
 	ll_3 = LOOP_BEGIN(ll_2, ll_12);

@@ -7,7 +7,7 @@ GH-339: dominators for a MERGE placed before all its predecessors
 	int32_t c_0 = 0;
 	int32_t c_1 = 1;
 	l_1 = START(l_7);
-	int32_t d_2 = PARAM(l_1, "selector", 0);
+	int32_t d_2 = PARAM(l_1, "selector", 1);
 	l_3 = SWITCH(l_1, d_2);
 	l_4 = MERGE(l_9, l_11);
 	l_5 = RETURN(l_4, c_1);
@@ -27,7 +27,7 @@ GH-339: dominators for a MERGE placed before all its predecessors
 	int32_t c_5 = 1;
 #BB1: end=l_3, succ(3)=[BB3, BB4, BB5]
 	l_1 = START(l_7);
-	int32_t d_2 = PARAM(l_1, "selector", 0);
+	int32_t d_2 = PARAM(l_1, "selector", 1);
 	l_3 = SWITCH(l_1, d_2);
 #BB2: end=l_5, idom=BB1(1), pred(2)=[BB4, BB5]
 	l_4 = MERGE(l_9, l_11);

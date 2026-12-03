@@ -1,0 +1,2 @@
+--ARGS--
+--verify-ir -O0 -fsyntax-only

@@ -523,6 +523,8 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 			if (insn->op == IR_MOD) {
 				constraints->tmp_regs[n] = IR_TMP_REG(3, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 				n++;
+			} else if (insn->op == IR_SUB_OV && ir_type_size[insn->type] < 4) {
+				flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS;
 			} else if (insn->op == IR_MUL_OV && ir_type_size[insn->type] != 4) {
 				constraints->tmp_regs[n] = IR_TMP_REG(3, insn->type, IR_LOAD_SUB_REF, IR_SAVE_SUB_REF);
 				n++;
@@ -684,6 +686,20 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 				IR_ASSERT(ctx->ir_base[insn->op2].type == IR_ADDR);
 				constraints->tmp_regs[n] = IR_TMP_REG(2, IR_ADDR, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 				n++;
+			}
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[n] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
+			break;
+		case IR_LOAD_INT:
+		case IR_VLOAD_v:
+			insn = &ctx->ir_base[ref];
+			if ((insn->op == IR_LOAD_v || insn->op == IR_VLOAD_v) && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[0] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n = 1;
 			}
 			break;
 		case IR_STORE_INT:
@@ -867,6 +883,11 @@ get_arg_hints:
 			if (!IR_IS_TYPE_INT(insn->type)) {
 				constraints->tmp_regs[0] = IR_TMP_REG(3, IR_ADDR, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 				n = 1;
+			}
+			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
+				/* the result is unused, but the load must be performed */
+				constraints->tmp_regs[n] = IR_TMP_REG(0, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
 			}
 			break;
 		case IR_TLS_STORE:
@@ -1629,18 +1650,20 @@ binop_fp:
 		case IR_BLOCK_BEGIN:
 		case IR_TLS_ADDR:
 		case IR_VLOAD:
-		case IR_VLOAD_v:
 			if (ctx->use_lists[ref].count == 1) {
 				/* dead load */
 				return IR_NOP | IR_SKIPPED;
 			}
 			return insn->op;
+		case IR_VLOAD_v:
+			return insn->op;
 		case IR_LOAD:
-		case IR_LOAD_v:
 			if (ctx->use_lists[ref].count == 1) {
 				/* dead load */
 				return IR_NOP | IR_SKIPPED;
 			}
+			IR_FALLTHROUGH;
+		case IR_LOAD_v:
 			if (ctx->ir_base[insn->op2].op == IR_TLS_ADDR && ir_may_fuse_tls_addr(ctx, insn->op2)) {
 				ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_TLS_ADDR;
 				return IR_TLS_LOAD;
@@ -2952,9 +2975,7 @@ static void ir_emit_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				if (ir_type_size[type] >= 4) {
 					|	ASM_REG_REG_REG_OP subs, type, def_reg, op1_reg, op2_reg
 				} else {
-					if (def_reg == op2_reg) {
-						SWAP_REGS(op1_reg, op2_reg);
-					}
+					IR_ASSERT(def_reg != op2_reg);
 					if (ir_type_size[type] == 2) {
 						if (IR_IS_TYPE_SIGNED(type)) {
 							|	sxth Rw(def_reg), Rw(op1_reg)
@@ -5969,7 +5990,7 @@ static void ir_emit_va_arg(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_reg tmp_reg = ctx->regs[def][3];
 		int32_t offset;
 
-		IR_ASSERT((def_reg != IR_REG_NONE || ctx->use_lists[def].count == 1) && tmp_reg != IR_REG_NONE);
+		IR_ASSERT((def_reg != IR_REG_NONE || ctx->vregs[def] == 0) && tmp_reg != IR_REG_NONE);
 		if (op2_reg != IR_REG_NONE) {
 			if (IR_REG_SPILLED(op2_reg)) {
 				op2_reg = IR_REG_NUM(op2_reg);
@@ -5997,7 +6018,7 @@ static void ir_emit_va_arg(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_reg tmp_reg = ctx->regs[def][3];
 		int32_t offset;
 
-		IR_ASSERT((def_reg != IR_REG_NONE || ctx->use_lists[def].count == 1) && tmp_reg != IR_REG_NONE);
+		IR_ASSERT((def_reg != IR_REG_NONE || ctx->vregs[def] == 0) && tmp_reg != IR_REG_NONE);
 		if (op2_reg != IR_REG_NONE) {
 			if (IR_REG_SPILLED(op2_reg)) {
 				op2_reg = IR_REG_NUM(op2_reg);
@@ -6498,7 +6519,11 @@ static int32_t ir_emit_arguments(ir_ctx *ctx, ir_ref def, ir_insn *insn, const i
 			}
 		} else {
 			/* Pass register arguments to stack (REG->MEM moves) */
-			if (!IR_IS_CONST_REF(arg) && src_reg != IR_REG_NONE && !IR_REG_SPILLED(src_reg)) {
+			if (!IR_IS_CONST_REF(arg) && src_reg != IR_REG_NONE) {
+				if (IR_REG_SPILLED(src_reg)) {
+					src_reg = IR_REG_NUM(src_reg);
+					ir_emit_load(ctx, type, src_reg, arg);
+				}
 				ir_emit_store_mem(ctx, type, IR_MEM_BO(IR_REG_STACK_POINTER, stack_offset), src_reg);
 			} else {
 				do_pass3 = 1;
@@ -6585,20 +6610,12 @@ static int32_t ir_emit_arguments(ir_ctx *ctx, ir_ref def, ir_insn *insn, const i
 							type = IR_ADDR; //TODO: ???
 						}
 						ir_emit_store_mem_int(ctx, type, IR_MEM_BO(IR_REG_STACK_POINTER, stack_offset), tmp_reg);
-					} else if (IR_REG_SPILLED(src_reg)) {
-						src_reg = IR_REG_NUM(src_reg);
-						ir_emit_load(ctx, type, src_reg, arg);
-						ir_emit_store_mem_int(ctx, type, IR_MEM_BO(IR_REG_STACK_POINTER, stack_offset), src_reg);
 					}
 				} else {
 					if (src_reg == IR_REG_NONE) {
 						IR_ASSERT(tmp_fp_reg != IR_REG_NONE);
 						ir_emit_load(ctx, type, tmp_fp_reg, arg);
 						ir_emit_store_mem_fp(ctx, type, IR_MEM_BO(IR_REG_STACK_POINTER, stack_offset), tmp_fp_reg);
-					} else if (IR_REG_SPILLED(src_reg)) {
-						src_reg = IR_REG_NUM(src_reg);
-						ir_emit_load(ctx, type, src_reg, arg);
-						ir_emit_store_mem_fp(ctx, type, IR_MEM_BO(IR_REG_STACK_POINTER, stack_offset), src_reg);
 					}
 				}
 				stack_offset += IR_MAX(sizeof(void*), ir_type_size[type]);
@@ -9915,8 +9932,11 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 			const void *exit_addr = ctx->get_exit_addr(i);
 
 			if (!exit_addr) {
+				ir_mem_free(data.emit_constants);
+				dasm_free(&data.dasm_state);
 				ctx->data = NULL;
-				return 0;
+				ctx->status = IR_ERROR_LINK;
+				return NULL;
 			}
 			|	b &exit_addr
 		}
@@ -10257,7 +10277,7 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 	IR_ASSERT(ctx && ctx->code_buffer);
 
 	if ((ins >> 16) == DASM_REL_A) {
-		addr = (void*)((((ptrdiff_t)(*(b-1))) << 32) | (unsigned int)(*(b-2)));
+		addr = (void*)(((uintptr_t)(uint32_t)*(b-1) << 32) | (uint32_t)*(b-2));
 		if (ctx->get_veneer) {
 			veneer = ctx->get_veneer(ctx, addr);
 		}

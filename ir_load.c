@@ -1526,7 +1526,7 @@ _yy_state_13:
 						}
 						bool ok = loader->func_process(loader, &ctx, name);
 						ir_free(&ctx);
-						if (!ok) yy_error("process_func error");
+						if (!ok) yy_error_str("function compilation failed for", name);
 					} else {
 						yy_error_sym("unexpected", sym);
 					}
@@ -1543,7 +1543,7 @@ _yy_state_13:
 		sym = parse_ir_func(sym, &p);
 		bool ok = loader->func_process(loader, &ctx, NULL);
 		ir_free(&ctx);
-		if (!ok) yy_error("process_func error");
+		if (!ok) yy_error("function compilation failed");
 	} else {
 		yy_error_sym("unexpected", sym);
 	}
@@ -1990,8 +1990,15 @@ static int parse_ir_insn(int sym, ir_parser_ctx *p) {
 			break;
 		case YY_ID:
 			sym = parse_func(sym, &op);
+			if (p->ctx->insns_count == 1 && op != IR_START) {
+				yy_error_fmt("unexpectd %s, first instruction must be START", ir_op_name[op]);
+			}
 			switch (ir_op_flags[op] & (IR_OP_FLAG_DATA|IR_OP_FLAG_CONTROL|IR_OP_FLAG_MEM|IR_OP_FLAG_MEM_MASK)) {
 				case IR_OP_FLAG_DATA:
+					if (op == IR_PARAM
+					 && (p->ctx->insns_count > 2 && p->ctx->ir_base[p->ctx->insns_count - 1].op != IR_PARAM)) {
+						yy_error_fmt("unexpected PARAM, PARAMs must be used only right after START");
+					}
 					if (t == IR_VOID) yy_error_fmt("instruction %s has no type", ir_op_name[op]);
 					if (str2) yy_error_fmt("instruction %s must not have control output", ir_op_name[op]);
 					break;
@@ -2225,8 +2232,8 @@ static int parse_ir_modifier(int sym, ir_parser_ctx *p) {
 	ir_ref param_ref = p->ctx->insns_count - 1;
 	ir_ref param_num = param_ref - 1;
 
+	IR_ASSERT(param_num > 0);
 	if (p->ctx->ir_base[param_ref].op != IR_PARAM) yy_error("unexpected ByVal modifier");
-	IR_ASSERT(param_num == p->ctx->ir_base[param_ref].op3);
 	if (!p->ctx->value_params) {
 		p->ctx->value_params = ir_mem_calloc(param_num, sizeof(ir_value_param));
 	} else {

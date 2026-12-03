@@ -1,0 +1,25 @@
+--TEST--
+001: unused VLOAD_v and LOAD_v
+--CODE--
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_7);
+	uintptr_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "x", 2);
+	int32_t d_4 = VAR(l_1, "y");
+	l_4 = VSTORE(l_1, d_4, d_3);
+	int32_t d_5, l_5 = VLOAD_v(l_4, d_4);
+	double d_6, l_6 = LOAD_v(l_5, d_2);
+	l_7 = RETURN(l_6, c_0);
+}
+--EXPECT--
+int32_t test(uintptr_t a, int32_t x)
+{
+	uintptr_t d_1 = a;
+	int32_t d_2 = x;
+	int32_t y;
+	y = d_2;
+	*((volatile int32_t*)&y);
+	*((volatile double*)d_1);
+	return 0;
+}

@@ -1,0 +1,16 @@
+--TEST--
+Reject a constant in the START terminator list
+--CODE--
+{
+	uintptr_t c = 5;
+	l_1 = START(c);
+	uintptr_t d_2 = PARAM(l_1, "p", 1);
+	l_3 = RETURN(l_1, d_2);
+}
+--EXPECT--
+ir_base[1].op1 terminator list reference (-4) is out of range
+ir_base[3].type incompatible return type
+ERROR: IR check failed
+ERROR: function compilation failed at line 7
+
+exit code = 2

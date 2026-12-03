@@ -130,6 +130,7 @@ static void help(const char *cmd)
 #endif
 		"Utility Options\n"
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
+		"  --[no-]verify-ir           - verify IR (with def->use lists) after each pass (on by default in debug builds)\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
 		"  --dump-size                - dump generated code size\n"
@@ -154,6 +155,7 @@ static void help(const char *cmd)
 #define IR_GDB                      (1<<9)
 
 #define IR_LOAD_ONLY                (1<<10)
+#define IR_VERIFY                   (1<<11)
 
 #define IR_GEN_NATIVE               (IR_RUN|IR_DUMP_ASM|IR_DUMP_SIZE)
 #define IR_GEN_CODE                 (IR_DUMP_LLVM|IR_DUMP_C)
@@ -178,6 +180,15 @@ static void help(const char *cmd)
 #define IR_DUMP_AFTER_ALL           0x3fff0000
 
 #define IR_UNKNOWN_SIZE             1
+
+static bool _check(ir_ctx *ctx)
+{
+	if (!ir_check(ctx)) {
+		fprintf(stderr, "ERROR: IR check failed\n");
+		return 0;
+	}
+	return 1;
+}
 
 static int _save(ir_ctx *ctx, uint32_t save_flags, uint32_t dump, uint32_t pass, FILE *f, const char *func_name)
 {
@@ -304,7 +315,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		return 0;
 	}
 
-	if (opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE))) {
+	if (opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE|IR_VERIFY))) {
 		ir_build_def_use_lists(ctx);
 		if ((dump & IR_DUMP_AFTER_USE_LISTS)
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_USE_LISTS, dump_file, func_name)) {
@@ -312,9 +323,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		}
 	}
 
-#ifdef IR_DEBUG
-	if (!ir_check(ctx)) return 0;
-#endif
+	if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 	if (dump & IR_LOAD_ONLY) {
 		return 1;
@@ -326,9 +335,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_CFG, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		ir_build_dominators_tree(ctx);
 		if ((dump & IR_DUMP_AFTER_DOM)
@@ -343,9 +350,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_MEM2SSA, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	/* Global Optimization */
@@ -355,9 +360,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_SCCP, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	if ((opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE))) && !ctx->cfg_blocks) {
@@ -366,9 +369,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_CFG, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		if (opt_level > 0) {
 			ir_build_dominators_tree(ctx);
@@ -392,18 +393,14 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_GCM, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		ir_schedule(ctx);
 		if ((dump & IR_DUMP_AFTER_SCHEDULING)
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_SCHEDULING, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	if (dump & IR_GEN_NATIVE) {
@@ -460,9 +457,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		return 0;
 	}
 
-#ifdef IR_DEBUG
-	if (!ir_check(ctx)) return 0;
-#endif
+	if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 	return 1;
 }
@@ -1052,7 +1047,9 @@ static bool ir_loader_func_process(ir_loader *loader, ir_ctx *ctx, const char *n
 	// TODO: remove this
 	if (ctx->ret_type == (ir_type)-1 && ctx->insns_count > 1 && ctx->ir_base[1].op == IR_START) {
 		ir_ref ref = ctx->ir_base[1].op1;
-		while (ref) {
+		ir_ref count = 0;
+		/* a malformed list is reported by ir_check() */
+		while (ref > 0 && ref < ctx->insns_count && ++count < ctx->insns_count) {
 			ir_insn *insn = &ctx->ir_base[ref];
 			if (insn->op == IR_RETURN) {
 				ctx->ret_type = insn->op2 ? ctx->ir_base[insn->op2].type : IR_VOID;
@@ -1179,7 +1176,11 @@ int main(int argc, char **argv)
 	bool force_tail_calls = 0;
 	bool disable_mem2ssa = 0;
 	uint32_t save_flags = 0;
+#ifdef IR_DEBUG
+	uint32_t dump = IR_VERIFY;
+#else
 	uint32_t dump = 0;
+#endif
 	int opt_level = 2;
 	uint32_t flags = 0;
 	uint32_t mflags = 0;
@@ -1424,6 +1425,10 @@ int main(int argc, char **argv)
 			dump |= IR_PERF;
 		} else if (strcmp(argv[i], "-fsyntax-only") == 0) {
 			dump |= IR_LOAD_ONLY;
+		} else if (strcmp(argv[i], "--verify-ir") == 0) {
+			dump |= IR_VERIFY;
+		} else if (strcmp(argv[i], "--no-verify-ir") == 0) {
+			dump &= ~IR_VERIFY;
 		} else if (argv[i][0] == '-') {
 			fprintf(stderr, "ERROR: Unknown option '%s' (use --help)\n", argv[i]);
 			return 1;

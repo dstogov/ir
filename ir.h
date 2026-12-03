@@ -414,13 +414,13 @@ typedef enum _ir_type {
 	_(BLOCK_BEGIN,  a1,   src, ___, ___) /* stacksave                   */ \
 	_(BLOCK_END,    s2,   src, def, ___) /* stackrestore                */ \
 	_(VLOAD,        l2,   src, var, ___) /* load value of local var     */ \
-	_(VLOAD_v,      l2,   src, var, ___) /* volatile variant of VLOAD   */ \
+	_(VLOAD_v,      x2,   src, var, ___) /* volatile variant of VLOAD   */ \
 	_(VSTORE,       s3,   src, var, def) /* store value to local var    */ \
 	_(VSTORE_v,     s3,   src, var, def) /* volatile variant of VSTORE  */ \
 	_(RLOAD,        l1X2, src, num, opt) /* load value from register    */ \
 	_(RSTORE,       s2X1, src, def, num) /* store value into register   */ \
 	_(LOAD,         l2,   src, ref, ___) /* load from memory            */ \
-	_(LOAD_v,       l2,   src, ref, ___) /* volatile variant of VLOAD   */ \
+	_(LOAD_v,       x2,   src, ref, ___) /* volatile variant of VLOAD   */ \
 	_(STORE,        s3,   src, ref, def) /* store to memory             */ \
 	_(STORE_v,      s3,   src, ref, def) /* volatile variant of VSTORE  */ \
 	_(TLS_ADDR,     l1X2, src, num, num) /* TLS_ADDR(_, module, offset) */ \
@@ -973,7 +973,8 @@ int ir_compute_live_ranges(ir_ctx *ctx);
 int ir_coalesce(ir_ctx *ctx);
 int ir_compute_dessa_moves(ir_ctx *ctx);
 int ir_reg_alloc(ir_ctx *ctx);
-int ir_reg_alloc_simple(ir_ctx *ctx);
+
+/* Fast Register Allocation (implementation in ir_ra_fast.c) */
 int ir_reg_alloc_fast(ir_ctx *ctx);
 
 #define ir_reg_alloc_O0(_ctx) ir_reg_alloc_fast(_ctx)
@@ -1210,6 +1211,7 @@ IR_ALWAYS_INLINE void *ir_jit_compile(ir_ctx *ctx, int opt_level, size_t *size)
 #define IR_ERROR_LINK                            4
 #define IR_ERROR_ENCODE                          5
 #define IR_ERROR_TOO_LARGE                       6
+#define IR_ERROR_FUSION                          7
 
 /* IR Memmory Allocation */
 #ifndef ir_mem_malloc

@@ -732,6 +732,13 @@ static void _print_dessa_operand(ir_ctx *ctx, ir_mem *mem_slots, ir_ref from, ir
 static void _print_dessa_op(ir_ctx *ctx, ir_mem *mem_slots, const char *op, ir_ref from, const char *sep, ir_ref to, ir_type type, const char *comments)
 {
 	fprintf(stderr, "\t%s ", op);
+#if IR_X86_I64
+	if (type == IR_U32_HI) {
+		ir_print_type_cname(IR_U32, stderr);
+	} else
+#endif
+	ir_print_type_cname(type, stderr);
+	fprintf(stderr, " ");
 	_print_dessa_operand(ctx, mem_slots, from, type);
 	fprintf(stderr, " %s ", sep);
 	_print_dessa_operand(ctx, mem_slots, to, type);
@@ -877,8 +884,15 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 	if (ctx->debug_flags & IR_DEBUG_DESSA) {
 		fprintf(stderr, "\t; cycle: ");
 		do {
-			_print_dessa_operand(ctx, mem_slots, to, types[pred[to]]);
-			fprintf(stderr, " -> ");
+			_print_dessa_operand(ctx, mem_slots, to, types[to]);
+			fprintf(stderr, " <-{");
+#if IR_X86_I64
+			if (types[to] == IR_U32_HI) {
+				ir_print_type_cname(IR_U32, stderr);
+			} else
+#endif
+			ir_print_type_cname(types[to], stderr);
+			fprintf(stderr, "}- ");
 			to = pred[to];
 		} while (to != root);
 		fprintf(stderr, "\n");

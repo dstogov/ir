@@ -129,43 +129,23 @@ static void ir_emit_c_func_proto(const char *name, uint32_t flags, ir_type ret_t
 	fprintf(f, ")");
 }
 
-static void ir_emit_c_fp_const(double v, bool is_float, FILE *f)
+static void ir_emit_c_fp_const(ir_val val, bool is_float, FILE *f)
 {
 	const char *suffix = is_float ? "f" : "";
+	double v = is_float ? val.f : val.d;
 	char buf[64];
 
 	if (isnan(v)) {
-		if (is_float) {
-			union {
-				float f;
-				int i;
-			} u1, u2, u3;
-			u1.f = v;
-			u2.f = NAN;
-			u3.f = -NAN;
-			if (u1.i == u2.i) {
-				fprintf(f, "__builtin_nanf(\"\")");
-			} else if (u1.i == u3.i) {
-				fprintf(f, "-__builtin_nanf(\"\")");
-			} else {
-				fprintf(f, "__builtin_nanf(\"0x%x\")", u1.i);
-			}
-		} else {
-			union {
-				double d;
-				long long i;
-			} u1, u2, u3;
-			u1.d = v;
-			u2.d = NAN;
-			u3.d = -NAN;
-			if (u1.i == u2.i) {
-				fprintf(f, "__builtin_nan(\"\")");
-			} else if (u1.i == u3.i) {
-				fprintf(f, "-__builtin_nan(\"\")");
-			} else {
-				fprintf(f, "__builtin_nan(\"0x%llx\")", u1.i);
-			}
+		/* __builtin_nan() takes only the payload; it always sets the quiet bit and never the sign */
+		uint64_t bits = is_float ? val.u32 : val.u64;
+		uint64_t quiet_bit = is_float ? 1ULL << 22 : 1ULL << 51;
+		uint64_t payload = bits & (quiet_bit - 1);
+
+		fprintf(f, "%s__builtin_nan%s%s(\"", (bits >> (is_float ? 31 : 63)) ? "-" : "", (bits & quiet_bit) ? "" : "s", suffix);
+		if (payload) {
+			fprintf(f, "0x%llx", (unsigned long long)payload);
 		}
+		fprintf(f, "\")");
 	} else if (isinf(v)) {
 		fprintf(f, "%s__builtin_inf%s()", v < 0 ? "-" : "", suffix);
 	} else {
@@ -195,17 +175,24 @@ static void ir_emit_c_fp_const(double v, bool is_float, FILE *f)
 
 static void ir_emit_c_fp_vector_const(ir_insn *insn, FILE *f)
 {
-	const double *d = (const double*)(insn + 1);
-	const float *s = (const float*)(insn + 1);
+	const uint64_t *d = (const uint64_t*)(insn + 1);
+	const uint32_t *s = (const uint32_t*)(insn + 1);
 	bool is_double = IR_VECTOR_BASE_TYPE(insn->type) == IR_DOUBLE;
 	uint32_t i, n = IR_VECTOR_LENGTH(insn->type);
 
 	fprintf(f, "{");
 	for (i = 0; i < n; i++) {
+		ir_val val;
+
 		if (i) {
 			fprintf(f, ", ");
 		}
-		ir_emit_c_fp_const(is_double ? d[i] : s[i], !is_double, f);
+		if (is_double) {
+			val.u64 = d[i];
+		} else {
+			val.u32 = s[i];
+		}
+		ir_emit_c_fp_const(val, !is_double, f);
 	}
 	fprintf(f, "}");
 }
@@ -237,7 +224,7 @@ static void ir_emit_c_const(ir_ctx *ctx, ir_insn *insn, FILE *f)
 		}
 		fprintf(f, "&&bb%d", insn->val.u32_hi);
 	} else if (IR_IS_TYPE_FP(insn->type)) {
-		ir_emit_c_fp_const(insn->type == IR_DOUBLE ? insn->val.d : insn->val.f, insn->type == IR_FLOAT, f);
+		ir_emit_c_fp_const(insn->val, insn->type == IR_FLOAT, f);
 	} else if (IR_IS_TYPE_VECTOR(insn->type)) {
 		fprintf(f, "(");
 		ir_emit_c_type_name(insn->type, f);
@@ -290,14 +277,6 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 	if (IR_IS_CONST_REF(ref)) {
 		ir_emit_c_const(ctx, &ctx->ir_base[ref], f);
 	} else {
-		ir_insn *insn = &ctx->ir_base[ref];
-		if (insn->op == IR_VLOAD || insn->op == IR_VLOAD_v) {
-			ir_insn *var = &ctx->ir_base[insn->op2];
-
-			IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
-			fprintf(f, "%s", ir_get_str(ctx, var->op2));
-			return;
-		}
 		fprintf(f, "d_%d", ctx->vregs[ref]);
 	}
 }
@@ -398,6 +377,24 @@ static void ir_emit_unsigned_binary_op(ir_ctx *ctx, FILE *f, int def, ir_insn *i
 	ir_emit_ref(ctx, f, insn->op1);
 	fprintf(f, " %s ", op);
 	ir_emit_unsigned_cast(f, t1);
+	ir_emit_ref(ctx, f, insn->op2);
+	fprintf(f, ";\n");
+}
+
+static void ir_emit_signed_comparison_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, const char *op)
+{
+	uint8_t t1 = ctx->ir_base[insn->op1].type;
+	uint8_t t2 = ctx->ir_base[insn->op2].type;
+
+	ir_emit_def_ref(ctx, f, def);
+	if (IR_IS_TYPE_INT(t1)) {
+		ir_emit_signed_cast(f, t1);
+	}
+	ir_emit_ref(ctx, f, insn->op1);
+	fprintf(f, " %s ", op);
+	if (IR_IS_TYPE_INT(t2)) {
+		ir_emit_signed_cast(f, t2);
+	}
 	ir_emit_ref(ctx, f, insn->op2);
 	fprintf(f, ";\n");
 }
@@ -1099,6 +1096,28 @@ static void ir_emit_vaddr(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	fprintf(f, ";\n");
 }
 
+static void ir_emit_vload(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
+{
+	ir_insn *var = &ctx->ir_base[insn->op2];
+
+	if (ctx->vregs[def] > 0) {
+		ir_emit_def_ref(ctx, f, def);
+	} else if (insn->op == IR_VLOAD_v) {
+		/* the result of a volatile load is unused, but the load must be performed */
+		fprintf(f, "\t");
+	} else {
+		return;
+	}
+	IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
+	if (insn->op == IR_VLOAD) {
+		fprintf(f, "%s;\n", ir_get_str(ctx, var->op2));
+	} else {
+		fprintf(f, "*((volatile ");
+		ir_emit_c_type_name(insn->type, f);
+		fprintf(f, "*)&%s);\n", ir_get_str(ctx, var->op2));
+	}
+}
+
 static void ir_emit_vstore(ir_ctx *ctx, FILE *f, ir_insn *insn)
 {
 	ir_insn *var;
@@ -1106,7 +1125,14 @@ static void ir_emit_vstore(ir_ctx *ctx, FILE *f, ir_insn *insn)
 	IR_ASSERT(insn->op2 > 0);
 	var = &ctx->ir_base[insn->op2];
 	IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
-	fprintf(f, "\t%s = ", ir_get_str(ctx, var->op2));
+	if (insn->op == IR_VSTORE) {
+		fprintf(f, "\t%s = ", ir_get_str(ctx, var->op2));
+	} else {
+		IR_ASSERT(insn->op == IR_VSTORE_v);
+		fprintf(f, "\t*((volatile ");
+		ir_emit_c_type_name(var->type, f);
+		fprintf(f, "*)&%s) = ", ir_get_str(ctx, var->op2));
+	}
 	ir_emit_ref(ctx, f, insn->op3);
 	fprintf(f, ";\n");
 }
@@ -1119,6 +1145,9 @@ static void ir_emit_load(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 		fprintf(f, "\t");
 	}
 	fprintf(f, "*((");
+	if (insn->op == IR_LOAD_v) {
+		fprintf(f, "volatile ");
+	}
 	ir_emit_c_type_name(insn->type, f);
 	fprintf(f, "*)");
 	if (IR_IS_CONST_REF(insn->op2)) {
@@ -1134,6 +1163,9 @@ static void ir_emit_store(ir_ctx *ctx, FILE *f, ir_insn *insn)
 	ir_type type = ctx->ir_base[insn->op3].type;
 
 	fprintf(f, "\t*((");
+	if (insn->op == IR_STORE_v) {
+		fprintf(f, "volatile ");
+	}
 	ir_emit_c_type_name(type, f);
 	fprintf(f, "*)");
 	if (IR_IS_CONST_REF(insn->op2)) {
@@ -1247,8 +1279,6 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 						fprintf(f, "\t");
 						ir_emit_c_type_name(insn->type, f);
 						fprintf(f, " d_%d = %s;\n", ctx->vregs[i], ir_get_str(ctx, insn->op2));
-					} else if (insn->op == IR_VLOAD || insn->op == IR_VLOAD_v) {
-						/* skip, we use variable name instead */
 					} else {
 						fprintf(f, "\t");
 						ir_emit_c_type_name(insn->type, f);
@@ -1311,10 +1341,12 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 				case IR_VAR:
 				case IR_PHI:
 				case IR_PI:
-				case IR_VLOAD:
-				case IR_VLOAD_v:
 				case IR_ARGVAL:
 					/* skip */
+					break;
+				case IR_VLOAD:
+				case IR_VLOAD_v:
+					ir_emit_vload(ctx, f, i, insn);
 					break;
 				case IR_EQ:
 					ir_emit_binary_op(ctx, f, i, insn, "==");
@@ -1323,16 +1355,16 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_emit_binary_op(ctx, f, i, insn, "!=");
 					break;
 				case IR_LT:
-					ir_emit_binary_op(ctx, f, i, insn, "<");
+					ir_emit_signed_comparison_op(ctx, f, i, insn, "<");
 					break;
 				case IR_GE:
-					ir_emit_binary_op(ctx, f, i, insn, ">=");
+					ir_emit_signed_comparison_op(ctx, f, i, insn, ">=");
 					break;
 				case IR_LE:
-					ir_emit_binary_op(ctx, f, i, insn, "<=");
+					ir_emit_signed_comparison_op(ctx, f, i, insn, "<=");
 					break;
 				case IR_GT:
-					ir_emit_binary_op(ctx, f, i, insn, ">");
+					ir_emit_signed_comparison_op(ctx, f, i, insn, ">");
 					break;
 				case IR_ULT:
 					ir_emit_unsigned_comparison_op(ctx, f, i, insn, "<", ">=");
