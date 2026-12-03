@@ -2564,7 +2564,7 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_store_i(ir_ctx *ctx, ir_ref ref, ir_ref
 		insn = &ctx->ir_base[ref];
 		if (insn->op == IR_STORE || insn->op == IR_STORE_v) {
 			if (insn->op2 == addr) {
-				if (ctx->ir_base[insn->op3].type == type) {
+				if (ir_get_type_size(ctx->ir_base[insn->op3].type) <= ir_get_type_size(type)) {
 					if (insn->op3 == val) {
 						/* dead STORE (store the same value once again) */
 						return ref;
