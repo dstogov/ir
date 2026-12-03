@@ -1014,6 +1014,26 @@ bool ir_check(const ir_ctx *ctx)
 						}
 						break;
 				}
+			} else if (flags & IR_OP_FLAG_MEM) {
+				ir_ref succ = IR_UNUSED;
+
+				/* the result may be used as data, also by the control successor itself */
+				count = 0;
+				n = use_list->count;
+				for (p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
+					use = *p;
+					if ((ir_op_flags[ctx->ir_base[use].op] & IR_OP_FLAG_CONTROL)
+					 && ctx->ir_base[use].op1 == i
+					 && use != succ) {
+						succ = use;
+						count++;
+					}
+				}
+				if (count > 1) {
+					fprintf(stderr, "ir_base[%d].op (%s) must have at most 1 successor\n",
+						i, ir_op_name[insn->op]);
+					ok = 0;
+				}
 			}
 		}
 		n = ir_insn_inputs_to_len(n);
