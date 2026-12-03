@@ -1,0 +1,23 @@
+--TEST--
+055: FOLD: EQ/GT of SEXT of BOOL with a constant other than 0 or 1
+--CODE--
+{
+	int32_t c_1 = -1;
+	int32_t c_2 = 2;
+	l_1 = START(l_8);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = SEXT(d_2);
+	bool d_4 = EQ(d_3, c_1);
+	bool d_5 = GT(d_3, c_2);
+	bool d_6 = OR(d_4, d_5);
+	l_8 = RETURN(l_1, d_6);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_3);
+	bool d_2 = PARAM(l_1, "b", 1);
+	l_3 = RETURN(l_1, c_2);
+}
