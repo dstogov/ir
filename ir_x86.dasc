@@ -4867,7 +4867,8 @@ store_int:
 							ctx->rules[insn->op3] = IR_FUSED | IR_BINOP_INT;
 							ctx->rules[op_insn->op1] = IR_SKIPPED | load_op;
 							if (!IR_IS_CONST_REF(op_insn->op2)
-							 && ctx->rules[op_insn->op2] == (IR_FUSED|IR_SIMPLE|IR_LOAD)) {
+							 && (ctx->rules[op_insn->op2] == (IR_FUSED|IR_SIMPLE|IR_LOAD) ||
+							     ctx->rules[op_insn->op2] == (IR_FUSED|IR_LOAD_INT))) {
 								ctx->rules[op_insn->op2] = ctx->ir_base[op_insn->op2].op == IR_VLOAD ? IR_VLOAD : IR_LOAD_INT;
 							}
 							return IR_MEM_BINOP_INT;
