@@ -28174,7 +28174,7 @@ next_block:;
 
 	ret = dasm_encode(&data.dasm_state, entry);
 	if (ret != DASM_S_OK) {
-		if (!(ctx->flags & IR_ABORT_ON_ERROR)) {
+		if (ctx->flags & IR_ABORT_ON_ERROR) {
 			IR_ABORT("dasm_encode() failed");
 		}
 		dasm_free(&data.dasm_state);
