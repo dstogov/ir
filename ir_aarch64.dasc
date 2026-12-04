@@ -2002,6 +2002,8 @@ static void ir_emit_load_imm_int(ir_ctx *ctx, ir_type type, ir_reg reg, int64_t 
 			|	movz Rx(reg), #(((uint64_t)(val) >> 48) & 0xffff), lsl #48
 		}
 	} else {
+		/* The constant may be wider than the register: only its low 32 bits count */
+		val = (int32_t)val;
 		if (val == 0) {
 			if (reg != IR_REG_ZR) {
 				|	mov Rw(reg), wzr
