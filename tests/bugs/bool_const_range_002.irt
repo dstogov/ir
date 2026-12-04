@@ -1,0 +1,13 @@
+--TEST--
+Abort on a bool constant whose low byte is 0
+--CODE--
+func main(): bool
+{
+	bool c = 0x100;
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, c);
+}
+--EXPECT--
+ERROR: bool constant must be 0 or 1 at line 3
+
+exit code = 2
