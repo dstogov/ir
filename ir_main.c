@@ -20,6 +20,17 @@
 # include <alloca.h>
 #endif
 
+#ifdef _WIN32
+/* the stack probe called by ir_emit_chkstk() */
+# ifdef _WIN64
+extern size_t __chkstk(size_t);
+#  define IR_CHKSTK __chkstk
+# else
+extern size_t _chkstk(size_t);
+#  define IR_CHKSTK _chkstk
+# endif
+#endif
+
 #ifndef _WIN32
 # include <sys/time.h>
 static double ir_time(void)
@@ -127,10 +138,13 @@ static void help(const char *cmd)
 		"  --debug-regset <bit-mask>  - restrict available register set\n"
 		"  --debug-bb-scheduling      - debug BB PLCEMENT optimization pass\n"
 		"  --debug-dessa              - debug SSA destruction\n"
+		"  --[no-]verify-ir           - verify IR after each pass (on by default)\n"
+		"  --[no-]abort-on-error      - abort on internal errors (on by default)\n"
+#else
+		"  --[no-]verify-ir           - verify IR after each pass (off by default)\n"
 #endif
 		"Utility Options\n"
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
-		"  --[no-]verify-ir           - verify IR (with def->use lists) after each pass (on by default in debug builds)\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
 		"  --dump-size                - dump generated code size\n"
@@ -1178,11 +1192,12 @@ int main(int argc, char **argv)
 	uint32_t save_flags = 0;
 #ifdef IR_DEBUG
 	uint32_t dump = IR_VERIFY;
+	uint32_t flags = IR_ABORT_ON_ERROR;
 #else
 	uint32_t dump = 0;
+	uint32_t flags = 0;
 #endif
 	int opt_level = 2;
-	uint32_t flags = 0;
 	uint32_t mflags = 0;
 	uint32_t debug_flags = 0;
 #if defined(IR_TARGET_X86) || defined(IR_TARGET_X64)
@@ -1429,6 +1444,10 @@ int main(int argc, char **argv)
 			dump |= IR_VERIFY;
 		} else if (strcmp(argv[i], "--no-verify-ir") == 0) {
 			dump &= ~IR_VERIFY;
+		} else if (strcmp(argv[i], "--abort-on-error") == 0) {
+			flags |= IR_ABORT_ON_ERROR;
+		} else if (strcmp(argv[i], "--no-abort-on-error") == 0) {
+			flags &= ~IR_ABORT_ON_ERROR;
 		} else if (argv[i][0] == '-') {
 			fprintf(stderr, "ERROR: Unknown option '%s' (use --help)\n", argv[i]);
 			return 1;
@@ -1602,6 +1621,19 @@ int main(int argc, char **argv)
 		} else {
 			ir_loader_add_sym(&loader.loader, (void*)"putchar", putchar);
 		}
+#ifdef _WIN32
+		/* ir_emit_chkstk() asks the loader for __chkstk, and the disassembler names the call */
+		if (ir_needs_thunk(&loader.code_buffer, (void*)IR_CHKSTK)) {
+			ir_mem_unprotect(loader.code_buffer.start, (char*)loader.code_buffer.end - (char*)loader.code_buffer.start);
+			entry = ir_emit_thunk(&loader.code_buffer, (void*)IR_CHKSTK, &size);
+			ir_mem_protect(loader.code_buffer.start, (char*)loader.code_buffer.end - (char*)loader.code_buffer.start);
+			ir_loader_add_sym(&loader.loader, (void*)"__chkstk", entry);
+			ir_disasm_add_symbol("__chkstk", (uint64_t)(uintptr_t)entry, size);
+		} else {
+			ir_loader_add_sym(&loader.loader, (void*)"__chkstk", (void*)IR_CHKSTK);
+			ir_disasm_add_symbol("__chkstk", (uint64_t)(uintptr_t)IR_CHKSTK, IR_UNKNOWN_SIZE);
+		}
+#endif
 	}
 
 #ifndef _WIN32

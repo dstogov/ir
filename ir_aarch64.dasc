@@ -2901,6 +2901,27 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 	}
 }
 
+static void ir_emit_fix_type(ir_ctx *ctx, ir_type type, ir_reg dst_reg, ir_reg src_reg)
+{
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+
+	// TODO: prevent repeatable sign/zero extension ???
+	if (ir_type_size[type] == 2) {
+		if (IR_IS_TYPE_SIGNED(type)) {
+			|	sxth Rw(dst_reg), Rw(src_reg)
+		} else {
+			|	uxth Rw(dst_reg), Rw(src_reg)
+		}
+	} else if (ir_type_size[type] == 1) {
+		if (IR_IS_TYPE_SIGNED(type)) {
+			|	sxtb Rw(dst_reg), Rw(src_reg)
+		} else {
+			|	uxtb Rw(dst_reg), Rw(src_reg)
+		}
+	}
+}
+
 static void ir_emit_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 {
 	ir_backend_data *data = ctx->data;
@@ -2918,15 +2939,23 @@ static void ir_emit_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	if (IR_REG_SPILLED(op1_reg)) {
 		op1_reg = IR_REG_NUM(op1_reg);
 		ir_emit_load(ctx, type, op1_reg, op1);
+	} else if (ir_type_size[type] < 4 && (insn->op == IR_DIV || insn->op == IR_MOD)) {
+		ir_emit_fix_type(ctx, type, IR_REG_INT_TMP, op1_reg);
+		op1_reg = IR_REG_INT_TMP;
 	}
-	if (op2_reg == IR_REG_NONE && op1 == op2) {
+
+	if (op1 == op2) {
+		/* op1_reg may hold the extended copy of the shared operand */
 		op2_reg = op1_reg;
 	}
 	if (op2_reg != IR_REG_NONE) {
-		if (IR_REG_SPILLED(op2_reg)) {
-			op2_reg = IR_REG_NUM(op2_reg);
-			if (op1 != op2) {
+		if (op1 != op2) {
+			if (IR_REG_SPILLED(op2_reg)) {
+				op2_reg = IR_REG_NUM(op2_reg);
 				ir_emit_load(ctx, type, op2_reg, op2);
+			} else if (ir_type_size[type] < 4 && (insn->op == IR_DIV || insn->op == IR_MOD)) {
+				/* This modifies op2_reg, dut this should be safe (IR_TRUNC doesn't set IR_MAY_REUSE) */
+				ir_emit_fix_type(ctx, type, op2_reg, op2_reg);
 			}
 		}
 		switch (insn->op) {
@@ -3592,7 +3621,13 @@ static void ir_emit_mul_div_mod_pwr2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		}
 	} else if (insn->op == IR_DIV) {
 		uint32_t shift = IR_LOG2(ctx->ir_base[insn->op2].val.u64);
-		|	ASM_REG_REG_IMM_OP lsr, type, def_reg, op1_reg, shift
+		if (ir_type_size[type] < 4) {
+			/* take the value bits only, the upper bits of 8/16-bit values are undefined */
+			uint32_t width = ir_type_size[type] * 8 - shift;
+			|	ubfx Rw(def_reg), Rw(op1_reg), #shift, #width
+		} else {
+			|	ASM_REG_REG_IMM_OP lsr, type, def_reg, op1_reg, shift
+		}
 	} else {
 		IR_ASSERT(insn->op == IR_MOD);
 		uint64_t mask = ctx->ir_base[insn->op2].val.u64 - 1;
@@ -3623,6 +3658,9 @@ static void ir_emit_sdiv_pwr2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	if (IR_REG_SPILLED(op1_reg)) {
 		op1_reg = IR_REG_NUM(op1_reg);
 		ir_emit_load(ctx, type, op1_reg, op1);
+	} else if (ir_type_size[type] < 4) {
+		ir_emit_fix_type(ctx, type, IR_REG_INT_TMP, op1_reg);
+		op1_reg = IR_REG_INT_TMP;
 	}
 
 	if (op2_reg != IR_REG_NONE) {
@@ -3693,13 +3731,21 @@ static void ir_emit_smod_pwr2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	if (op1_reg != IR_REG_NONE && IR_REG_SPILLED(op1_reg)) {
 		op1_reg = IR_REG_NUM(op1_reg);
 		ir_emit_load(ctx, type, op1_reg, op1);
-	}
-	if (def_reg != op1_reg) {
-		if (op1_reg != IR_REG_NONE) {
+		if (def_reg != op1_reg) {
 			ir_emit_mov(ctx, type, def_reg, op1_reg);
+		}
+	} else if (def_reg != op1_reg) {
+		if (op1_reg != IR_REG_NONE) {
+			if (ir_type_size[type] < 4) {
+				ir_emit_fix_type(ctx, type, def_reg, op1_reg);
+			} else {
+				ir_emit_mov(ctx, type, def_reg, op1_reg);
+			}
 		} else {
 			ir_emit_load(ctx, type, def_reg, op1);
 		}
+	} else if (ir_type_size[type] < 4) {
+		ir_emit_fix_type(ctx, type, def_reg, def_reg);
 	}
 
 //	|	ASM_REG_REG_IMM_OP asr, type, tmp_reg, def_reg, (ir_type_size[type]*8-1)
@@ -4138,27 +4184,6 @@ static void ir_emit_binop_fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	}
 	if (IR_REG_SPILLED(ctx->regs[def][0])) {
 		ir_emit_store(ctx, insn->type, def, def_reg);
-	}
-}
-
-static void ir_emit_fix_type(ir_ctx *ctx, ir_type type, ir_reg op1_reg)
-{
-	ir_backend_data *data = ctx->data;
-	dasm_State **Dst = &data->dasm_state;
-
-	// TODO: prevent repeatable sign/zero extension ???
-	if (ir_type_size[type] == 2) {
-		if (IR_IS_TYPE_SIGNED(type)) {
-			|	sxth Rw(op1_reg), Rw(op1_reg)
-		} else {
-			|	uxth Rw(op1_reg), Rw(op1_reg)
-		}
-	} else if (ir_type_size[type] == 1) {
-		if (IR_IS_TYPE_SIGNED(type)) {
-			|	sxtb Rw(op1_reg), Rw(op1_reg)
-		} else {
-			|	uxtb Rw(op1_reg), Rw(op1_reg)
-		}
 	}
 }
 
@@ -5085,6 +5110,21 @@ static void ir_emit_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	if (IR_REG_SPILLED(op1_reg)) {
 		op1_reg = IR_REG_NUM(op1_reg);
 		ir_emit_load(ctx, src_type, op1_reg, insn->op1);
+	} else if (ir_type_size[src_type] < 4) {
+		if (IR_IS_TYPE_SIGNED(src_type)) {
+			if (ir_type_size[src_type] == 2) {
+				ir_emit_fix_type(ctx, IR_I16, IR_REG_INT_TMP, op1_reg);
+			} else if (ir_type_size[src_type] == 1) {
+				ir_emit_fix_type(ctx, IR_I8, IR_REG_INT_TMP, op1_reg);
+			}
+		} else {
+			if (ir_type_size[src_type] == 2) {
+				ir_emit_fix_type(ctx, IR_U16, IR_REG_INT_TMP, op1_reg);
+			} else if (ir_type_size[src_type] == 1) {
+				ir_emit_fix_type(ctx, IR_U8, IR_REG_INT_TMP, op1_reg);
+			}
+		}
+		op1_reg = IR_REG_INT_TMP;
 	}
 
 	if (ir_type_size[src_type] == 8) {
@@ -5105,11 +5145,6 @@ static void ir_emit_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		}
 	} else {
 		if (IR_IS_TYPE_SIGNED(src_type)) {
-			if (ir_type_size[src_type] == 2) {
-				ir_emit_fix_type(ctx, IR_I16, op1_reg);
-			} else if (ir_type_size[src_type] == 1) {
-				ir_emit_fix_type(ctx, IR_I8, op1_reg);
-			}
 			if (dst_type == IR_DOUBLE) {
 				|	scvtf Rd(def_reg-IR_REG_FP_FIRST), Rw(op1_reg)
 			} else {
@@ -5117,11 +5152,6 @@ static void ir_emit_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				|	scvtf Rs(def_reg-IR_REG_FP_FIRST), Rw(op1_reg)
 			}
 		} else {
-			if (ir_type_size[src_type] == 2) {
-				ir_emit_fix_type(ctx, IR_U16, op1_reg);
-			} else if (ir_type_size[src_type] == 1) {
-				ir_emit_fix_type(ctx, IR_U8, op1_reg);
-			}
 			if (dst_type == IR_DOUBLE) {
 				|	ucvtf Rd(def_reg-IR_REG_FP_FIRST), Rw(op1_reg)
 			} else {
@@ -6153,8 +6183,9 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 	if (IR_REG_SPILLED(op2_reg)) {
 		op2_reg = IR_REG_NUM(op2_reg);
 		ir_emit_load(ctx, type, op2_reg, insn->op2);
+	} else {
+		ir_emit_fix_type(ctx, type, op2_reg, op2_reg);
 	}
-	ir_emit_fix_type(ctx, type, op2_reg);
 
 	/* Generate a table jmp or a sequence of calls */
 	if (!has_case_range && count > 2 && (max.u64 - min.u64) < (uint64_t)count * 8) {
@@ -10078,7 +10109,9 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	}
 
 	if (data.dasm_state->status != DASM_S_OK) {
-		IR_ASSERT(data.dasm_state->status == DASM_S_NOMEM);
+		if (data.dasm_state->status != DASM_S_NOMEM && (ctx->flags & IR_ABORT_ON_ERROR)) {
+			IR_ABORT("DynASM generation failed");
+		}
 		dasm_free(&data.dasm_state);
 		ctx->data = NULL;
 		ctx->status = IR_ERROR_TOO_LARGE;
@@ -10087,7 +10120,9 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 
 	ret = dasm_link(&data.dasm_state, size_ptr);
 	if (ret != DASM_S_OK) {
-		IR_ASSERT(ret == DASM_S_NOMEM);
+		if (ret != DASM_S_NOMEM && (ctx->flags & IR_ABORT_ON_ERROR)) {
+			IR_ABORT("dasm_link() failed");
+		}
 		dasm_free(&data.dasm_state);
 		ctx->data = NULL;
 		ctx->status = (ret == DASM_S_NOMEM) ? IR_ERROR_TOO_LARGE : IR_ERROR_LINK;
@@ -10125,7 +10160,9 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	ir_current_ctx = ctx;
 	ret = dasm_encode(&data.dasm_state, entry);
 	if (ret != DASM_S_OK) {
-		IR_ASSERT(0);
+		if (ctx->flags & IR_ABORT_ON_ERROR) {
+			IR_ABORT("dasm_encode() failed");
+		}
 		dasm_free(&data.dasm_state);
 		if (ctx->code_buffer) {
 			if (ctx->code_buffer->pos == (char*)entry + size) {
@@ -10282,7 +10319,9 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 			veneer = ctx->get_veneer(ctx, addr);
 		}
 	} else {
-		IR_ASSERT(0 && "too long jmp distance");
+		if (ctx->flags & IR_ABORT_ON_ERROR) {
+			IR_ABORT("too long jmp distance");
+		}
 		return 0;
 	}
 
@@ -10312,69 +10351,64 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 		}
 	}
 
-	veneer = ctx->code_buffer->pos;
-	if ((char*)ctx->code_buffer->end - (char*)veneer < 4 ) {
-		IR_ASSERT(0 && "too long jmp distance" && "jit buffer overflow");
-		return 0; /* jit_buffer_size overflow */
-	}
-
-	na = (ptrdiff_t)veneer - (ptrdiff_t)cp + 4;
-	n = (int)na;
-
-	/* check if we can jump to veneer */
-	if ((ptrdiff_t)n != na) {
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
-	} else if (!(ins & 0xf800)) {  /* B, BL */
-		if ((n & 3) != 0 || ((n+0x08000000) >> 28) != 0) {
-			IR_ASSERT(0 && "too long jmp distance");
-			return 0;
+	do {
+		veneer = ctx->code_buffer->pos;
+		if ((char*)ctx->code_buffer->end - (char*)veneer < 4 ) {
+			Dst->status = DASM_S_NOMEM;
+			return 0; /* jit_buffer_size overflow */
 		}
-	} else if ((ins & 0x800)) {  /* B.cond, CBZ, CBNZ, LDR* literal */
-		if ((n & 3) != 0 || ((n+0x00100000) >> 21) != 0) {
-			IR_ASSERT(0 && "too long jmp distance");
-			return 0;
+
+		na = (ptrdiff_t)veneer - (ptrdiff_t)cp + 4;
+		n = (int)na;
+
+		/* check if we can jump to veneer */
+		if ((ptrdiff_t)n != na) {
+			break;
+		} else if (!(ins & 0xf800)) {  /* B, BL */
+			if ((n & 3) != 0 || ((n+0x08000000) >> 28) != 0) {
+				break;
+			}
+		} else if ((ins & 0x800)) {  /* B.cond, CBZ, CBNZ, LDR* literal */
+			if ((n & 3) != 0 || ((n+0x00100000) >> 21) != 0) {
+				break;
+			}
+		} else if ((ins & 0x3000) == 0x2000) {  /* ADR */
+			break;
+		} else if ((ins & 0x3000) == 0x3000) {  /* ADRP */
+			break;
+		} else if ((ins & 0x1000)) {  /* TBZ, TBNZ */
+			break;
+		} else if ((ins & 0x8000)) {  /* absolute */
+			break;
+		} else {
+			break;
 		}
-	} else if ((ins & 0x3000) == 0x2000) {  /* ADR */
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
-	} else if ((ins & 0x3000) == 0x3000) {  /* ADRP */
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
-	} else if ((ins & 0x1000)) {  /* TBZ, TBNZ */
-		if ((n & 3) != 0 || ((n+0x00008000) >> 16) != 0) {
-			IR_ASSERT(0 && "too long jmp distance");
-			return 0;
+
+		/* check if we can use B to jump from veneer */
+		na = (ptrdiff_t)cp + offset - (ptrdiff_t)veneer - 4;
+		m = (int)na;
+		if ((ptrdiff_t)m != na) {
+			break;
+		} else if ((m & 3) != 0 || ((m+0x08000000) >> 28) != 0) {
+			break;
 		}
-	} else if ((ins & 0x8000)) {  /* absolute */
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
-	} else {
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
+
+		if (!ctx->set_veneer || !ctx->set_veneer(ctx, addr, veneer)) {
+			break;
+		}
+
+		/* generate B instruction */
+		*(uint32_t*)veneer = 0x14000000 | ((m >> 2) & 0x03ffffff);
+		ctx->code_buffer->pos = (char*)ctx->code_buffer->pos + 4;
+
+		return n;
+	} while (0);
+
+	if (ctx->flags & IR_ABORT_ON_ERROR) {
+		IR_ABORT("too long jmp distance");
 	}
 
-	/* check if we can use B to jump from veneer */
-	na = (ptrdiff_t)cp + offset - (ptrdiff_t)veneer - 4;
-	m = (int)na;
-	if ((ptrdiff_t)m != na) {
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
-	} else if ((m & 3) != 0 || ((m+0x08000000) >> 28) != 0) {
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
-	}
-
-	if (!ctx->set_veneer || !ctx->set_veneer(ctx, addr, veneer)) {
-		IR_ASSERT(0 && "too long jmp distance");
-		return 0;
-	}
-
-	/* generate B instruction */
-	*(uint32_t*)veneer = 0x14000000 | ((m >> 2) & 0x03ffffff);
-	ctx->code_buffer->pos = (char*)ctx->code_buffer->pos + 4;
-
-	return n;
+	return 0;
 }
 
 bool ir_needs_thunk(const ir_code_buffer *code_buffer, void *addr)

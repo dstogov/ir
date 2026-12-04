@@ -1,5 +1,7 @@
 --TEST--
 003: BLOCK_BEGIN/BLOCK_END
+--TARGET--
+x86-*-sysv
 --CODE--
 func test(int32_t, uintptr_t): void
 {

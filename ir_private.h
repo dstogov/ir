@@ -14,8 +14,13 @@
 #ifdef IR_DEBUG
 # include <assert.h>
 # define IR_ASSERT(x) assert(x)
+# define IR_ABORT(msg) do { \
+		fprintf(stderr, "INTERNAL ERROR: %s\n", msg); \
+		abort(); \
+	} while (0)
 #else
 # define IR_ASSERT(x)
+# define IR_ABORT(msg)
 #endif
 
 #ifdef _WIN32

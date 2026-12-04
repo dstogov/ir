@@ -475,6 +475,7 @@ IR_FOLD(ADD(C_UINTPTR, C_ADDR))
 }
 
 IR_FOLD(ADD(C_I8, C_I8))
+IR_FOLD(ADD(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	IR_FOLD_CONST_I(op1_insn->val.i8 + op2_insn->val.i8);
@@ -546,6 +547,7 @@ IR_FOLD(SUB(C_UINTPTR, C_ADDR))
 }
 
 IR_FOLD(SUB(C_I8, C_I8))
+IR_FOLD(SUB(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	IR_FOLD_CONST_I(op1_insn->val.i8 - op2_insn->val.i8);
@@ -616,6 +618,7 @@ IR_FOLD(MUL(C_UINTPTR, C_ADDR))
 }
 
 IR_FOLD(MUL(C_I8, C_I8))
+IR_FOLD(MUL(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	IR_FOLD_CONST_I(op1_insn->val.i8 * op2_insn->val.i8);
@@ -702,6 +705,7 @@ IR_FOLD(DIV(C_ADDR, C_ADDR))
 }
 
 IR_FOLD(DIV(C_I8, C_I8))
+IR_FOLD(DIV(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	if (op2_insn->val.i64 == 0
@@ -772,6 +776,7 @@ IR_FOLD(MOD(C_ADDR, C_ADDR))
 }
 
 IR_FOLD(MOD(C_I8, C_I8))
+IR_FOLD(MOD(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	if (op2_insn->val.i64 == 0
@@ -1440,10 +1445,10 @@ IR_FOLD(MIN(C_ADDR, C_ADDR))
 }
 
 IR_FOLD(MIN(C_CHAR, C_CHAR))
-IR_FOLD(MIN(C_I8, C_U8))
-IR_FOLD(MIN(C_I16, C_U16))
-IR_FOLD(MIN(C_I32, C_U32))
-IR_FOLD(MIN(C_I64, C_U64))
+IR_FOLD(MIN(C_I8, C_I8))
+IR_FOLD(MIN(C_I16, C_I16))
+IR_FOLD(MIN(C_I32, C_I32))
+IR_FOLD(MIN(C_I64, C_I64))
 {
 	IR_FOLD_COPY(op1_insn->val.i64 <= op2_insn->val.i64 ? op1 : op2);
 }
@@ -1469,10 +1474,10 @@ IR_FOLD(MAX(C_ADDR, C_ADDR))
 }
 
 IR_FOLD(MAX(C_CHAR, C_CHAR))
-IR_FOLD(MAX(C_I8, C_U8))
-IR_FOLD(MAX(C_I16, C_U16))
-IR_FOLD(MAX(C_I32, C_U32))
-IR_FOLD(MAX(C_I64, C_U64))
+IR_FOLD(MAX(C_I8, C_I8))
+IR_FOLD(MAX(C_I16, C_I16))
+IR_FOLD(MAX(C_I32, C_I32))
+IR_FOLD(MAX(C_I64, C_I64))
 {
 	IR_FOLD_COPY(op1_insn->val.i64 >= op2_insn->val.i64 ? op1 : op2);
 }
@@ -1713,6 +1718,7 @@ IR_FOLD(FP2INT(C_FLOAT))
 		default:
 			IR_ASSERT(0);
 		case IR_I8:
+		case IR_CHAR:
 			IR_FOLD_CONST_I((int8_t)op1_insn->val.f);
 		case IR_I16:
 			IR_FOLD_CONST_I((int16_t)op1_insn->val.f);
@@ -1738,6 +1744,7 @@ IR_FOLD(FP2INT(C_DOUBLE))
 		default:
 			IR_ASSERT(0);
 		case IR_I8:
+		case IR_CHAR:
 			IR_FOLD_CONST_I((int8_t)op1_insn->val.d);
 		case IR_I16:
 			IR_FOLD_CONST_I((int16_t)op1_insn->val.d);
@@ -2278,10 +2285,13 @@ IR_FOLD(GT(SEXT, C_ADDR))
 				IR_FOLD_COPY(op1_insn->op1);
 			}
 		}
-		if ((op2_insn->val.u64 >> (ir_type_size[type] * 8 - (op1_insn->op == IR_SEXT))) != 0) {
+		/* Both ZEXT and SEXT of a BOOL produce 0 or 1 */
+		if (type == IR_BOOL
+		 ? op2_insn->val.u64 > 1
+		 : (op2_insn->val.u64 >> (ir_type_size[type] * 8 - (op1_insn->op == IR_SEXT))) != 0) {
 			int64_t sval = ir_fix_signed(op2_insn->type, op2_insn->val.u64);
 
-			if (op1_insn->op != IR_SEXT || (sval >> (ir_type_size[type] * 8 - 1)) != -1) {
+			if (type == IR_BOOL || op1_insn->op != IR_SEXT || (sval >> (ir_type_size[type] * 8 - 1)) != -1) {
 				if ((opt & IR_OPT_OP_MASK) == IR_EQ
 				 || (opt & IR_OPT_OP_MASK) == IR_UGT
 				 || (opt & IR_OPT_OP_MASK) == IR_UGE) {

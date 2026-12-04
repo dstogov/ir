@@ -667,6 +667,8 @@ void ir_strtab_free(ir_strtab *strtab);
 #define IR_OPT_TAILCALL        (1<<24)
 #define IR_NO_OPT              (1<<25)
 
+#define IR_ABORT_ON_ERROR      (1<<26) /* Abort on internal errors instead of reporting through ctx->status */
+
 /* Calling Conventions */
 #define IR_CC_DEFAULT          0x00
 #define IR_CC_BUILTIN          0x01

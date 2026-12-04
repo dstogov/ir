@@ -77,7 +77,7 @@ const char *ir_op_name[IR_LAST_OP] = {
 
 void ir_print_escaped_str(const char *s, size_t len, FILE *f)
 {
-	char ch;
+	unsigned char ch;
 
 	while (len > 0) {
 		ch = *s;
@@ -95,11 +95,7 @@ void ir_print_escaped_str(const char *s, size_t len, FILE *f)
 			case '\v': fputs("\\v", f); break;
 			case '\?': fputs("\\?", f); break;
 			default:
-#ifdef __aarch64__
 				if (ch < 32) {
-#else
-				if (ch >= 0 && ch < 32) {
-#endif
 					fprintf(f, "\\%c%c%c",
 						'0' + ((ch >> 6) % 8),
 						'0' + ((ch >> 3) % 8),
@@ -300,7 +296,7 @@ void ir_print_const(const ir_ctx *ctx, const ir_insn *insn, FILE *f, bool quoted
 				fprintf(f, "'\\\\'");
 			} else if (insn->val.c == '\'') {
 				fprintf(f, "'\\\''");
-			} else if (insn->val.c >= ' ') {
+			} else if (insn->val.i8 >= ' ' && insn->val.i8 != 127) {
 				fprintf(f, "'%c'", insn->val.c);
 			} else if (insn->val.c == '\t') {
 				fprintf(f, "'\\t'");
@@ -2564,49 +2560,46 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_store_i(ir_ctx *ctx, ir_ref ref, ir_ref
 		insn = &ctx->ir_base[ref];
 		if (insn->op == IR_STORE || insn->op == IR_STORE_v) {
 			if (insn->op2 == addr) {
-				if (ctx->ir_base[insn->op3].type == type) {
-					if (insn->op3 == val) {
-						/* dead STORE (store the same value once again) */
-						return ref;
-					} else {
-						if (!guarded && insn->op == IR_STORE) {
-							/* the previous STORE is dead (there are no LOADs) */
-							if (!ctx->use_lists) {
-								if (next) {
-									ctx->ir_base[next].op1 = insn->op1;
-								} else {
-									ctx->control = insn->op1;
-								}
-							} else {
-								ir_ref prev = insn->op1;
-
-								if (!next) {
-									IR_ASSERT(ctx->use_lists[ref].count == 1);
-									next = ctx->use_edges[ctx->use_lists[ref].refs];
-								}
-								ctx->ir_base[next].op1 = prev;
-								ir_use_list_remove_one(ctx, ref, next);
-								ir_use_list_replace_one(ctx, prev, ref, next);
-								if (!IR_IS_CONST_REF(insn->op2)) {
-									ir_use_list_remove_one(ctx, insn->op2, ref);
-									if (ctx->iter_worklist && ctx->use_lists[insn->op2].count == 0) {
-										ir_bitqueue_add(ctx->iter_worklist, insn->op2);
-									}
-								}
-								if (!IR_IS_CONST_REF(insn->op3)) {
-									ir_use_list_remove_one(ctx, insn->op3, ref);
-									if (ctx->iter_worklist && (ctx->use_lists[insn->op3].count == 0
-									 || ir_is_dead_load(ctx, insn->op3))) {
-										ir_bitqueue_add(ctx->iter_worklist, insn->op3);
-									}
-								}
-								insn->op1 = IR_UNUSED;
-							}
-							MAKE_NOP(insn);
-						}
-						break;
-					}
+				if (insn->op3 == val) {
+					/* dead STORE (store the same value once again) */
+					return ref;
 				} else {
+					if (!guarded && insn->op == IR_STORE
+					 && ir_get_type_size(ctx->ir_base[insn->op3].type) <= ir_get_type_size(type)) {
+						/* the previous STORE is dead (there are no LOADs) */
+						if (!ctx->use_lists) {
+							if (next) {
+								ctx->ir_base[next].op1 = insn->op1;
+							} else {
+								ctx->control = insn->op1;
+							}
+						} else {
+							ir_ref prev = insn->op1;
+
+							if (!next) {
+								IR_ASSERT(ctx->use_lists[ref].count == 1);
+								next = ctx->use_edges[ctx->use_lists[ref].refs];
+							}
+							ctx->ir_base[next].op1 = prev;
+							ir_use_list_remove_one(ctx, ref, next);
+							ir_use_list_replace_one(ctx, prev, ref, next);
+							if (!IR_IS_CONST_REF(insn->op2)) {
+								ir_use_list_remove_one(ctx, insn->op2, ref);
+								if (ctx->iter_worklist && ctx->use_lists[insn->op2].count == 0) {
+									ir_bitqueue_add(ctx->iter_worklist, insn->op2);
+								}
+							}
+							if (!IR_IS_CONST_REF(insn->op3)) {
+								ir_use_list_remove_one(ctx, insn->op3, ref);
+								if (ctx->iter_worklist && (ctx->use_lists[insn->op3].count == 0
+								 || ir_is_dead_load(ctx, insn->op3))) {
+									ir_bitqueue_add(ctx->iter_worklist, insn->op3);
+								}
+							}
+							insn->op1 = IR_UNUSED;
+						}
+						MAKE_NOP(insn);
+					}
 					break;
 				}
 			} else {
@@ -2676,7 +2669,8 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vstore_i(ir_ctx *ctx, ir_ref ref, ir_re
 					/* dead VSTORE */
 					return ref;
 				} else {
-					if (!guarded && insn->op == IR_VSTORE) {
+					if (!guarded && insn->op == IR_VSTORE
+					 && ir_get_type_size(ctx->ir_base[insn->op3].type) <= ir_get_type_size(ctx->ir_base[val].type)) {
 						/* the previous VSTORE is dead (there are no VLOADs) */
 						if (!ctx->use_lists) {
 							if (next) {
