@@ -138,10 +138,13 @@ static void help(const char *cmd)
 		"  --debug-regset <bit-mask>  - restrict available register set\n"
 		"  --debug-bb-scheduling      - debug BB PLCEMENT optimization pass\n"
 		"  --debug-dessa              - debug SSA destruction\n"
+		"  --[no-]verify-ir           - verify IR after each pass (on by default)\n"
+		"  --[no-]abort-on-error      - abort on internal errors (on by default)\n"
+#else
+		"  --[no-]verify-ir           - verify IR after each pass (off by default)\n"
 #endif
 		"Utility Options\n"
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
-		"  --[no-]verify-ir           - verify IR (with def->use lists) after each pass (on by default in debug builds)\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
 		"  --dump-size                - dump generated code size\n"
@@ -1189,11 +1192,12 @@ int main(int argc, char **argv)
 	uint32_t save_flags = 0;
 #ifdef IR_DEBUG
 	uint32_t dump = IR_VERIFY;
+	uint32_t flags = IR_ABORT_ON_ERROR;
 #else
 	uint32_t dump = 0;
+	uint32_t flags = 0;
 #endif
 	int opt_level = 2;
-	uint32_t flags = 0;
 	uint32_t mflags = 0;
 	uint32_t debug_flags = 0;
 #if defined(IR_TARGET_X86) || defined(IR_TARGET_X64)
@@ -1440,6 +1444,10 @@ int main(int argc, char **argv)
 			dump |= IR_VERIFY;
 		} else if (strcmp(argv[i], "--no-verify-ir") == 0) {
 			dump &= ~IR_VERIFY;
+		} else if (strcmp(argv[i], "--abort-on-error") == 0) {
+			flags |= IR_ABORT_ON_ERROR;
+		} else if (strcmp(argv[i], "--no-abort-on-error") == 0) {
+			flags &= ~IR_ABORT_ON_ERROR;
 		} else if (argv[i][0] == '-') {
 			fprintf(stderr, "ERROR: Unknown option '%s' (use --help)\n", argv[i]);
 			return 1;

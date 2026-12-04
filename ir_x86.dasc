@@ -28126,7 +28126,9 @@ next_block:;
 	}
 
 	if (data.dasm_state->status != DASM_S_OK) {
-		IR_ASSERT(data.dasm_state->status == DASM_S_NOMEM);
+		if (data.dasm_state->status != DASM_S_NOMEM && (ctx->flags & IR_ABORT_ON_ERROR)) {
+			IR_ABORT("DynASM generation failed");
+		}
 		dasm_free(&data.dasm_state);
 		ctx->data = NULL;
 		ctx->status = IR_ERROR_TOO_LARGE;
@@ -28135,7 +28137,9 @@ next_block:;
 
 	ret = dasm_link(&data.dasm_state, size_ptr);
 	if (ret != DASM_S_OK) {
-		IR_ASSERT(ret == DASM_S_NOMEM);
+		if (ret != DASM_S_NOMEM && (ctx->flags & IR_ABORT_ON_ERROR)) {
+			IR_ABORT("dasm_link() failed");
+		}
 		dasm_free(&data.dasm_state);
 		ctx->data = NULL;
 		ctx->status = (ret == DASM_S_NOMEM) ? IR_ERROR_TOO_LARGE : IR_ERROR_LINK;
@@ -28166,7 +28170,9 @@ next_block:;
 
 	ret = dasm_encode(&data.dasm_state, entry);
 	if (ret != DASM_S_OK) {
-		IR_ASSERT(0);
+		if (!(ctx->flags & IR_ABORT_ON_ERROR)) {
+			IR_ABORT("dasm_encode() failed");
+		}
 		dasm_free(&data.dasm_state);
 		if (ctx->code_buffer) {
 			if (ctx->code_buffer->pos == (char*)entry + size) {

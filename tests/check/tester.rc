@@ -1,2 +1,2 @@
 --ARGS--
---verify-ir -O0 -fsyntax-only
+--no-abort-on-error --verify-ir -O0 -fsyntax-only

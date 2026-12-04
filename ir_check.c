@@ -961,13 +961,10 @@ bool ir_check(const ir_ctx *ctx)
 		ir_arena_free(check_ctx.arena);
 	}
 
-//	if (!ok) {
+	if (!ok && (ctx->flags & IR_ABORT_ON_ERROR)) {
 //		ir_dump_codegen(ctx, stderr);
-//	}
-
-#ifndef IR_CHECK_NO_ABORT
-	IR_ASSERT(ok);
-#endif
+		IR_ABORT("IR check failed");
+	}
 
 	return ok;
 }
