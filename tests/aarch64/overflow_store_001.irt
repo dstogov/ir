@@ -47,7 +47,7 @@ dec_if:
 	subs x1, x1, #1
 	str x1, [x0]
 	b.vc .L1
-	mov x0, #7
+	movz x0, #0x7
 	ret
 .L1:
 	mov x0, x1
@@ -60,4 +60,3 @@ dec_guard:
 	b.vs ex
 	add x0, x3, #1
 	ret
-
