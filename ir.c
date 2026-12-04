@@ -296,7 +296,7 @@ void ir_print_const(const ir_ctx *ctx, const ir_insn *insn, FILE *f, bool quoted
 				fprintf(f, "'\\\\'");
 			} else if (insn->val.c == '\'') {
 				fprintf(f, "'\\\''");
-			} else if (insn->val.c >= ' ') {
+			} else if (insn->val.i8 >= ' ' && insn->val.i8 != 127) {
 				fprintf(f, "'%c'", insn->val.c);
 			} else if (insn->val.c == '\t') {
 				fprintf(f, "'\\t'");
