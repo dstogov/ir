@@ -490,6 +490,8 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 			fprintf(f, "blockaddress(@%s, %%l%d)", data->func_name, insn->val.u32_hi);
 		} else if (IR_IS_TYPE_VECTOR(ctx->ir_base[ref].type)) {
 			ir_emit_vector_const(ctx->ir_base[ref].type, ir_long_const_ptr(ctx, ref), f);
+		} else if (insn->type == IR_CHAR) {
+			fprintf(f, "%d", insn->val.i8);
 		} else {
 			ir_print_const(ctx, &ctx->ir_base[ref], f, true);
 		}
