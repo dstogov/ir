@@ -2526,7 +2526,7 @@ IR_FOLD(SUB(C_I16, _))
 IR_FOLD(SUB(C_I32, _))
 IR_FOLD(SUB(C_I64, _))
 {
-	if (op1_insn->val.u64 == 0) {
+	if (op1_insn->val.u64 == 0 && op2_insn->type == IR_OPT_TYPE(opt)) {
 		/* 0 - a => -a (invalid for +0.0) */
 		opt = IR_NEG | (opt & IR_OPT_TYPE_MASK);
 		op1 = op2;
@@ -2683,13 +2683,13 @@ IR_FOLD(SUB(ADD, _))
 IR_FOLD(SUB(_, ADD))
 {
 	if (IR_IS_TYPE_INT(IR_OPT_TYPE(opt))) {
-		if (op2_insn->op1 == op1) {
+		if (op2_insn->op1 == op1 && ctx->ir_base[op2_insn->op2].type == IR_OPT_TYPE(opt)) {
 			/* a - (a + b) => -b */
 			opt = IR_NEG | (opt & IR_OPT_TYPE_MASK);
 			op1 = op2_insn->op2;
 			op2 = IR_UNUSED;
 			IR_FOLD_RESTART;
-		} else if (op2_insn->op2 == op1) {
+		} else if (op2_insn->op2 == op1 && ctx->ir_base[op2_insn->op1].type == IR_OPT_TYPE(opt)) {
 			/* b - (a + b) => -a */
 			opt = IR_NEG | (opt & IR_OPT_TYPE_MASK);
 			op1 = op2_insn->op1;
@@ -2703,7 +2703,7 @@ IR_FOLD(SUB(_, ADD))
 IR_FOLD(SUB(SUB, _))
 {
 	if (IR_IS_TYPE_INT(IR_OPT_TYPE(opt))) {
-		if (op1_insn->op1 == op2) {
+		if (op1_insn->op1 == op2 && ctx->ir_base[op1_insn->op2].type == IR_OPT_TYPE(opt)) {
 			/* (a - b) - a => -b */
 			opt = IR_NEG | (opt & IR_OPT_TYPE_MASK);
 			op1 = op1_insn->op2;
@@ -2819,7 +2819,7 @@ IR_FOLD(MUL(_, C_I64))
 	} else if (op2_insn->val.i64 == 1) {
 		/* a * 1 => a */
 		IR_FOLD_COPY(op1);
-	} else if (op2_insn->val.i64 == -1) {
+	} else if (op2_insn->val.i64 == -1 && op1_insn->type == IR_OPT_TYPE(opt)) {
 		/* a * -1 => -a */
 		opt = IR_NEG | (opt & IR_OPT_TYPE_MASK);
 		op2 = IR_UNUSED;
@@ -3136,7 +3136,7 @@ IR_FOLD(XOR(_, C_I32))
 	if (op2_insn->val.i32 == 0) {
 		/* a ^ 0 => a */
 		IR_FOLD_COPY(op1);
-	} else if (op2_insn->val.i32 == -1) {
+	} else if (op2_insn->val.i32 == -1 && op1_insn->type == IR_OPT_TYPE(opt)) {
 		/* a ^ 1 => ~a */
 		opt = IR_NOT | (opt & IR_OPT_TYPE_MASK);
 		op2 = IR_UNUSED;
@@ -3151,7 +3151,7 @@ IR_FOLD(XOR(_, C_I64))
 	if (op2_insn->val.i64 == 0) {
 		/* a ^ 0 => a */
 		IR_FOLD_COPY(op1);
-	} else if (op2_insn->val.i64 == -1) {
+	} else if (op2_insn->val.i64 == -1 && op1_insn->type == IR_OPT_TYPE(opt)) {
 		/* a ^ 1 => ~a */
 		opt = IR_NOT | (opt & IR_OPT_TYPE_MASK);
 		op2 = IR_UNUSED;

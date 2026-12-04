@@ -1,0 +1,29 @@
+--TEST--
+059: FOLD: a - (a + b) and b - (a + b) are not folded into NEG when the other operand has a different type than the result
+--TARGET--
+*64-*
+--CODE--
+{
+	l_1 = START(l_8);
+	uintptr_t d_2 = PARAM(l_1, "x", 1);
+	uintptr_t d_3 = PARAM(l_1, "y", 2);
+	uintptr_t d_4 = ADD(d_2, d_3);
+	uint64_t d_5 = SUB(d_2, d_4);
+	uint64_t d_6 = SUB(d_3, d_4);
+	uint64_t d_7 = ADD(d_5, d_6);
+	l_8 = RETURN(l_1, d_7);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_8);
+	uintptr_t d_2 = PARAM(l_1, "x", 1);
+	uintptr_t d_3 = PARAM(l_1, "y", 2);
+	uintptr_t d_4 = ADD(d_3, d_2);
+	uint64_t d_5 = SUB(d_2, d_4);
+	uint64_t d_6 = SUB(d_3, d_4);
+	uint64_t d_7 = ADD(d_6, d_5);
+	l_8 = RETURN(l_1, d_7);
+}
