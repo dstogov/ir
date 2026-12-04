@@ -1,0 +1,54 @@
+--TEST--
+SHL/SHR(AND(x, mask), C) with a count of a different type than the shifted value
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func shl32(int32_t): int32_t
+{
+	int32_t m = 1;
+	uint8_t k = 15;
+	l_1 = START(l_2);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t a = AND(x, m);
+	int32_t s = SHL(a, k);
+	l_2 = RETURN(l_1, s);
+}
+func shr32(int32_t): int32_t
+{
+	int32_t m = 128;
+	uint8_t k = 7;
+	l_1 = START(l_2);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t a = AND(x, m);
+	int32_t s = SHR(a, k);
+	l_2 = RETURN(l_1, s);
+}
+func shl64(int64_t): int64_t
+{
+	int64_t m = 0x7fffffff;
+	uint32_t k = 1;
+	l_1 = START(l_2);
+	int64_t x = PARAM(l_1, "x", 1);
+	int64_t a = AND(x, m);
+	int64_t s = SHL(a, k);
+	l_2 = RETURN(l_1, s);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%d %d %llx\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f1 = func shl32(int32_t): int32_t;
+	uintptr_t f2 = func shr32(int32_t): int32_t;
+	uintptr_t f3 = func shl64(int64_t): int64_t;
+	int32_t a1 = 3;
+	int32_t a2 = 511;
+	int64_t a3 = 0xffffffff;
+	int32_t z = 0;
+	l_0 = START(l_e);
+	int32_t r1, c1 = CALL/1(l_0, f1, a1);
+	int32_t r2, c2 = CALL/1(c1, f2, a2);
+	int64_t r3, c3 = CALL/1(c2, f3, a3);
+	int32_t p, l_p = CALL/4(c3, pf, fmt, r1, r2, r3);
+	l_e = RETURN(l_p, z);
+}
+--EXPECT--
+32768 1 fffffffe

@@ -3681,46 +3681,33 @@ IR_FOLD(AND(SHL, C_U64))
 
 IR_FOLD(SHL(AND, C_I8))
 IR_FOLD(SHL(AND, C_U8))
-{
-	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint8_t)-1) >> (op2_insn->val.u8 & 0x7) == ctx->ir_base[op1_insn->op2].val.u8) {
-			/* (x & (0xff >> N) << N) => x << N */
-			op1 = op1_insn->op1;
-			IR_FOLD_RESTART;
-		}
-	}
-	IR_FOLD_NEXT;
-}
-
 IR_FOLD(SHL(AND, C_I16))
 IR_FOLD(SHL(AND, C_U16))
-{
-	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint16_t)-1) >> (op2_insn->val.u16 & 0xf) == ctx->ir_base[op1_insn->op2].val.u16) {
-			op1 = op1_insn->op1;
-			IR_FOLD_RESTART;
-		}
-	}
-	IR_FOLD_NEXT;
-}
-
 IR_FOLD(SHL(AND, C_I32))
 IR_FOLD(SHL(AND, C_U32))
-{
-	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint32_t)-1) >> (op2_insn->val.u32 & 0x1f) == ctx->ir_base[op1_insn->op2].val.u32) {
-			op1 = op1_insn->op1;
-			IR_FOLD_RESTART;
-		}
-	}
-	IR_FOLD_NEXT;
-}
-
 IR_FOLD(SHL(AND, C_I64))
 IR_FOLD(SHL(AND, C_U64))
 {
 	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint64_t)-1) >> (op2_insn->val.u64 & 0x3f) == ctx->ir_base[op1_insn->op2].val.u64) {
+		ir_val *mask = &ctx->ir_base[op1_insn->op2].val;
+		bool match;
+
+		/* (x & (~0 >> N)) << N => x << N; the width is the shifted value's, not the count's */
+		switch (ir_type_size[IR_OPT_TYPE(opt)]) {
+			case 1:
+				match = ((uint8_t)-1) >> (op2_insn->val.u8 & 0x7) == mask->u8;
+				break;
+			case 2:
+				match = ((uint16_t)-1) >> (op2_insn->val.u8 & 0xf) == mask->u16;
+				break;
+			case 4:
+				match = ((uint32_t)-1) >> (op2_insn->val.u8 & 0x1f) == mask->u32;
+				break;
+			default:
+				match = ((uint64_t)-1) >> (op2_insn->val.u8 & 0x3f) == mask->u64;
+				break;
+		}
+		if (match) {
 			op1 = op1_insn->op1;
 			IR_FOLD_RESTART;
 		}
@@ -3730,46 +3717,33 @@ IR_FOLD(SHL(AND, C_U64))
 
 IR_FOLD(SHR(AND, C_I8))
 IR_FOLD(SHR(AND, C_U8))
-{
-	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if ((uint8_t)(((uint8_t)-1) << (op2_insn->val.u8 & 0x7)) == ctx->ir_base[op1_insn->op2].val.u8) {
-			/* (x & (0xff << N) >> N) => x >> N */
-			op1 = op1_insn->op1;
-			IR_FOLD_RESTART;
-		}
-	}
-	IR_FOLD_NEXT;
-}
-
 IR_FOLD(SHR(AND, C_I16))
 IR_FOLD(SHR(AND, C_U16))
-{
-	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if ((uint16_t)(((uint16_t)-1) << (op2_insn->val.u16 & 0xf)) == ctx->ir_base[op1_insn->op2].val.u16) {
-			op1 = op1_insn->op1;
-			IR_FOLD_RESTART;
-		}
-	}
-	IR_FOLD_NEXT;
-}
-
 IR_FOLD(SHR(AND, C_I32))
 IR_FOLD(SHR(AND, C_U32))
-{
-	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint32_t)-1) << (op2_insn->val.u32 & 0x1f) == ctx->ir_base[op1_insn->op2].val.u32) {
-			op1 = op1_insn->op1;
-			IR_FOLD_RESTART;
-		}
-	}
-	IR_FOLD_NEXT;
-}
-
 IR_FOLD(SHR(AND, C_I64))
 IR_FOLD(SHR(AND, C_U64))
 {
 	if (IR_IS_CONST_REF(op1_insn->op2)) {
-		if (((uint64_t)-1) << (op2_insn->val.u64 & 0x3f) == ctx->ir_base[op1_insn->op2].val.u64) {
+		ir_val *mask = &ctx->ir_base[op1_insn->op2].val;
+		bool match;
+
+		/* (x & (~0 << N)) >> N => x >> N; the width is the shifted value's, not the count's */
+		switch (ir_type_size[IR_OPT_TYPE(opt)]) {
+			case 1:
+				match = (uint8_t)(((uint8_t)-1) << (op2_insn->val.u8 & 0x7)) == mask->u8;
+				break;
+			case 2:
+				match = (uint16_t)(((uint16_t)-1) << (op2_insn->val.u8 & 0xf)) == mask->u16;
+				break;
+			case 4:
+				match = ((uint32_t)-1) << (op2_insn->val.u8 & 0x1f) == mask->u32;
+				break;
+			default:
+				match = ((uint64_t)-1) << (op2_insn->val.u8 & 0x3f) == mask->u64;
+				break;
+		}
+		if (match) {
 			op1 = op1_insn->op1;
 			IR_FOLD_RESTART;
 		}
