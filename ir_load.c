@@ -55,6 +55,9 @@ static ir_strtab op_tab;
 
 #define IR_IS_UNRESOLVED(ref) \
 	((ir_ref)(ref) <= (ir_ref)0xc0000000)
+/* loop back-edges refer forward */
+#define IR_FORWARD_REF_DISABLES_FOLDING(op) \
+	((op) != IR_PHI && (op) != IR_MERGE && (op) != IR_LOOP_BEGIN)
 #define IR_ENCODE_UNRESOLVED_REF(ref, op) \
 	((ir_ref)0xc0000000 - ((ref) * sizeof(ir_ref) + (op)))
 #define IR_DECODE_UNRESOLVED_REF(ref) \
@@ -2029,7 +2032,7 @@ static int parse_ir_insn(int sym, ir_parser_ctx *p) {
 						sym = parse_val(sym, p, op, 1, &op1);
 						n = 1;
 						if (n > count.i32) yy_error("too many operands");
-						if (op == IR_CALL
+						if (IR_FORWARD_REF_DISABLES_FOLDING(op)
 						 && IR_IS_UNRESOLVED(op1)
 						 && (p->ctx->flags & IR_OPT_FOLDING)) {
 							/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
@@ -2042,8 +2045,7 @@ static int parse_ir_insn(int sym, ir_parser_ctx *p) {
 							sym = parse_val(sym, p, op, n + 1, &op1);
 							n++;
 							if (n > count.i32) yy_error("too many operands");
-							if (op == IR_CALL
-							 && n == 2
+							if (IR_FORWARD_REF_DISABLES_FOLDING(op)
 							 && IR_IS_UNRESOLVED(op1)
 							 && (p->ctx->flags & IR_OPT_FOLDING)) {
 								/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
@@ -2167,7 +2169,8 @@ static int parse_ir_insn(int sym, ir_parser_ctx *p) {
 					}
 					goto emit;
 				} else if (ir_op_flags[op] & IR_OP_FLAG_CONTROL) {
-					if (op != IR_LOOP_BEGIN && op != IR_MERGE && op != IR_START && IR_IS_UNRESOLVED(op1)) {
+					if (op != IR_LOOP_BEGIN && op != IR_MERGE && op != IR_START
+					 && (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3))) {
 						goto fallback;
 					}
 					goto emit;
