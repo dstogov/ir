@@ -10162,7 +10162,10 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	ir_current_ctx = ctx;
 	ret = dasm_encode(&data.dasm_state, entry);
 	if (ret != DASM_S_OK) {
-		if (ctx->flags & IR_ABORT_ON_ERROR) {
+		/* ir_add_veneer() sets it for an unreachable branch target: a size limit, not a bug */
+		int veneer_status = data.dasm_state->status;
+
+		if (veneer_status == DASM_S_OK && (ctx->flags & IR_ABORT_ON_ERROR)) {
 			IR_ABORT("dasm_encode() failed");
 		}
 		dasm_free(&data.dasm_state);
@@ -10175,7 +10178,13 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 			ir_mem_unmap(entry, size);
 		}
 		ctx->data = NULL;
-		ctx->status = IR_ERROR_ENCODE;
+		if (veneer_status == DASM_S_NOMEM) {
+			ctx->status = IR_ERROR_CODE_MEM_OVERFLOW;
+		} else if (veneer_status == DASM_S_RANGE_REL) {
+			ctx->status = IR_ERROR_TOO_LARGE;
+		} else {
+			ctx->status = IR_ERROR_ENCODE;
+		}
 		return NULL;
 	}
 
@@ -10321,9 +10330,7 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 			veneer = ctx->get_veneer(ctx, addr);
 		}
 	} else {
-		if (ctx->flags & IR_ABORT_ON_ERROR) {
-			IR_ABORT("too long jmp distance");
-		}
+		Dst->status = DASM_S_RANGE_REL;
 		return 0;
 	}
 
@@ -10406,10 +10413,7 @@ static int ir_add_veneer(dasm_State *Dst, void *buffer, uint32_t ins, int *b, ui
 		return n;
 	} while (0);
 
-	if (ctx->flags & IR_ABORT_ON_ERROR) {
-		IR_ABORT("too long jmp distance");
-	}
-
+	Dst->status = DASM_S_RANGE_REL;
 	return 0;
 }
 
