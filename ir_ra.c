@@ -3220,26 +3220,9 @@ static void ir_add_to_unhandled_spill(ir_live_interval **unhandled, ir_live_inte
 	}
 }
 
-static void ir_extend_spill_range(ir_ctx *ctx, ir_ref ref, ir_live_pos pos)
-{
-	if (ref > 0 && ctx->vregs[ref]) {
-		ir_live_interval *ival = ctx->live_intervals[ctx->vregs[ref]];
-
-		if (ival
-		 && (ival->flags & IR_LIVE_INTERVAL_SPILLED)
-		 && !(ival->flags & IR_LIVE_INTERVAL_MEM_PARAM)
-		 && ival->stack_spill_pos == -1
-		 && ival->end < pos) {
-			ival->end = pos;
-		}
-	}
-}
-
-/* The moves for the PHIs of an edge are performed at the end of its predecessor block, and they
- * read all their sources before they write any destination (see ir_dessa_parallel_copy()).
- * So a spill slot written by one of these moves must not overlap one that another of them reads.
- * Keep the slot of a PHI until the end of each predecessor, and the slot of a PHI input until
- * the start of the PHI's block. */
+/* Adjust spilled live-ranges around blocks with PHI functions to avoid allocation
+ * of the same spill slots to input and output variables involved into DESSA deconstruction
+ * (see: ir_dessa_parallel_copy()) */
 static void ir_extend_spill_ranges_over_phi_moves(ir_ctx *ctx)
 {
 	uint32_t b;
@@ -3247,26 +3230,60 @@ static void ir_extend_spill_ranges_over_phi_moves(ir_ctx *ctx)
 
 	for (b = 1, bb = ctx->cfg_blocks + 1; b <= ctx->cfg_blocks_count; b++, bb++) {
 		if (bb->flags & IR_BB_HAS_PHI) {
+			ir_use_list *use_list;
+			ir_ref *p, n, k;
+			ir_live_interval *ival;
 			ir_insn *merge = &ctx->ir_base[bb->start];
-			ir_use_list *use_list = &ctx->use_lists[bb->start];
-			ir_ref *p = &ctx->use_edges[use_list->refs];
-			ir_ref n = use_list->count;
+			ir_ref last_back_edge = bb->start;
 
-			for (; n > 0; p++, n--) {
-				ir_insn *insn = &ctx->ir_base[*p];
-				ir_ref k;
+			n = merge->inputs_count;
+			for (p = merge->ops + 1; n > 0; p++, n--) {
+				ir_ref input = *p;
+
+				if (input > last_back_edge) {
+					last_back_edge = input;
+				}
+			}
+			if (last_back_edge == bb->start) {
+				/* no back edges */
+				last_back_edge = IR_UNUSED;
+			}
+
+			/* for each PHI in the block */
+			use_list = &ctx->use_lists[bb->start];
+			n = use_list->count;
+			for (p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
+				ir_ref phi = *p;
+				ir_insn *insn = &ctx->ir_base[phi];
 
 				if (insn->op == IR_PHI) {
+					if (last_back_edge && ctx->vregs[phi] > 0) {
+						ival = ctx->live_intervals[ctx->vregs[phi]];
+
+						if (ival
+						 && (ival->flags & IR_LIVE_INTERVAL_SPILLED)
+						 && ival->end < IR_END_LIVE_POS_FROM_REF(last_back_edge)) {
+							/* extend live-range of PHI output till the last back-edge
+							 * (to interfire with PHI inputs compimg from back-edges) */
+							ival->end = IR_END_LIVE_POS_FROM_REF(last_back_edge);
+						}
+					}
+
 					for (k = 2; k <= insn->inputs_count; k++) {
-						/* Each call changes something only for one kind of edge.
-						 * Back-edge: the predecessor ends after the PHI starts, and the PHI may be
-						 * dead before that. Keep the PHI's slot, so no input of the edge defined
-						 * in the loop gets it. */
-						ir_extend_spill_range(ctx, *p, IR_END_LIVE_POS_FROM_REF(ir_insn_op(merge, k - 1)));
-						/* Forward edge: the input ends at or before the start of the PHI, so the
-						 * PHI could get the input's slot. Keep the input's slot past that point.
-						 * On a back-edge the input already lives past it. */
-						ir_extend_spill_range(ctx, ir_insn_op(insn, k), IR_START_LIVE_POS_FROM_REF(bb->start) + 1);
+						ir_ref input = ir_insn_op(insn, k);
+
+						if (input > 0 && ctx->vregs[input] > 0) {
+							ival = ctx->live_intervals[ctx->vregs[input]];
+
+							if (ival
+							 && (ival->flags & IR_LIVE_INTERVAL_SPILLED)
+							 && !(ival->flags & IR_LIVE_INTERVAL_MEM_PARAM)
+							 && ival->end < IR_START_LIVE_POS_FROM_REF(bb->start) + 1) {
+								/* extend live-range of PHI input above the start of this this block
+								 * (to interfire with all PHI outputs) */
+								ival->end = IR_START_LIVE_POS_FROM_REF(bb->start) + 1;
+							}
+						}
 					}
 				}
 			}
