@@ -3694,7 +3694,7 @@ IR_FOLD(SHL(AND, C_U64))
 		ir_val *mask = &ctx->ir_base[op1_insn->op2].val;
 		bool match;
 
-		/* (x & (~0 >> N)) << N => x << N; the width is the shifted value's, not the count's */
+		/* (x & (~0 >> N)) << N => x << N */
 		switch (ir_type_size[IR_OPT_TYPE(opt)]) {
 			case 1:
 				match = ((uint8_t)-1) >> (op2_insn->val.u8 & 0x7) == mask->u8;
@@ -3730,7 +3730,7 @@ IR_FOLD(SHR(AND, C_U64))
 		ir_val *mask = &ctx->ir_base[op1_insn->op2].val;
 		bool match;
 
-		/* (x & (~0 << N)) >> N => x >> N; the width is the shifted value's, not the count's */
+		/* (x & (~0 << N)) >> N => x >> N */
 		switch (ir_type_size[IR_OPT_TYPE(opt)]) {
 			case 1:
 				match = (uint8_t)(((uint8_t)-1) << (op2_insn->val.u8 & 0x7)) == mask->u8;
