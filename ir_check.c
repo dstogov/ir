@@ -758,6 +758,11 @@ bool ir_check(const ir_ctx *ctx)
 								if (!(ir_op_flags[use_insn->op] & IR_OP_FLAG_BB_END)) {
 									fprintf(stderr, "ir_base[%d].ops[%d] reference (%d) must be BB_END\n", i, j, use);
 									ok = 0;
+								} else if ((insn->op == IR_MERGE || insn->op == IR_LOOP_BEGIN)
+										&& use_insn->op != IR_END
+										&& use_insn->op != IR_LOOP_END) {
+									fprintf(stderr, "ir_base[%d].ops[%d] reference ir_base[%d] (%s) must be END or LOOP_END\n", i, j, use, ir_op_name[use_insn->op]);
+									ok = 0;
 								}
 							} else {
 								if (ir_op_flags[use_insn->op] & IR_OP_FLAG_BB_END) {
