@@ -198,8 +198,6 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_ADD:
 		case IR_SUB:
 		case IR_MUL:
-		case IR_DIV:
-		case IR_MOD:
 		case IR_OR:
 		case IR_AND:
 		case IR_XOR:
@@ -210,6 +208,9 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			// ???
 			if (!ir_check_types_compatible(input_type, type)) return "the same type as result";
 			return NULL;
+		case IR_DIV:
+		case IR_MOD:
+			/* signedness comes from the result type, so mixing addr with intptr_t operands is ambiguous */
 		case IR_ADD_OV:
 		case IR_SUB_OV:
 		case IR_MUL_OV:

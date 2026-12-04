@@ -1,0 +1,24 @@
+--TEST--
+DIV/MOD operand type must match result type exactly
+--TARGET--
+*64-*
+--CODE--
+{
+	int64_t c_4 = -1;
+	uint64_t c_5 = 8;
+	l_1 = START(l_7);
+	int64_t d_2 = PARAM(l_1, "x", 1);
+	uintptr_t d_3 = PARAM(l_1, "y", 2);
+	uintptr_t d_4 = DIV(d_2, c_4);
+	uint64_t d_5 = MOD(d_3, c_5);
+	uintptr_t d_6 = DIV(d_3, d_3);
+	l_7 = RETURN(l_1, d_4);
+}
+--EXPECT--
+ir_base[4].ops[1] (2) must be the same type as result (instruction DIV)
+ir_base[4].ops[2] (-4) must be the same type as result (instruction DIV)
+ir_base[5].ops[1] (3) must be the same type as result (instruction MOD)
+ERROR: IR check failed
+ERROR: function compilation failed at line 12
+
+exit code = 2
