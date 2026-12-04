@@ -2053,10 +2053,12 @@ op2_const:
 			constraints->tmp_regs[0] = IR_TMP_REG(3, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 			n = 1;
 			if (IR_IS_CONST_REF(insn->op1)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op1, 1, n, constraints);
+				constraints->tmp_regs[n] = IR_TMP_REG(1, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
 			}
 			if (IR_IS_CONST_REF(insn->op2)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op2, 2, n, constraints);
+				constraints->tmp_regs[n] = IR_TMP_REG(2, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
 			}
 			break;
 		case IR_VSTORE_INT:
