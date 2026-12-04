@@ -5686,7 +5686,9 @@ static void ir_emit_afree(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	ir_backend_data *data = ctx->data;
 	dasm_State **Dst = &data->dasm_state;
 
-	if (IR_IS_CONST_REF(insn->op2)) {
+	if (ctx->rules[insn->op3] == IR_STATIC_ALLOCA || (ctx->rules[insn->op3] & IR_SKIPPED)) {
+		return;
+	} else if (IR_IS_CONST_REF(insn->op2)) {
 		ir_insn *val = &ctx->ir_base[insn->op2];
 		int32_t size = val->val.i32;
 
@@ -5717,9 +5719,9 @@ static void ir_emit_afree(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			ir_emit_load(ctx, type, op2_reg, insn->op2);
 		}
 
-		// TODO: alignment
-
-		|	add sp, sp, Rx(op2_reg);
+		|	add Rx(IR_REG_INT_TMP), Rx(op2_reg), #15
+		|	and Rx(IR_REG_INT_TMP), Rx(IR_REG_INT_TMP), #(~15)
+		|	add sp, sp, Rx(IR_REG_INT_TMP);
 	}
 }
 
