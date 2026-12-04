@@ -1,0 +1,63 @@
+--TEST--
+Two ADD/SUB_OV in one block: each OVERFLOW reads the flags of its own operation
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func ov_values(uint32_t, uint32_t): uint32_t
+{
+	uint32_t two = 2;
+	l_1 = START(l_2);
+	uint32_t x = PARAM(l_1, "x", 1);
+	uint32_t y = PARAM(l_1, "y", 2);
+	uint32_t a = ADD_OV(x, y);
+	bool oa = OVERFLOW(a);
+	uint32_t s = SUB_OV(x, y);
+	bool os = OVERFLOW(s);
+	uint32_t za = ZEXT(oa);
+	uint32_t zs = ZEXT(os);
+	uint32_t m = MUL(zs, two);
+	uint32_t r = ADD(za, m);
+	l_2 = RETURN(l_1, r);
+}
+func ov_branch(uint32_t, uint32_t): uint32_t
+{
+	uint32_t c = 100;
+	l_1 = START(l_6);
+	uint32_t x = PARAM(l_1, "x", 1);
+	uint32_t y = PARAM(l_1, "y", 2);
+	uint32_t a = ADD_OV(x, y);
+	bool oa = OVERFLOW(a);
+	uint32_t s = SUB_OV(x, y);
+	l_2 = IF(l_1, oa);
+	l_3 = IF_TRUE(l_2);
+	uint32_t t = ADD(s, c);
+	l_4 = RETURN(l_3, t, l_6);
+	l_5 = IF_FALSE(l_2);
+	uint32_t f = ADD(a, s);
+	l_6 = RETURN(l_5, f);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%u %u\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t fv = func ov_values(uint32_t, uint32_t): uint32_t;
+	uintptr_t fb = func ov_branch(uint32_t, uint32_t): uint32_t;
+	uint32_t c5 = 5;
+	uint32_t c3 = 3;
+	uint32_t cmax = 4294967295;
+	int32_t zero = 0;
+	l_0 = START(l_ret);
+	uint32_t v1, l_1 = CALL/2(l_0, fv, c5, c3);
+	uint32_t b1, l_2 = CALL/2(l_1, fb, c5, c3);
+	int32_t p1, l_3 = CALL/3(l_2, pf, fmt, v1, b1);
+	uint32_t v2, l_4 = CALL/2(l_3, fv, c3, c5);
+	uint32_t b2, l_5 = CALL/2(l_4, fb, c3, c5);
+	int32_t p2, l_6 = CALL/3(l_5, pf, fmt, v2, b2);
+	uint32_t v3, l_7 = CALL/2(l_6, fv, cmax, c3);
+	uint32_t b3, l_8 = CALL/2(l_7, fb, cmax, c3);
+	int32_t p3, l_9 = CALL/3(l_8, pf, fmt, v3, b3);
+	l_ret = RETURN(l_9, zero);
+}
+--EXPECT--
+0 10
+2 6
+1 96

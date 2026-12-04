@@ -1,0 +1,52 @@
+--TEST--
+IF on OVERFLOW with a CALL between the ADD_OV and the IF
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func clear_v(int32_t): int32_t
+{
+	int32_t one = 1;
+	l_1 = START(l_2);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t d = SUB_OV(x, one);
+	bool o = OVERFLOW(d);
+	int32_t z = ZEXT(o);
+	l_2 = RETURN(l_1, z);
+}
+func if_call(int32_t, int32_t): int32_t
+{
+	uintptr_t f = func clear_v(int32_t): int32_t;
+	int32_t c = 1001;
+	int32_t one = 1;
+	l_1 = START(l_7);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
+	int32_t a = ADD_OV(x, y);
+	bool oa = OVERFLOW(a);
+	int32_t q, l_2 = CALL/1(l_1, f, one);
+	l_3 = IF(l_2, oa);
+	l_4 = IF_TRUE(l_3);
+	l_5 = RETURN(l_4, c, l_7);
+	l_6 = IF_FALSE(l_3);
+	int32_t r = ADD(a, q);
+	l_7 = RETURN(l_6, r);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%d %d %d\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f = func if_call(int32_t, int32_t): int32_t;
+	int32_t c5 = 5;
+	int32_t c3 = 3;
+	int32_t c1 = 1;
+	int32_t cmax = 2147483647;
+	int32_t cmin = -2147483648;
+	int32_t zero = 0;
+	l_0 = START(l_ret);
+	int32_t a1, l_1 = CALL/2(l_0, f, c5, c3);
+	int32_t a2, l_2 = CALL/2(l_1, f, cmax, c1);
+	int32_t a3, l_3 = CALL/2(l_2, f, cmin, c1);
+	int32_t q, l_4 = CALL/4(l_3, pf, fmt, a1, a2, a3);
+	l_ret = RETURN(l_4, zero);
+}
+--EXPECT--
+8 1001 -2147483647
