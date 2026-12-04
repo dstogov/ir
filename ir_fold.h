@@ -1718,6 +1718,7 @@ IR_FOLD(FP2INT(C_FLOAT))
 		default:
 			IR_ASSERT(0);
 		case IR_I8:
+		case IR_CHAR:
 			IR_FOLD_CONST_I((int8_t)op1_insn->val.f);
 		case IR_I16:
 			IR_FOLD_CONST_I((int16_t)op1_insn->val.f);
@@ -1743,6 +1744,7 @@ IR_FOLD(FP2INT(C_DOUBLE))
 		default:
 			IR_ASSERT(0);
 		case IR_I8:
+		case IR_CHAR:
 			IR_FOLD_CONST_I((int8_t)op1_insn->val.d);
 		case IR_I16:
 			IR_FOLD_CONST_I((int16_t)op1_insn->val.d);
