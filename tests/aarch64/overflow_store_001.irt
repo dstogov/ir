@@ -1,0 +1,62 @@
+--TEST--
+SUB_OV, STORE of its result and IF/GUARD on its OVERFLOW stay fused
+--CODE--
+func ex(): void
+{
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1);
+}
+func dec_if(uintptr_t): int64_t
+{
+	int64_t one = 1;
+	int64_t c = 7;
+	l_1 = START(l_8);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int64_t v, l_2 = LOAD(l_1, p);
+	int64_t d = SUB_OV(v, one);
+	l_3 = STORE(l_2, p, d);
+	bool o = OVERFLOW(d);
+	l_4 = IF(l_3, o);
+	l_5 = IF_TRUE(l_4);
+	l_6 = RETURN(l_5, c, l_8);
+	l_7 = IF_FALSE(l_4);
+	l_8 = RETURN(l_7, d);
+}
+func dec_guard(uintptr_t, int64_t): int64_t
+{
+	uintptr_t exit = func ex(): void;
+	int64_t one = 1;
+	l_1 = START(l_6);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int64_t k = PARAM(l_1, "k", 2);
+	int64_t v, l_2 = LOAD(l_1, p);
+	int64_t d = SUB_OV(v, k);
+	l_3 = STORE(l_2, p, d);
+	bool o = OVERFLOW(d);
+	l_4 = SNAPSHOT/2(l_3, v, k);
+	l_5 = GUARD_NOT(l_4, o, exit);
+	int64_t r = ADD(d, one);
+	l_6 = RETURN(l_5, r);
+}
+--EXPECT--
+ex:
+	ret
+
+dec_if:
+	ldr x1, [x0]
+	subs x1, x1, #1
+	str x1, [x0]
+	b.vc .L1
+	movz x0, #0x7
+	ret
+.L1:
+	mov x0, x1
+	ret
+
+dec_guard:
+	ldr x2, [x0]
+	subs x3, x2, x1
+	str x3, [x0]
+	b.vs ex
+	add x0, x3, #1
+	ret

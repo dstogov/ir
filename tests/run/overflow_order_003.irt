@@ -1,0 +1,90 @@
+--TEST--
+GUARD on OVERFLOW with other instructions or another ADD/SUB_OV in between
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func exit_a(): int32_t
+{
+	int32_t c = 11;
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, c);
+}
+func exit_s(): int32_t
+{
+	int32_t c = 12;
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, c);
+}
+func guard_far(int32_t, int32_t, uintptr_t): int32_t
+{
+	uintptr_t exit = func exit_a(): int32_t;
+	uint32_t one = 1;
+	l_1 = START(l_4);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
+	uintptr_t p = PARAM(l_1, "p", 3);
+	int32_t a = ADD_OV(x, y);
+	bool oa = OVERFLOW(a);
+	uint32_t ux = BITCAST(x);
+	uint32_t uy = BITCAST(y);
+	uint32_t m = MUL(ux, uy);
+	uint32_t m1 = ADD(m, one);
+	l_2 = STORE(l_1, p, m1);
+	l_3 = GUARD_NOT(l_2, oa, exit);
+	l_4 = RETURN(l_3, a);
+}
+func guard_used(int32_t, int32_t, uintptr_t): int32_t
+{
+	uintptr_t exit = func exit_a(): int32_t;
+	l_1 = START(l_4);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
+	uintptr_t p = PARAM(l_1, "p", 3);
+	int32_t a = ADD_OV(x, y);
+	bool oa = OVERFLOW(a);
+	l_2 = STORE(l_1, p, a);
+	l_3 = GUARD_NOT(l_2, oa, exit);
+	l_4 = RETURN(l_3, a);
+}
+func guard_two(int32_t, int32_t): int32_t
+{
+	uintptr_t exit_a = func exit_a(): int32_t;
+	uintptr_t exit_s = func exit_s(): int32_t;
+	l_1 = START(l_4);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
+	int32_t a = ADD_OV(x, y);
+	bool oa = OVERFLOW(a);
+	int32_t s = SUB_OV(x, y);
+	bool os = OVERFLOW(s);
+	l_2 = GUARD_NOT(l_1, oa, exit_a);
+	l_3 = GUARD_NOT(l_2, os, exit_s);
+	l_4 = RETURN(l_3, s);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%d %d %d %d %d %d\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f1 = func guard_far(int32_t, int32_t, uintptr_t): int32_t;
+	uintptr_t f2 = func guard_used(int32_t, int32_t, uintptr_t): int32_t;
+	uintptr_t f3 = func guard_two(int32_t, int32_t): int32_t;
+	int32_t c5 = 5;
+	int32_t c3 = 3;
+	int32_t c1 = 1;
+	int32_t c8 = 8;
+	int32_t c64k = 65536;
+	int32_t cmin = -2147483648;
+	int32_t cmax = 2147483647;
+	int32_t zero = 0;
+	l_0 = START(l_ret);
+	uintptr_t p, l_1 = ALLOCA(l_0, c8);
+	int32_t a1, l_2 = CALL/3(l_1, f1, c5, c3, p);
+	int32_t a2, l_3 = CALL/3(l_2, f1, c64k, c64k, p);
+	int32_t b1, l_4 = CALL/3(l_3, f2, c5, c3, p);
+	int32_t d1, l_5 = CALL/2(l_4, f3, c5, c3);
+	int32_t d2, l_6 = CALL/2(l_5, f3, cmax, c1);
+	int32_t d3, l_7 = CALL/2(l_6, f3, cmin, c1);
+	int32_t q, l_8 = CALL/7(l_7, pf, fmt, a1, a2, b1, d1, d2, d3);
+	l_ret = RETURN(l_8, zero);
+}
+--EXPECT--
+8 131072 8 2 11 12

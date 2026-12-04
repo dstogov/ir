@@ -1,0 +1,20 @@
+--TEST--
+OVERFLOW must directly follow its ADD/SUB/MUL_OV in linear IR
+--CODE--
+{
+	l_1 = START(l_2);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
+	int32_t a = ADD_OV(x, y);
+	int32_t s = SUB_OV(x, y);
+	bool oa = OVERFLOW(a);
+	l_2 = RETURN(l_1, oa);
+}
+--EXPECT--
+ir_base[6] OVERFLOW must directly follow its operand (4)
+ERROR: IR check failed
+ERROR: function compilation failed at line 10
+
+exit code = 2
+--ARGS--
+--no-abort-on-error --verify-ir -O0 -fsyntax-only

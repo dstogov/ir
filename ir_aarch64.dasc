@@ -1083,6 +1083,25 @@ static bool ir_have_calls_between(ir_ctx *ctx, ir_ref from, ir_ref to)
 	return 0;
 }
 
+/* the branch reads the flags of the ADD/SUB/MUL_OV, so nothing may be emitted in between */
+static bool ir_overflow_is_adjacent(ir_ctx *ctx, ir_ref ref, ir_ref overflow)
+{
+	ir_ref math = ctx->ir_base[overflow].op1;
+	ir_ref prev = ctx->prev_ref[ref];
+
+	while (ir_keeps_overflow_flags(ctx, prev, math)) {
+		prev = ctx->prev_ref[prev];
+	}
+	if (prev != overflow) {
+		return 0;
+	}
+	prev = ctx->prev_ref[overflow];
+	while (ir_keeps_overflow_flags(ctx, prev, math)) {
+		prev = ctx->prev_ref[prev];
+	}
+	return prev == math;
+}
+
 static bool all_usages_are_fusable(ir_ctx *ctx, ir_ref ref)
 {
 	ir_insn *insn = &ctx->ir_base[ref];
@@ -1753,7 +1772,7 @@ binop_fp:
 						ctx->rules[insn->op2] = IR_FUSED | IR_CMP_FP;
 						return IR_CMP_AND_BRANCH_FP;
 					}
-				} else if (op2_insn->op == IR_OVERFLOW && ir_in_same_block(ctx, insn->op2)) {
+				} else if (op2_insn->op == IR_OVERFLOW && ir_overflow_is_adjacent(ctx, ref, insn->op2)) {
 					ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_OVERFLOW;
 					return IR_OVERFLOW_AND_BRANCH;
 				}
@@ -1776,7 +1795,7 @@ binop_fp:
 						ctx->rules[insn->op2] = IR_FUSED | IR_CMP_FP;
 						return IR_GUARD_CMP_FP;
 					}
-				} else if (op2_insn->op == IR_OVERFLOW && ir_in_same_block(ctx, insn->op2)) {
+				} else if (op2_insn->op == IR_OVERFLOW && ir_overflow_is_adjacent(ctx, ref, insn->op2)) {
 					ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_OVERFLOW;
 					return IR_GUARD_OVERFLOW;
 				}
