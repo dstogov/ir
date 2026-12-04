@@ -14305,6 +14305,10 @@ static void ir_emit_tailcall(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 
 	if (used_stack != 0) {
 		ir_emit_call_ex(ctx, def, insn, proto, cc, 0);
+		if (cc->cleanup_stack_by_callee) {
+			/* The callee has already popped its stack arguments */
+			ctx->call_stack_size -= used_stack;
+		}
 		ir_emit_return_void(ctx);
 		ctx->call_stack_size = old_call_stack_size;
 		return;
