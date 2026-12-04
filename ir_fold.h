@@ -475,6 +475,7 @@ IR_FOLD(ADD(C_UINTPTR, C_ADDR))
 }
 
 IR_FOLD(ADD(C_I8, C_I8))
+IR_FOLD(ADD(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	IR_FOLD_CONST_I(op1_insn->val.i8 + op2_insn->val.i8);
@@ -546,6 +547,7 @@ IR_FOLD(SUB(C_UINTPTR, C_ADDR))
 }
 
 IR_FOLD(SUB(C_I8, C_I8))
+IR_FOLD(SUB(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	IR_FOLD_CONST_I(op1_insn->val.i8 - op2_insn->val.i8);
@@ -616,6 +618,7 @@ IR_FOLD(MUL(C_UINTPTR, C_ADDR))
 }
 
 IR_FOLD(MUL(C_I8, C_I8))
+IR_FOLD(MUL(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	IR_FOLD_CONST_I(op1_insn->val.i8 * op2_insn->val.i8);
@@ -702,6 +705,7 @@ IR_FOLD(DIV(C_ADDR, C_ADDR))
 }
 
 IR_FOLD(DIV(C_I8, C_I8))
+IR_FOLD(DIV(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	if (op2_insn->val.i64 == 0
@@ -772,6 +776,7 @@ IR_FOLD(MOD(C_ADDR, C_ADDR))
 }
 
 IR_FOLD(MOD(C_I8, C_I8))
+IR_FOLD(MOD(C_CHAR, C_CHAR))
 {
 	IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 	if (op2_insn->val.i64 == 0
