@@ -4185,14 +4185,22 @@ IR_FOLD(ADD(SHR, SHL))
 		}
 
 		if (IR_IS_CONST_REF(lshift) && IR_IS_CONST_REF(rshift)) {
-			if (ctx->ir_base[lshift].val.u64 + ctx->ir_base[rshift].val.u64 ==
-					ir_type_size[IR_OPT_TYPE(opt)] * 8) {
+			uint64_t bits = ir_type_size[IR_OPT_TYPE(opt)] * 8;
+			uint64_t lcount = ctx->ir_base[lshift].val.u64;
+			uint64_t rcount = ctx->ir_base[rshift].val.u64;
+
+			/* both counts must be less than the type width, otherwise it is not a rotate */
+			if (lcount < bits && rcount < bits && lcount + rcount == bits) {
 				/* (x << c) | (x >> (32 - c)) -> ROL(x, c) */
 				op1 = op1_insn->op1;
 				op2 = op1_insn->op2;
 				opt = op1_insn->opt + 3; /* SHL -> ROL, SHR -> ROR */
 				IR_FOLD_RESTART;
 			}
+		} else if ((opt & IR_OPT_OP_MASK) == IR_ADD
+				|| (ir_type_size[IR_OPT_TYPE(opt)] < 4 && !(lshift_truncated && rshift_truncated))) {
+			/* not a rotate: with ADD, y = 0 gives x + x; for 8/16-bit types, an unmasked y >= width gives 0 */
+			IR_FOLD_NEXT;
 		} else if (ctx->ir_base[rshift].op == IR_SUB
 				&& IR_IS_CONST_REF(ctx->ir_base[rshift].op1)
 				&& (ctx->ir_base[rshift].op2 == lshift || ctx->ir_base[rshift].op2 == op1_insn->op2)
@@ -4204,7 +4212,7 @@ IR_FOLD(ADD(SHR, SHL))
 			IR_FOLD_RESTART;
 		} else if (ctx->ir_base[lshift].op == IR_SUB
 				&& IR_IS_CONST_REF(ctx->ir_base[lshift].op1)
-				&& (ctx->ir_base[lshift].op2 == rshift || ctx->ir_base[lshift].op2 == op2_insn->op1)
+				&& (ctx->ir_base[lshift].op2 == rshift || ctx->ir_base[lshift].op2 == op2_insn->op2)
 				&& ctx->ir_base[ctx->ir_base[lshift].op1].val.u64 == ir_type_size[IR_OPT_TYPE(opt)] * 8) {
 			/* (x << (32 - y)) | (x >> y) -> ROR(x, y) */
 			op1 = op2_insn->op1;

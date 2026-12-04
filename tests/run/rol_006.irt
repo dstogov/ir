@@ -1,0 +1,115 @@
+--TEST--
+ROL 006: rotate idiom with ADD and a shift by 0 (mod width)
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func rol_sub(int32_t, int32_t): int32_t
+{
+	int32_t c_1 = 32;
+	l_1 = START(l_2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = SHL(d_2, d_3);
+	int32_t d_5 = SUB(c_1, d_3);
+	int32_t d_6 = SHR(d_2, d_5);
+	int32_t d_7 = ADD(d_4, d_6);
+	l_2 = RETURN(l_1, d_7);
+}
+func ror_sub(int32_t, int32_t): int32_t
+{
+	int32_t c_1 = 32;
+	l_1 = START(l_2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = SUB(c_1, d_3);
+	int32_t d_5 = SHL(d_2, d_4);
+	int32_t d_6 = SHR(d_2, d_3);
+	int32_t d_7 = ADD(d_6, d_5);
+	l_2 = RETURN(l_1, d_7);
+}
+func rol_neg(int32_t, int32_t): int32_t
+{
+	int32_t c_1 = 31;
+	l_1 = START(l_2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = SHL(d_2, d_3);
+	int32_t d_5 = NEG(d_3);
+	int32_t d_6 = AND(d_5, c_1);
+	int32_t d_7 = SHR(d_2, d_6);
+	int32_t d_8 = ADD(d_4, d_7);
+	l_2 = RETURN(l_1, d_8);
+}
+func ror_neg(int32_t, int32_t): int32_t
+{
+	int32_t c_1 = 31;
+	l_1 = START(l_2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = NEG(d_3);
+	int32_t d_5 = AND(d_4, c_1);
+	int32_t d_6 = SHL(d_2, d_5);
+	int32_t d_7 = SHR(d_2, d_3);
+	int32_t d_8 = ADD(d_6, d_7);
+	l_2 = RETURN(l_1, d_8);
+}
+func rol_masked_sub(int32_t, int32_t): int32_t
+{
+	int32_t c_1 = 31;
+	int32_t c_2 = 32;
+	l_1 = START(l_2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = AND(d_3, c_1);
+	int32_t d_5 = SHL(d_2, d_4);
+	int32_t d_6 = SUB(c_2, d_3);
+	int32_t d_7 = AND(d_6, c_1);
+	int32_t d_8 = SHR(d_2, d_7);
+	int32_t d_9 = ADD(d_5, d_8);
+	l_2 = RETURN(l_1, d_9);
+}
+func rol_wrap(int32_t): int32_t
+{
+	int32_t c_1 = 64;
+	int32_t c_2 = -32;
+	l_1 = START(l_2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = SHL(d_2, c_1);
+	int32_t d_4 = SHR(d_2, c_2);
+	int32_t d_5 = ADD(d_3, d_4);
+	l_2 = RETURN(l_1, d_5);
+}
+func main(): int32_t
+{
+	uintptr_t c_1 = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_2 = func rol_sub(int32_t, int32_t): int32_t;
+	uintptr_t c_3 = func ror_sub(int32_t, int32_t): int32_t;
+	uintptr_t c_4 = func rol_neg(int32_t, int32_t): int32_t;
+	uintptr_t c_5 = func ror_neg(int32_t, int32_t): int32_t;
+	uintptr_t c_6 = func rol_masked_sub(int32_t, int32_t): int32_t;
+	uintptr_t c_7 = "%x %x %x %x %x\n";
+	uintptr_t c_11 = func rol_wrap(int32_t): int32_t;
+	uintptr_t c_12 = "%x\n";
+	int32_t c_8 = 255;
+	int32_t c_9 = 0;
+	int32_t c_10 = 8;
+	l_1 = START(l_16);
+	int32_t d_2, l_2 = CALL/2(l_1, c_2, c_8, c_9);
+	int32_t d_3, l_3 = CALL/2(l_2, c_3, c_8, c_9);
+	int32_t d_4, l_4 = CALL/2(l_3, c_4, c_8, c_9);
+	int32_t d_5, l_5 = CALL/2(l_4, c_5, c_8, c_9);
+	int32_t d_6, l_6 = CALL/2(l_5, c_6, c_8, c_9);
+	int32_t d_7, l_7 = CALL/6(l_6, c_1, c_7, d_2, d_3, d_4, d_5, d_6);
+	int32_t d_8, l_8 = CALL/2(l_7, c_2, c_8, c_10);
+	int32_t d_9, l_9 = CALL/2(l_8, c_3, c_8, c_10);
+	int32_t d_10, l_10 = CALL/2(l_9, c_4, c_8, c_10);
+	int32_t d_11, l_11 = CALL/2(l_10, c_5, c_8, c_10);
+	int32_t d_12, l_12 = CALL/2(l_11, c_6, c_8, c_10);
+	int32_t d_13, l_13 = CALL/6(l_12, c_1, c_7, d_8, d_9, d_10, d_11, d_12);
+	int32_t d_14, l_14 = CALL/1(l_13, c_11, c_8);
+	int32_t d_15, l_15 = CALL/2(l_14, c_1, c_12, d_14);
+	l_16 = RETURN(l_15, c_9);
+}
+--EXPECT--
+1fe 1fe 1fe 1fe 1fe
+ff00 ff000000 ff00 ff000000 ff00
+1fe

@@ -1,0 +1,95 @@
+--TEST--
+ROL 007: shift pairs that only look like a rotate
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func ror_unrelated(int32_t, int32_t): int32_t
+{
+	int32_t c_1 = 32;
+	l_1 = START(l_2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "z", 2);
+	int32_t d_4 = SUB(c_1, d_2);
+	int32_t d_5 = SHL(d_2, d_4);
+	int32_t d_6 = SHR(d_2, d_3);
+	int32_t d_7 = OR(d_5, d_6);
+	l_2 = RETURN(l_1, d_7);
+}
+func rol8_sub(uint8_t, uint8_t): uint8_t
+{
+	uint8_t c_1 = 8;
+	l_1 = START(l_2);
+	uint8_t d_2 = PARAM(l_1, "x", 1);
+	uint8_t d_3 = PARAM(l_1, "y", 2);
+	uint8_t d_4 = SHL(d_2, d_3);
+	uint8_t d_5 = SUB(c_1, d_3);
+	uint8_t d_6 = SHR(d_2, d_5);
+	uint8_t d_7 = OR(d_4, d_6);
+	l_2 = RETURN(l_1, d_7);
+}
+func rol8_neg(uint8_t, uint8_t): uint8_t
+{
+	uint8_t c_1 = 7;
+	l_1 = START(l_2);
+	uint8_t d_2 = PARAM(l_1, "x", 1);
+	uint8_t d_3 = PARAM(l_1, "y", 2);
+	uint8_t d_4 = SHL(d_2, d_3);
+	uint8_t d_5 = NEG(d_3);
+	uint8_t d_6 = AND(d_5, c_1);
+	uint8_t d_7 = SHR(d_2, d_6);
+	uint8_t d_8 = OR(d_4, d_7);
+	l_2 = RETURN(l_1, d_8);
+}
+func rol8_const(uint8_t): uint8_t
+{
+	int8_t c_1 = 12;
+	int8_t c_2 = -4;
+	l_1 = START(l_2);
+	uint8_t d_2 = PARAM(l_1, "x", 1);
+	uint8_t d_3 = SHL(d_2, c_1);
+	uint8_t d_4 = SHR(d_2, c_2);
+	uint8_t d_5 = OR(d_3, d_4);
+	l_2 = RETURN(l_1, d_5);
+}
+func rol8_masked(uint8_t, uint8_t): uint8_t
+{
+	uint8_t c_1 = 7;
+	l_1 = START(l_2);
+	uint8_t d_2 = PARAM(l_1, "x", 1);
+	uint8_t d_3 = PARAM(l_1, "y", 2);
+	uint8_t d_4 = AND(d_3, c_1);
+	uint8_t d_5 = SHL(d_2, d_4);
+	uint8_t d_6 = NEG(d_3);
+	uint8_t d_7 = AND(d_6, c_1);
+	uint8_t d_8 = SHR(d_2, d_7);
+	uint8_t d_9 = OR(d_5, d_8);
+	l_2 = RETURN(l_1, d_9);
+}
+func main(): int32_t
+{
+	uintptr_t c_1 = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_2 = func ror_unrelated(int32_t, int32_t): int32_t;
+	uintptr_t c_3 = func rol8_sub(uint8_t, uint8_t): uint8_t;
+	uintptr_t c_4 = func rol8_neg(uint8_t, uint8_t): uint8_t;
+	uintptr_t c_5 = func rol8_const(uint8_t): uint8_t;
+	uintptr_t c_6 = func rol8_masked(uint8_t, uint8_t): uint8_t;
+	uintptr_t c_7 = "%x %x %x %x %x\n";
+	int32_t c_8 = 8;
+	int32_t c_9 = 1;
+	uint8_t c_10 = 0x81;
+	uint8_t c_11 = 9;
+	int32_t c_12 = 0;
+	l_1 = START(l_8);
+	int32_t d_2, l_2 = CALL/2(l_1, c_2, c_8, c_9);
+	uint8_t d_3, l_3 = CALL/2(l_2, c_3, c_10, c_11);
+	uint8_t d_4, l_4 = CALL/2(l_3, c_4, c_10, c_11);
+	uint8_t d_5, l_5 = CALL/1(l_4, c_5, c_10);
+	uint8_t d_6, l_6 = CALL/2(l_5, c_6, c_10, c_11);
+	int32_t d_7 = ZEXT(d_3);
+	int32_t d_8 = ZEXT(d_4);
+	int32_t d_9 = ZEXT(d_5);
+	int32_t d_10 = ZEXT(d_6);
+	int32_t d_11, l_7 = CALL/6(l_6, c_1, c_7, d_2, d_7, d_8, d_9, d_10);
+	l_8 = RETURN(l_7, c_12);
+}
+--EXPECT--
+8000004 0 1 0 3
