@@ -15,9 +15,9 @@ DIV/MOD operand type must match result type exactly
 	l_7 = RETURN(l_1, d_4);
 }
 --EXPECT--
-ir_base[4].ops[1] (2) must be the same type as result (instruction DIV)
-ir_base[4].ops[2] (-4) must be the same type as result (instruction DIV)
-ir_base[5].ops[1] (3) must be the same type as result (instruction MOD)
+ir_base[4].ops[1] (2) must be the same type as result (instruction DIV, operand type int64_t, result type uintptr_t)
+ir_base[4].ops[2] (-4) must be the same type as result (instruction DIV, operand type int64_t, result type uintptr_t)
+ir_base[5].ops[1] (3) must be the same type as result (instruction MOD, operand type uintptr_t, result type uint64_t)
 ERROR: IR check failed
 ERROR: function compilation failed at line 12
 

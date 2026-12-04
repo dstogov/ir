@@ -434,8 +434,9 @@ static bool ir_check_input(const ir_ctx *ctx, ir_ref i, const ir_insn *insn, int
 	const char *expected = ir_check_input_type(ctx, insn, j, input);
 
 	if (expected) {
-		fprintf(stderr, "ir_base[%d].ops[%d] (%d) must be %s (instruction %s)\n",
-			i, j, input, expected, ir_op_name[insn->op]);
+		fprintf(stderr, "ir_base[%d].ops[%d] (%d) must be %s (instruction %s, operand type %s, result type %s)\n",
+			i, j, input, expected, ir_op_name[insn->op],
+			ir_type_cname[ctx->ir_base[input].type], ir_type_cname[insn->type]);
 		return 0;
 	}
 	return 1;

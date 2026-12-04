@@ -9,7 +9,7 @@ Data operand must not reference control
 }
 --EXPECT--
 ir_base[3].ops[1] reference (1) must be DATA
-ir_base[3].ops[1] (1) must be the same type as result (instruction ADD)
+ir_base[3].ops[1] (1) must be the same type as result (instruction ADD, operand type void, result type int32_t)
 ERROR: IR check failed
 ERROR: function compilation failed at line 7
 

@@ -9,7 +9,7 @@ Operand type must match result type
 	l_4 = RETURN(l_1, d_4);
 }
 --EXPECT--
-ir_base[4].ops[2] (3) must be the same type as result (instruction ADD)
+ir_base[4].ops[2] (3) must be the same type as result (instruction ADD, operand type int64_t, result type int32_t)
 ERROR: IR check failed
 ERROR: function compilation failed at line 8
 
