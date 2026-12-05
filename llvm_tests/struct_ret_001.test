@@ -1,0 +1,92 @@
+--TEST--
+LLVM functions that return a structure of two fields, as clang returns small C structs
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+%struct.P = type { ptr, ptr }
+
+@g1 = global i32 1
+@g2 = global i32 2
+@fmt = private constant [23 x i8] c"%d %d %d %d %d %d %ld\0A\00"
+
+declare i32 @printf(ptr, ...)
+
+define internal { ptr, ptr } @swap(ptr %a, ptr %b) noinline {
+entry:
+  %t = alloca %struct.P, align 8
+  store ptr %b, ptr %t, align 8
+  %f1 = getelementptr inbounds %struct.P, ptr %t, i32 0, i32 1
+  store ptr %a, ptr %f1, align 8
+  %r = load { ptr, ptr }, ptr %t, align 8
+  ret { ptr, ptr } %r
+}
+
+define internal { i32, ptr } @tag(i32 %n, ptr %p) {
+entry:
+  %t = alloca { i32, ptr }, align 8
+  store i32 %n, ptr %t, align 8
+  %f1 = getelementptr inbounds { i32, ptr }, ptr %t, i32 0, i32 1
+  store ptr %p, ptr %f1, align 8
+  %r = load { i32, ptr }, ptr %t, align 8
+  ret { i32, ptr } %r
+}
+
+define internal { double, i64 } @dl(double %d, i64 %l) {
+entry:
+  %t = alloca { double, i64 }, align 8
+  store double %d, ptr %t, align 8
+  %f1 = getelementptr inbounds { double, i64 }, ptr %t, i32 0, i32 1
+  store i64 %l, ptr %f1, align 8
+  %r = load { double, i64 }, ptr %t, align 8
+  ret { double, i64 } %r
+}
+
+; small enough to be inlined: calls a function that returns a structure in a loop
+define internal i32 @sum_tags(i32 %n) {
+entry:
+  br label %loop
+loop:
+  %i = phi i32 [ 0, %entry ], [ %i2, %loop ]
+  %s = phi i32 [ 0, %entry ], [ %s2, %loop ]
+  %r = call { i32, ptr } @tag(i32 %i, ptr @g1)
+  %v = extractvalue { i32, ptr } %r, 0
+  %p = extractvalue { i32, ptr } %r, 1
+  %pv = load i32, ptr %p, align 4
+  %t = add i32 %v, %pv
+  %s2 = add i32 %s, %t
+  %i2 = add i32 %i, 1
+  %c = icmp slt i32 %i2, %n
+  br i1 %c, label %loop, label %exit
+exit:
+  ret i32 %s2
+}
+
+define i32 @main() {
+entry:
+  %fp = alloca ptr, align 8
+  %r = call { ptr, ptr } @swap(ptr @g1, ptr @g2)
+  %a = extractvalue { ptr, ptr } %r, 0
+  %b = extractvalue { ptr, ptr } %r, 1
+  %av = load i32, ptr %a, align 4
+  %bv = load i32, ptr %b, align 4
+  store ptr @swap, ptr %fp, align 8
+  %f = load ptr, ptr %fp, align 8
+  %r2 = call { ptr, ptr } %f(ptr @g2, ptr @g1)
+  %c = extractvalue { ptr, ptr } %r2, 0
+  %d = extractvalue { ptr, ptr } %r2, 1
+  %cv = load i32, ptr %c, align 4
+  %dv = load i32, ptr %d, align 4
+  %s = call i32 @sum_tags(i32 4)
+  %x = call { double, i64 } @dl(double 1.5e+00, i64 40)
+  %x0 = extractvalue { double, i64 } %x, 0
+  %x1 = extractvalue { double, i64 } %x, 1
+  %x0i = fptosi double %x0 to i32
+  %pr = call i32 (ptr, ...) @printf(ptr @fmt, i32 %av, i32 %bv, i32 %cv, i32 %dv, i32 %s, i32 %x0i, i64 %x1)
+  ret i32 0
+}
+--EXPECT--
+2 1 1 2 10 1 40
