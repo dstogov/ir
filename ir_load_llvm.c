@@ -18,12 +18,26 @@
 #include <llvm-c/BitReader.h>
 #include <llvm-c/IRReader.h>
 
-// The numbers from <LLVM/IR/Attributes.inc>
-#define LLVMAttrAlwaysInline    3
-#define LLVMAttrInlineHint     12
-#define LLVMAttrNoInline       26
-#define LLVMAttrByVal          76
-#define LLVMAttrAlignment      81
+/* The numbers of LLVM attribute kinds (<LLVM/IR/Attributes.inc>) differ between LLVM versions */
+static unsigned llvm2ir_attr_always_inline, llvm2ir_attr_inline_hint, llvm2ir_attr_no_inline, llvm2ir_attr_by_val, llvm2ir_attr_alignment;
+
+#define LLVMAttrAlwaysInline   llvm2ir_attr_always_inline
+#define LLVMAttrInlineHint     llvm2ir_attr_inline_hint
+#define LLVMAttrNoInline       llvm2ir_attr_no_inline
+#define LLVMAttrByVal          llvm2ir_attr_by_val
+#define LLVMAttrAlignment      llvm2ir_attr_alignment
+
+#define LLVM2IR_ATTR_KIND(name) LLVMGetEnumAttributeKindForName(name, sizeof(name) - 1)
+
+static void llvm2ir_init_attr_kinds(void)
+{
+	llvm2ir_attr_always_inline = LLVM2IR_ATTR_KIND("alwaysinline");
+	llvm2ir_attr_inline_hint = LLVM2IR_ATTR_KIND("inlinehint");
+	llvm2ir_attr_no_inline = LLVM2IR_ATTR_KIND("noinline");
+	llvm2ir_attr_by_val = LLVM2IR_ATTR_KIND("byval");
+	llvm2ir_attr_alignment = LLVM2IR_ATTR_KIND("align");
+}
+
 
 // The numbers from <LLVM/IR/CallingConv.inc>
 #define LLVMPreserveNone       21
@@ -1322,6 +1336,19 @@ static ir_ref llvm2ir_builtin(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype,
 	return IR_UNUSED;
 }
 
+/* An inlined function would change the caller's object instead of its own copy of a "byval" argument */
+static bool llvm2ir_has_byval_param(LLVMValueRef func)
+{
+	uint32_t i, count = LLVMCountParams(func);
+
+	for (i = 0; i < count; i++) {
+		if (LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrByVal)) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
 static int llvm2ir_inline_cost(LLVMValueRef func)
 {
 	int count = 0;
@@ -1487,7 +1514,8 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 			LLVMValueRef fn = LLVMGetNamedFunction(module, name);
 			if (fn && fn != root_func && !LLVMIsDeclaration(fn)) {
 				LLVMTypeRef ftype = LLVMGlobalGetValueType(fn);
-				if (!LLVMIsFunctionVarArg(ftype) && count == LLVMCountParams(fn)) {
+				if (!LLVMIsFunctionVarArg(ftype) && count == LLVMCountParams(fn)
+				 && !llvm2ir_has_byval_param(fn)) {
 					if (!LLVMGetEnumAttributeAtIndex(fn, LLVMAttributeFunctionIndex, LLVMAttrNoInline)) {
 						bool do_inline = 0;
 						if (LLVMGetEnumAttributeAtIndex(fn, LLVMAttributeFunctionIndex, LLVMAttrAlwaysInline)) {
@@ -2827,6 +2855,8 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 	const char *name;
 	size_t name_len;
 	char buf[256];
+
+	llvm2ir_init_attr_kinds();
 
 	if (loader->init_module
 	 && !loader->init_module(loader,
