@@ -83,7 +83,7 @@ jobs:
       - name: make
         run: make TARGET=x86 BUILD=debug all
       - name: test
-        run: make TARGET=x86 BUILD=debug test-ci
+        run: make TARGET=x86 BUILD=debug TEST_JOBS=$(nproc) test-ci
   Linux_aarch64:
     name: 'Linux aarch64'
     runs-on: ubuntu-22.04-arm
@@ -159,7 +159,7 @@ jobs:
             all
       - name: test
         run: |
-          make TARGET=aarch64 BUILD=debug \
+          make TARGET=aarch64 BUILD=debug TEST_JOBS=$(sysctl -n hw.ncpu) \
             CFLAGS="-fsanitize=address,undefined -I${CAPSTONE_PREFIX}/include" \
             LDFLAGS="-lm -ldl -L${CAPSTONE_PREFIX}/lib" \
             test-ci
@@ -175,7 +175,7 @@ jobs:
       - name: make
         run: make BUILD=debug all
       - name: test
-        run: make BUILD=debug test-ci
+        run: make BUILD=debug TEST_JOBS=$(sysctl -n hw.ncpu) test-ci
 
   Windows:
     env:
