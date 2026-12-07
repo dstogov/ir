@@ -773,6 +773,9 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_EQUAL(name, name_len, "llvm.assume")) {
 		/* skip */
 		return IR_NULL;
+	} else if (STR_START(name, name_len, "llvm.prefetch.")) {
+		/* skip */
+		return IR_NULL;
 	} else if (STR_START(name, name_len, "llvm.smax.")) {
 		IR_ASSERT(count == 2);
 		type = llvm2ir_type(LLVMGetReturnType(ftype));
