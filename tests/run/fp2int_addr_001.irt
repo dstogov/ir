@@ -1,0 +1,47 @@
+--TEST--
+FP2INT to uintptr_t of values above INT32_MAX
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @d2a(double): uintptr_t;
+func @d2a(double): uintptr_t
+{
+	l_1 = START(l_2);
+	double x = PARAM(l_1, "x", 1);
+	uintptr_t r = FP2INT(x);
+	l_2 = RETURN(l_1, r);
+}
+func @f2a(float): uintptr_t;
+func @f2a(float): uintptr_t
+{
+	l_1 = START(l_2);
+	float x = PARAM(l_1, "x", 1);
+	uintptr_t r = FP2INT(x);
+	l_2 = RETURN(l_1, r);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d %d %d\n";
+	uintptr_t d2a = func @d2a(double): uintptr_t;
+	uintptr_t f2a = func @f2a(float): uintptr_t;
+	double d1 = 3000000000.0;
+	double d2 = 4294967295.0;
+	float f1 = 3000000000.0;
+	uintptr_t e1 = 3000000000;
+	uintptr_t e2 = 4294967295;
+	int32_t z = 0;
+	l_0 = START(l_end);
+	uintptr_t r1, c1 = CALL/1(l_0, d2a, d1);
+	uintptr_t r2, c2 = CALL/1(c1, d2a, d2);
+	uintptr_t r3, c3 = CALL/1(c2, f2a, f1);
+	bool b1 = EQ(r1, e1);
+	bool b2 = EQ(r2, e2);
+	bool b3 = EQ(r3, e1);
+	int32_t i1 = ZEXT(b1);
+	int32_t i2 = ZEXT(b2);
+	int32_t i3 = ZEXT(b3);
+	p = CALL/4(c3, fp, fmt, i1, i2, i3);
+	l_end = RETURN(p, z);
+}
+--EXPECT--
+1 1 1

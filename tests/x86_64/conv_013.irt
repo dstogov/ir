@@ -1,0 +1,25 @@
+--TEST--
+013: type conversion FP2INT float to uintptr_t
+--CODE--
+{
+	l_1 = START(l_4);
+	float x = PARAM(l_1, "x", 1);
+	uintptr_t ret = FP2INT(x);
+	l_4 = RETURN(l_1, ret);
+}
+--EXPECT--
+test:
+	ucomiss .L3(%rip), %xmm0
+	jae .L1
+	cvttss2si %xmm0, %rax
+	jmp .L2
+.L1:
+	subss .L3(%rip), %xmm0
+	cvttss2si %xmm0, %rax
+	btcq $0x3f, %rax
+.L2:
+	retq
+.rodata
+	.db 0x90
+.L3:
+	.db 0x00, 0x00, 0x00, 0x5f

@@ -2345,21 +2345,18 @@ get_arg_hints:
 			break;
 		case IR_FP2INT:
 			insn = &ctx->ir_base[ref];
-			if (insn->type == IR_U64) {
+			if (IR_IS_TYPE_UNSIGNED(insn->type) && ir_type_size[insn->type] == sizeof(void*)) {
 				flags = IR_USE_MUST_BE_IN_REG | IR_OP1_MUST_BE_IN_REG;
 				if (IR_IS_CONST_REF(insn->op1)) {
 					constraints->tmp_regs[n] = IR_TMP_REG(1, ctx->ir_base[insn->op1].type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 					n++;
 				}
-				constraints->tmp_regs[n] = IR_TMP_REG(2, ctx->ir_base[insn->op1].type, IR_USE_SUB_REF, IR_DEF_SUB_REF);
-				n++;
-			} else if (sizeof(void*) == 4 && insn->type == IR_U32) {
-				flags = IR_USE_MUST_BE_IN_REG | IR_OP1_MUST_BE_IN_REG;
-				if (IR_IS_CONST_REF(insn->op1)) {
-					constraints->tmp_regs[n] = IR_TMP_REG(1, ctx->ir_base[insn->op1].type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				if (sizeof(void*) == 8) {
+					constraints->tmp_regs[n] = IR_TMP_REG(2, ctx->ir_base[insn->op1].type, IR_USE_SUB_REF, IR_DEF_SUB_REF);
 					n++;
+				} else {
+					ctx->flags2 |= IR_HAS_FP_RET_SLOT;
 				}
-				ctx->flags2 |= IR_HAS_FP_RET_SLOT;
 			} else {
 				flags = IR_USE_MUST_BE_IN_REG | IR_OP1_SHOULD_BE_IN_REG;
 			}
@@ -11818,6 +11815,7 @@ static void ir_emit_fp2int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	ir_reg op1_reg = ctx->regs[def][1];
 	ir_reg tmp_reg = ctx->regs[def][2];
 	bool dst64 = 0;
+	bool dst_unsigned_ptr_sized = IR_IS_TYPE_UNSIGNED(dst_type) && ir_type_size[dst_type] == sizeof(void*);
 
 	IR_ASSERT(IR_IS_TYPE_FP(src_type));
 	IR_ASSERT(IR_IS_TYPE_INT(dst_type));
@@ -11848,7 +11846,7 @@ static void ir_emit_fp2int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			}
 #ifdef IR_TARGET_X86
 |.if not X64
-		} else if (sizeof(void*) == 4 && dst_type == IR_U32) {
+		} else if (sizeof(void*) == 4 && dst_unsigned_ptr_sized) {
 			ir_reg fp;
 			int32_t offset;
 
@@ -11876,7 +11874,7 @@ static void ir_emit_fp2int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		} else {
 			IR_ASSERT(sizeof(void*) == 8);
 |.if X64
-			if (dst_type == IR_U64) {
+			if (dst_unsigned_ptr_sized) {
 				if (src_type == IR_DOUBLE) {
 					if (!data->ull2d_const) {
 						data->ull2d_const = 1;
@@ -11916,7 +11914,7 @@ static void ir_emit_fp2int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					|	cvttss2si Rq(def_reg), xmm(op1_reg-IR_REG_FP_FIRST)
 				}
 			}
-			if (dst_type == IR_U64) {
+			if (dst_unsigned_ptr_sized) {
 				IR_ASSERT(tmp_reg != IR_REG_NONE);
 				|	jmp >2
 				|1:

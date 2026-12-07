@@ -1,0 +1,25 @@
+--TEST--
+012: type conversion FP2INT double to uintptr_t
+--CODE--
+{
+	l_1 = START(l_4);
+	double x = PARAM(l_1, "x", 1);
+	uintptr_t ret = FP2INT(x);
+	l_4 = RETURN(l_1, ret);
+}
+--EXPECT--
+test:
+	ucomisd .L3(%rip), %xmm0
+	jae .L1
+	cvttsd2si %xmm0, %rax
+	jmp .L2
+.L1:
+	subsd .L3(%rip), %xmm0
+	cvttsd2si %xmm0, %rax
+	btcq $0x3f, %rax
+.L2:
+	retq
+.rodata
+	.db 0x90, 0x90, 0x90, 0x90
+.L3:
+	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0x43
