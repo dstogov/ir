@@ -10305,7 +10305,7 @@ static void ir_emit_cond_test_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			|	ASM_REG_REG_OP2 cmove, type, def_reg, op3_reg
 		}
 	} else {
-		|	jne >2
+		|	je >2
 		|1:
 
 		if (op2_reg != IR_REG_NONE) {
@@ -10414,7 +10414,7 @@ static void ir_emit_cond_test_bit(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			|	ASM_REG_REG_OP2 cmovnc, type, def_reg, op3_reg
 		}
 	} else {
-		|	jc >2
+		|	jnc >2
 		|1:
 
 		if (op2_reg != IR_REG_NONE) {
