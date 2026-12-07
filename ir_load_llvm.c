@@ -1336,17 +1336,38 @@ static ir_ref llvm2ir_builtin(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype,
 	return IR_UNUSED;
 }
 
-/* An inlined function would change the caller's object instead of its own copy of a "byval" argument */
-static bool llvm2ir_has_byval_param(LLVMValueRef func)
+/* An inlined function gets its own copy of a "byval" argument, as a called one does */
+static ir_ref llvm2ir_inline_byval_arg(ir_ctx *ctx, LLVMValueRef func, uint32_t i, ir_ref arg)
 {
-	uint32_t i, count = LLVMCountParams(func);
+	LLVMAttributeRef attr;
+	LLVMTypeRef val_type;
+	size_t size, align = 0;
+	ir_ref ref, size_ref;
 
-	for (i = 0; i < count; i++) {
-		if (LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrByVal)) {
-			return 1;
-		}
+	if (!(attr = LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrByVal))
+	 || !(val_type = LLVMGetTypeAttributeValue(attr))) {
+		return arg;
 	}
-	return 0;
+	if ((attr = LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrAlignment))) {
+		align = LLVMGetEnumAttributeValue(attr);
+	}
+	size = LLVMABISizeOfType((LLVMTargetDataRef)ctx->rules, val_type);
+	size_ref = ir_const_size_t(ctx, size);
+	ref = ir_ALLOCA(size_ref);
+	ctx->ir_base[ref].op3 = align;
+	ctx->flags2 |= IR_HAS_ALLOCA;
+	if (size == 1) {
+		ir_STORE(ref, ir_LOAD_U8(arg));
+	} else if (size == 2 && align >= 2) {
+		ir_STORE(ref, ir_LOAD_U16(arg));
+	} else if (size == 4 && align >= 4) {
+		ir_STORE(ref, ir_LOAD_U32(arg));
+	} else if (size == 8 && align >= 8) {
+		ir_STORE(ref, ir_LOAD_U64(arg));
+	} else {
+		ir_CALL_3(IR_VOID, BUILTIN_FUNC_3("memcpy", IR_ADDR, IR_ADDR, IR_ADDR, IR_SIZE_T), ref, arg, size_ref);
+	}
+	return ref;
 }
 
 static int llvm2ir_inline_cost(LLVMValueRef func)
@@ -1431,7 +1452,7 @@ static ir_ref llvm2ir_insert_block_begin(ir_ctx *ctx, ir_ref start)
 static bool llvm2ir_inline(ir_ctx *ctx, LLVMValueRef insn, LLVMValueRef func, LLVMModuleRef module, LLVMValueRef root_func)
 {
 	uint32_t i, count = LLVMGetNumArgOperands(insn);
-	ir_ref ref;
+	ir_ref ref, *args;
 
 	ref = ir_addrtab_find(ctx->binding, (uintptr_t)func);
 	if (ref == 1) {
@@ -1440,15 +1461,19 @@ static bool llvm2ir_inline(ir_ctx *ctx, LLVMValueRef insn, LLVMValueRef func, LL
 	ir_addrtab_set(ctx->binding, (uintptr_t)func, 1);
 
 	IR_ASSERT(count == LLVMCountParams(func));
+	args = alloca(sizeof(ir_ref) * count);
 	for (i = 0; i < count; i++) {
 		LLVMValueRef arg = LLVMGetOperand(insn, i);
 		ir_type type = llvm2ir_type(LLVMTypeOf(arg));
-		ref = llvm2ir_op(ctx, arg, type);
-		ir_addrtab_set(ctx->binding, (uintptr_t)LLVMGetParam(func, i), ref);
+		args[i] = llvm2ir_op(ctx, arg, type);
 	}
 	ir_ref start = ctx->control;
 	uint32_t orig_flags2 = ctx->flags2;
 	ctx->flags2 &= ~IR_HAS_ALLOCA;
+	for (i = 0; i < count; i++) {
+		ref = llvm2ir_inline_byval_arg(ctx, func, i, args[i]);
+		ir_addrtab_set(ctx->binding, (uintptr_t)LLVMGetParam(func, i), ref);
+	}
 	ref = llvm2ir_func_ex(ctx, func, module, root_func);
 	if (ref && ctx->control && (ctx->flags2 & IR_HAS_ALLOCA)) {
 		ir_ref begin = llvm2ir_insert_block_begin(ctx, start);
@@ -1514,8 +1539,7 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 			LLVMValueRef fn = LLVMGetNamedFunction(module, name);
 			if (fn && fn != root_func && !LLVMIsDeclaration(fn)) {
 				LLVMTypeRef ftype = LLVMGlobalGetValueType(fn);
-				if (!LLVMIsFunctionVarArg(ftype) && count == LLVMCountParams(fn)
-				 && !llvm2ir_has_byval_param(fn)) {
+				if (!LLVMIsFunctionVarArg(ftype) && count == LLVMCountParams(fn)) {
 					if (!LLVMGetEnumAttributeAtIndex(fn, LLVMAttributeFunctionIndex, LLVMAttrNoInline)) {
 						bool do_inline = 0;
 						if (LLVMGetEnumAttributeAtIndex(fn, LLVMAttributeFunctionIndex, LLVMAttrAlwaysInline)) {
