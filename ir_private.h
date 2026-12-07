@@ -1622,6 +1622,11 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 void ir_set_fused_reg(ir_ctx *ctx, ir_ref root, ir_ref ref, ir_ref op, int8_t reg);
 void ir_fix_stack_frame(ir_ctx *ctx);
 
+#if defined(IR_TARGET_X64)
+/* Called at the end of ir_gcm(), see ir_x86.dasc */
+void ir_reuse_literal_addresses(ir_ctx *ctx);
+#endif
+
 /* Utility */
 const ir_proto_t *ir_call_proto(const ir_ctx *ctx, const ir_insn *insn);
 

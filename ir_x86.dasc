@@ -1822,6 +1822,261 @@ static bool ir_may_fuse_imm(ir_ctx *ctx, const ir_insn *val_insn)
 	}
 }
 
+#if defined(IR_TARGET_X64)
+/*
+ * Reuse of full-width literal addresses.
+ *
+ * A LOAD, STORE or call argument with a constant address that has no short encoding
+ * (see ir_emit_mov_imm_int()) loads the address with "mov64" (10 bytes) at every use.
+ * After GCM, for such a LOAD, we look for further uses of the same address in the nearby
+ * code: in the rest of its block, in the blocks that only it reaches, and through one
+ * IF/MERGE diamond at a time. If there are any, the address is computed once by a COPY
+ * placed in the block of the LOAD (it dominates all these uses) and the uses refer to it.
+ *
+ * The walk stops at calls: a call may still take the address as an argument, but the
+ * COPY is never live across it. It also stops at exit calls, loops, GUARDs, SWITCHes and
+ * any other instruction it doesn't know.
+ */
+#define IR_ADDR_REUSE_MAX_DISTANCE 16 /* control instructions */
+
+/* An address constant that ir_emit_mov_imm_int() has to load with "mov64" */
+static bool ir_is_full_width_addr(const ir_ctx *ctx, ir_ref ref)
+{
+	const ir_insn *insn;
+
+	if (!IR_IS_CONST_REF(ref)) {
+		return 0;
+	}
+	insn = &ctx->ir_base[ref];
+	return insn->op == IR_ADDR
+		&& !IR_IS_UNSIGNED_32BIT(insn->val.u64)
+		&& !IR_IS_SIGNED_32BIT(insn->val.i64)
+		&& !IR_MAY_USE_32BIT_ADDR(ctx->code_buffer, insn->val.addr);
+}
+
+/* Control instructions of block "b" in the order of execution */
+static void ir_collect_block_control(const ir_ctx *ctx, uint32_t b, ir_list *list)
+{
+	const ir_block *bb = &ctx->cfg_blocks[b];
+	ir_ref ref = bb->end;
+	uint32_t i, j;
+
+	ir_list_clear(list);
+	while (1) {
+		ir_list_push(list, ref);
+		if (ref == bb->start) {
+			break;
+		}
+		ref = ctx->ir_base[ref].op1;
+	}
+	for (i = 0, j = ir_list_len(list) - 1; i < j; i++, j--) {
+		ir_ref tmp = ir_list_at(list, i);
+		ir_list_set(list, i, ir_list_at(list, j));
+		ir_list_set(list, j, tmp);
+	}
+}
+
+/* Remember the operands of "ref", starting from "n", that are "addr" */
+static void ir_collect_addr_uses(const ir_ctx *ctx, ir_ref ref, int n, ir_ref addr, ir_list *uses)
+{
+	const ir_insn *insn = &ctx->ir_base[ref];
+
+	for (; n <= insn->inputs_count; n++) {
+		if (ir_insn_op(insn, n) == addr) {
+			ir_list_push(uses, ref);
+			ir_list_push(uses, n);
+		}
+	}
+}
+
+/*
+ * Collect the uses of "addr" by the control instructions of block "b", starting at position "pos".
+ * Returns the end of the block when the walk may go on after it, IR_UNUSED when it has to stop.
+ */
+static ir_ref ir_collect_addr_uses_in_block(const ir_ctx *ctx, uint32_t b, uint32_t pos,
+                                            ir_ref addr, ir_list *list, ir_list *uses, int *distance)
+{
+	uint32_t len;
+
+	ir_collect_block_control(ctx, b, list);
+	len = ir_list_len(list);
+	for (; pos < len; pos++) {
+		ir_ref ref = ir_list_at(list, pos);
+		const ir_insn *insn = &ctx->ir_base[ref];
+
+		if (--(*distance) < 0) {
+			return IR_UNUSED;
+		}
+		switch (insn->op) {
+			case IR_LOAD:
+			case IR_LOAD_v:
+			case IR_STORE:
+			case IR_STORE_v:
+				/* the address operand only, not a stored value */
+				if (insn->op2 == addr) {
+					ir_list_push(uses, ref);
+					ir_list_push(uses, 2);
+				}
+				break;
+			case IR_VLOAD:
+			case IR_VLOAD_v:
+			case IR_VSTORE:
+			case IR_VSTORE_v:
+				break;
+			case IR_CALL:
+				if (pos + 1 < len && ctx->ir_base[ir_list_at(list, pos + 1)].op == IR_UNREACHABLE) {
+					/* exit call */
+					return IR_UNUSED;
+				}
+				/* arguments only, not the call target; the address is not kept across the call */
+				ir_collect_addr_uses(ctx, ref, 3, addr, uses);
+				return IR_UNUSED;
+			case IR_TAILCALL:
+				ir_collect_addr_uses(ctx, ref, 3, addr, uses);
+				return IR_UNUSED;
+			case IR_RETURN:
+				ir_collect_addr_uses(ctx, ref, 2, addr, uses);
+				return IR_UNUSED;
+			case IR_END:
+			case IR_IF:
+				IR_ASSERT(ref == ctx->cfg_blocks[b].end);
+				return ref;
+			default:
+				return IR_UNUSED;
+		}
+	}
+	return IR_UNUSED;
+}
+
+/* A block that is entered only from its single predecessor (which dominates it) */
+static bool ir_is_single_entry_block(const ir_ctx *ctx, uint32_t b)
+{
+	const ir_block *bb = &ctx->cfg_blocks[b];
+
+	return bb->predecessors_count == 1 && !(bb->flags & (IR_BB_LOOP_HEADER|IR_BB_ENTRY));
+}
+
+static void ir_reuse_literal_address(ir_ctx *ctx, uint32_t b, ir_ref load, ir_list *list, ir_list *uses)
+{
+	ir_ref addr = ctx->ir_base[load].op2;
+	ir_ref end, copy;
+	uint32_t i, pos;
+	int distance = IR_ADDR_REUSE_MAX_DISTANCE;
+
+	ir_list_clear(uses);
+	ir_list_push(uses, load);
+	ir_list_push(uses, 2);
+
+	/* position of the LOAD in its block */
+	ir_collect_block_control(ctx, b, list);
+	for (pos = 0; ir_list_at(list, pos) != load; pos++);
+	pos++;
+
+	while (1) {
+		end = ir_collect_addr_uses_in_block(ctx, b, pos, addr, list, uses, &distance);
+		if (!end) {
+			break;
+		} else if (ctx->ir_base[end].op == IR_END) {
+			/* go on into a successor that is reached only from here */
+			uint32_t succ = ctx->cfg_edges[ctx->cfg_blocks[b].successors];
+
+			if (!ir_is_single_entry_block(ctx, succ)) {
+				break;
+			}
+			b = succ;
+		} else {
+			/* IF: both arms, and their MERGE if both reach it without a barrier */
+			const ir_block *bb = &ctx->cfg_blocks[b];
+			uint32_t b1 = ctx->cfg_edges[bb->successors];
+			uint32_t b2 = ctx->cfg_edges[bb->successors + 1];
+			ir_ref end1, end2;
+			uint32_t merge;
+
+			IR_ASSERT(ctx->ir_base[end].op == IR_IF && bb->successors_count == 2);
+			if (!ir_is_single_entry_block(ctx, b1) || !ir_is_single_entry_block(ctx, b2)) {
+				break;
+			}
+			end1 = ir_collect_addr_uses_in_block(ctx, b1, 1, addr, list, uses, &distance);
+			end2 = ir_collect_addr_uses_in_block(ctx, b2, 1, addr, list, uses, &distance);
+			if (!end1 || ctx->ir_base[end1].op != IR_END || !end2 || ctx->ir_base[end2].op != IR_END) {
+				break;
+			}
+			merge = ctx->cfg_edges[ctx->cfg_blocks[b1].successors];
+			if (merge != ctx->cfg_edges[ctx->cfg_blocks[b2].successors]) {
+				break;
+			}
+			if (ctx->cfg_blocks[merge].predecessors_count != 2 || ctx->ir_base[ctx->cfg_blocks[merge].start].op != IR_MERGE) {
+				break;
+			}
+			b = merge;
+		}
+		pos = 1; /* skip the start of the block */
+	}
+
+	if (ir_list_len(uses) < 2 * 2) {
+		/* no other use */
+		return;
+	}
+
+	/* compute the address once, in the block of the LOAD */
+	b = ctx->cfg_map[load];
+	copy = ir_emit1(ctx, IR_OPTX(IR_COPY, IR_ADDR, 1), addr);
+	ctx->cfg_map[copy] = b;
+	ctx->use_lists[copy].refs = ctx->use_edges_count;
+	ctx->use_lists[copy].count = 0;
+	for (i = 0; i < ir_list_len(uses); i += 2) {
+		ir_ref use = ir_list_at(uses, i);
+
+		ir_insn_set_op(&ctx->ir_base[use], ir_list_at(uses, i + 1), copy);
+		ir_use_list_add(ctx, copy, use);
+	}
+}
+
+void ir_reuse_literal_addresses(ir_ctx *ctx)
+{
+	ir_ref ref;
+	uint32_t b, i;
+	ir_list list, uses, loads;
+
+	/* quick check for such constants */
+	for (ref = IR_TRUE - 1; ref > -ctx->consts_count; ref--) {
+		const ir_insn *insn = &ctx->ir_base[ref];
+
+		if (insn->op == IR_ADDR && !IR_IS_UNSIGNED_32BIT(insn->val.u64) && ir_is_full_width_addr(ctx, ref)) {
+			break;
+		}
+	}
+	if (ref <= -ctx->consts_count) {
+		return;
+	}
+
+	ir_list_init(&list, 16);
+	ir_list_init(&uses, 16);
+	ir_list_init(&loads, 16);
+	for (b = 1; b <= ctx->cfg_blocks_count; b++) {
+		/* collect the LOADs of the block (in reverse order) */
+		ir_list_clear(&loads);
+		for (ref = ctx->cfg_blocks[b].end; ref != ctx->cfg_blocks[b].start; ref = ctx->ir_base[ref].op1) {
+			const ir_insn *insn = &ctx->ir_base[ref];
+
+			if ((insn->op == IR_LOAD || insn->op == IR_LOAD_v) && ir_is_full_width_addr(ctx, insn->op2)) {
+				ir_list_push(&loads, ref);
+			}
+		}
+		for (i = ir_list_len(&loads); i > 0; i--) {
+			ref = ir_list_at(&loads, i - 1);
+			/* an earlier walk may have replaced the address already */
+			if (ir_is_full_width_addr(ctx, ctx->ir_base[ref].op2)) {
+				ir_reuse_literal_address(ctx, b, ref, &list, &uses);
+			}
+		}
+	}
+	ir_list_free(&list);
+	ir_list_free(&uses);
+	ir_list_free(&loads);
+}
+#endif
+
 #if IR_SIMD
 static bool ir_may_fuse_load_vector(ir_ctx *ctx, ir_type type)
 {
