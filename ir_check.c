@@ -566,6 +566,7 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						break;
+					case IR_MOD:
 					case IR_OR:
 					case IR_AND:
 					case IR_XOR:
