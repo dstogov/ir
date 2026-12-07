@@ -1,0 +1,67 @@
+--TEST--
+LLVM llvm.expect: the unlikely successor of a branch is marked cold
+--ARGS--
+-O1 --save
+--EXT--
+.ll
+--CODE--
+declare i64 @llvm.expect.i64(i64, i64)
+
+; if (__builtin_expect(x, 0)) return 1; return 2;
+define i32 @unlikely(i32 %x) {
+entry:
+  %s = sext i32 %x to i64
+  %e = call i64 @llvm.expect.i64(i64 %s, i64 0)
+  %c = icmp ne i64 %e, 0
+  br i1 %c, label %t, label %f
+t:
+  ret i32 1
+f:
+  ret i32 2
+}
+
+; if (__builtin_expect(x, 1)) return 1; return 2;
+define i32 @likely(i32 %x) {
+entry:
+  %s = sext i32 %x to i64
+  %e = call i64 @llvm.expect.i64(i64 %s, i64 1)
+  %c = icmp ne i64 %e, 0
+  br i1 %c, label %t, label %f
+t:
+  ret i32 1
+f:
+  ret i32 2
+}
+--EXPECT--
+func unlikely(int32_t): int32_t;
+func likely(int32_t): int32_t;
+func unlikely(int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 1;
+	int32_t c_5 = 2;
+	l_1 = START(l_7);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = IF(l_1, d_2);
+	l_4 = IF_TRUE(l_3, 1);
+	l_5 = RETURN(l_4, c_4);
+	l_6 = IF_FALSE(l_3);
+	l_7 = RETURN(l_6, c_5, l_5);
+}
+func likely(int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 1;
+	int32_t c_5 = 2;
+	l_1 = START(l_7);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = IF(l_1, d_2);
+	l_4 = IF_TRUE(l_3);
+	l_5 = RETURN(l_4, c_4);
+	l_6 = IF_FALSE(l_3, 1);
+	l_7 = RETURN(l_6, c_5, l_5);
+}
