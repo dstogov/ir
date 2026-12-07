@@ -2603,14 +2603,29 @@ next:
 					llvm2ir_fcmp_op(ctx, insn);
 					break;
 				case LLVMPHI:
-					count = LLVMCountIncoming(insn);
-					memset(inputs, 0, count * sizeof(ir_ref));
+					/* Incoming edges from unreachable blocks are not counted */
+					count = predecessors[i].count;
 					if (LLVMGetTypeKind(LLVMTypeOf(insn)) == LLVMStructTypeKind) {
 						type = llvm2ir_overflow_type(LLVMTypeOf(insn));
 					} else {
 						type = llvm2ir_type(LLVMTypeOf(insn));
 					}
-					ref = ir_PHI_N(type, count, inputs);
+					if (count != 1) {
+						memset(inputs, 0, count * sizeof(ir_ref));
+						ref = ir_PHI_N(type, count, inputs);
+					} else {
+						/* The block has no MERGE: use the value from the single reachable predecessor */
+						b = predecessor_edges[predecessors[i].refs];
+						IR_ASSERT(bbs[b]);
+						ref = IR_UNUSED;
+						for (j = 0; j < LLVMCountIncoming(insn); j++) {
+							if (LLVMGetIncomingBlock(insn, j) == bbs[b]) {
+								ref = llvm2ir_op(ctx, LLVMGetIncomingValue(insn, j), type);
+								break;
+							}
+						}
+						IR_ASSERT(ref != IR_UNUSED);
+					}
 					ir_addrtab_set(ctx->binding, (uint64_t)insn, ref);
 					break;
 				case LLVMSelect:
@@ -2665,16 +2680,15 @@ next:
 			phi = ir_addrtab_find(ctx->binding, (uint64_t)insn);
 			IR_ASSERT(phi != (ir_ref)IR_INVALID_VAL);
 			IR_ASSERT(ctx->ir_base[phi].op == IR_PHI);
-			IR_ASSERT(LLVMCountIncoming(insn) == count);
-			for (j = 0; j < count; j++) {
-				LLVMValueRef op = LLVMGetIncomingValue(insn, j);
-				uint32_t b = ir_addrtab_find(&bb_hash, (uintptr_t)LLVMGetIncomingBlock(insn, j));
-
-				IR_ASSERT(b < bb_count);
-				ref = llvm2ir_op(ctx, op, ctx->ir_base[phi].type);
+			n = LLVMCountIncoming(insn);
+			for (j = 0; j < n; j++) {
+				LLVMBasicBlockRef bb = LLVMGetIncomingBlock(insn, j);
 				for (k = 0; k < count; k++) {
-					if (predecessor_edges[predecessors[i].refs + k] == b) {
+					if (bbs[predecessor_edges[predecessors[i].refs + k]] == bb) {
+						LLVMValueRef op = LLVMGetIncomingValue(insn, j);
+						ref = llvm2ir_op(ctx, op, ctx->ir_base[phi].type);
 						ir_PHI_SET_OP(phi, k + 1, ref);
+						break;
 					}
 				}
 			}
