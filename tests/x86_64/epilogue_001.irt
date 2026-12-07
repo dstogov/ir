@@ -10,7 +10,7 @@
 	bool b = LT(x, c_0);
 	l_2 = IF(l_1, b);
 	l_3 = IF_TRUE(l_2, 1);
-	int32_t r1, l_4 = CALL/1(l_3, f, c_1);
+	int32_t r1, l_4 = CALL/1(l_3, f, x);
 	int32_t s1 = ADD(r1, c_1);
 	l_5 = RETURN(l_4, s1);
 	l_6 = IF_FALSE(l_2);
@@ -52,7 +52,7 @@ test:
 	popq %rbx
 	retq
 .L3:
-	movl $1, %edi
+	movl %ebp, %edi
 	callq *%rbx
 	leal 1(%rax), %eax
 	jmp .L1
