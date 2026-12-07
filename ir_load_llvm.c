@@ -239,6 +239,12 @@ static bool llvm2ir_is_static(LLVMValueRef op)
 	}
 }
 
+/* An "available_externally" function is a copy of an external one: it may be inlined, but not compiled */
+static bool llvm2ir_is_external_func(LLVMValueRef func)
+{
+	return LLVMIsDeclaration(func) || LLVMGetLinkage(func) == LLVMAvailableExternallyLinkage;
+}
+
 static ir_ref llvm2ir_const_vector(ir_ctx *ctx, LLVMValueRef op, ir_type type)
 {
 	ir_ref ref = ir_const_vector(ctx, type);
@@ -2882,12 +2888,13 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 			bool is_external = 0;
 			bool is_static = 0;
 
-			if (!LLVMIsDeclaration(func)) continue;
+			if (!llvm2ir_is_external_func(func)) continue;
 			linkage = LLVMGetLinkage(func);
 			name = LLVMGetValueName2(func, &name_len);
 			if (STR_START(name, name_len, "llvm.")) continue;
 			switch (linkage) {
 				case LLVMExternalLinkage:
+				case LLVMAvailableExternallyLinkage:
 					is_external = 1;
 					break;
 				case LLVMInternalLinkage:
@@ -2918,12 +2925,11 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 			LLVMLinkage linkage;
 			bool is_static = 0;
 
-			if (LLVMIsDeclaration(func)) continue;
+			if (llvm2ir_is_external_func(func)) continue;
 			linkage = LLVMGetLinkage(func);
 			name = LLVMGetValueName2(func, &name_len);
 			switch (linkage) {
 				case LLVMExternalLinkage:
-				case LLVMAvailableExternallyLinkage:
 					break;
 				case LLVMInternalLinkage:
 				case LLVMPrivateLinkage:
@@ -3027,7 +3033,7 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 	}
 
 	for (func = LLVMGetFirstFunction(module); func; func = LLVMGetNextFunction(func)) {
-		if (LLVMIsDeclaration(func)) continue;
+		if (llvm2ir_is_external_func(func)) continue;
 		name = LLVMGetValueName2(func, &name_len);
 		if (!loader->func_init(loader, &ctx, name)) {
 			fprintf(stderr, "Cannot compile function \"%s\"\n", name);
