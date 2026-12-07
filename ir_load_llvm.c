@@ -126,6 +126,28 @@ static ir_type llvm2ir_type(LLVMTypeRef type)
 	return IR_BAD_TYPE;
 }
 
+/*
+ * A function that returns a structure, e.g. "{ ptr, ptr }" (how clang returns a small C struct in
+ * registers), is not supported: report it instead of passing a bad type on.
+ */
+static bool llvm2ir_struct_ret(LLVMTypeRef ftype, LLVMValueRef func)
+{
+	char *str;
+	size_t name_len;
+
+	if (LLVMGetTypeKind(LLVMGetReturnType(ftype)) != LLVMStructTypeKind) {
+		return 0;
+	}
+	str = LLVMPrintTypeToString(LLVMGetReturnType(ftype));
+	if (LLVMGetValueKind(func) == LLVMFunctionValueKind) {
+		fprintf(stderr, "Unsupported LLVM return type of function \"%s\": %s\n", LLVMGetValueName2(func, &name_len), str);
+	} else {
+		fprintf(stderr, "Unsupported LLVM return type of an indirect call: %s\n", str);
+	}
+	LLVMDisposeMessage(str);
+	return 1;
+}
+
 static ir_type llvm2ir_unsigned_type(ir_type type)
 {
 	if (IR_IS_TYPE_VECTOR(type)) {
@@ -1486,7 +1508,7 @@ static bool llvm2ir_inline(ir_ctx *ctx, LLVMValueRef insn, LLVMValueRef func, LL
 	return 1;
 }
 
-static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, LLVMValueRef root_func)
+static bool llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, LLVMValueRef root_func)
 {
 	LLVMValueRef arg, func = LLVMGetCalledValue(insn);
 	LLVMTypeRef ftype = LLVMGetCalledFunctionType(insn);
@@ -1508,7 +1530,7 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 				if (ref != IR_NULL) {
 					ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
 				}
-				return;
+				return 1;
 			}
 		} else {
 			ref = llvm2ir_builtin(ctx, insn, ftype, count, name, name_len);
@@ -1516,13 +1538,14 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 				if (ref != IR_NULL) {
 					ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
 				}
-				return;
+				return 1;
 			}
 		}
 
 		if (ctx->flags & IR_OPT_INLINE) {
 			LLVMValueRef fn = LLVMGetNamedFunction(module, name);
-			if (fn && fn != root_func && !LLVMIsDeclaration(fn)) {
+			if (fn && fn != root_func && !LLVMIsDeclaration(fn)
+			 && LLVMGetTypeKind(LLVMGetReturnType(LLVMGlobalGetValueType(fn))) != LLVMStructTypeKind) {
 				LLVMTypeRef ftype = LLVMGlobalGetValueType(fn);
 				if (!LLVMIsFunctionVarArg(ftype) && count == LLVMCountParams(fn)) {
 					if (!LLVMGetEnumAttributeAtIndex(fn, LLVMAttributeFunctionIndex, LLVMAttrNoInline)) {
@@ -1541,12 +1564,16 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 							}
 						}
 						if (do_inline && llvm2ir_inline(ctx, insn, fn, module, root_func)) {
-							return;
+							return 1;
 						}
 					}
 				}
 			}
 		}
+	}
+
+	if (llvm2ir_struct_ret(ftype, func)) {
+		return 0;
 	}
 
 	args = alloca(sizeof(ir_ref) * count);
@@ -1579,12 +1606,13 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 			 && LLVMGetNumOperands(next_insn) == 1
 			 && LLVMGetOperand(next_insn, 1) == insn) {
 				ir_TAILCALL_N(llvm2ir_type(LLVMGetReturnType(ftype)), llvm2ir_op(ctx, func, IR_ADDR), count, args);
-				return;
+				return 1;
 			}
 		}
 		ref = ir_CALL_N(llvm2ir_type(LLVMGetReturnType(ftype)), llvm2ir_op(ctx, func, IR_ADDR), count, args);
 	} while (0);
 	ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
+	return 1;
 }
 
 static bool llvm2ir_extract(ir_ctx *ctx, LLVMValueRef expr)
@@ -2090,6 +2118,9 @@ static int llvm2ir_func(ir_ctx *ctx, LLVMValueRef func, LLVMModuleRef module)
 	if (LLVMIsFunctionVarArg(ftype)) {
 		ctx->flags |= IR_VARARG_FUNC;
 	}
+	if (llvm2ir_struct_ret(ftype, func)) {
+		return 0;
+	}
 	ctx->ret_type = llvm2ir_type(LLVMGetReturnType(ftype));
 
 	/* Reuse "binding" for LLVMValueRef -> ir_ref hash */
@@ -2168,6 +2199,7 @@ static int llvm2ir_func_ex(ir_ctx *ctx, LLVMValueRef func, LLVMModuleRef module,
 	ir_ref *inputs, *bb_starts, *predecessor_refs;
 	ir_ref inline_ret = IR_UNUSED;
 	ir_worklist worklist;
+	bool failed = 0;
 
 	/* Find LLVM Basic Blocks */
 	bb_count = LLVMCountBasicBlocks(func);
@@ -2530,7 +2562,10 @@ next:
 					llvm2ir_cond_op(ctx, insn);
 					break;
 				case LLVMCall:
-					llvm2ir_call(ctx, insn, module, root_func);
+					if (!llvm2ir_call(ctx, insn, module, root_func)) {
+						failed = 1;
+						goto cleanup;
+					}
 					break;
 				case LLVMGetElementPtr:
 					llvm2ir_element_ptr(ctx, insn);
@@ -2594,6 +2629,7 @@ next:
 		}
 	}
 
+cleanup:
 	ir_mem_free(visited);
 	ir_mem_free(post_order);
 	ir_mem_free(predecessor_refs);
@@ -2604,6 +2640,9 @@ next:
 	ir_mem_free(predecessor_edges);
 	ir_mem_free(inputs);
 
+	if (failed) {
+		return 0;
+	}
 	if (func != root_func) {
 		ir_ref phi = ir_PHI_list(inline_ret);
 		if (phi) {
@@ -2626,6 +2665,9 @@ static int llvm2ir_external_func(ir_loader *loader, const char *name, LLVMValueR
 	flags |= llvm2ir_call_conv(cconv);
 	if (LLVMIsFunctionVarArg(ftype)) {
 		flags |= IR_VARARG_FUNC;
+	}
+	if (llvm2ir_struct_ret(ftype, func)) {
+		return 0;
 	}
 	ret_type = llvm2ir_type(LLVMGetReturnType(ftype));
 
@@ -2654,6 +2696,9 @@ static int llvm2ir_forward_func(ir_loader *loader, LLVMContextRef context,
 	}
 	if (is_static) {
 		flags |= IR_STATIC;
+	}
+	if (llvm2ir_struct_ret(ftype, func)) {
+		return 0;
 	}
 	ret_type = llvm2ir_type(LLVMGetReturnType(ftype));
 

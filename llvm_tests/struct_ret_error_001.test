@@ -1,0 +1,26 @@
+--TEST--
+LLVM function that returns a structure: a clean error
+--ARGS--
+-O2 --run
+--EXT--
+.ll
+--CODE--
+define internal { ptr, ptr } @pair(ptr %a, ptr %b) {
+entry:
+  %1 = insertvalue { ptr, ptr } undef, ptr %a, 0
+  %2 = insertvalue { ptr, ptr } %1, ptr %b, 1
+  ret { ptr, ptr } %2
+}
+
+define i32 @main() {
+entry:
+  %r = call { ptr, ptr } @pair(ptr null, ptr null)
+  ret i32 0
+}
+--EXPECT--
+Unsupported LLVM return type of function "pair": { ptr, ptr }
+Cannot compile forward LLVM function "pair"
+Cannot convert LLVM to IR
+ERROR: Cannot load LLVM file './llvm_tests/struct_ret_error_001.ll'
+
+exit code = 1
