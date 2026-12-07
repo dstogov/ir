@@ -16,6 +16,8 @@ endif
 
 TESTS      = $(SRC_DIR)/tests
 LLVM_TESTS = $(SRC_DIR)/llvm_tests
+# Number of test files run in parallel
+TEST_JOBS  = 1
 
 PREFIX     = /usr/local
 
@@ -149,13 +151,13 @@ $(BUILD_DIR)/tester: $(SRC_DIR)/tools/tester.c
 	$(CC) $(BUILD_CFLAGS) -o $@ $<
 
 test: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
-	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" \
+	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" --jobs $(TEST_JOBS) \
 		--test-extension ".irt" --code-extension ".ir" $(TESTS)
 
 # LLVM importer tests are kept out of $(TESTS), so the default suite needs no LLVM.
 ifeq (yes, $(HAVE_LLVM))
 test-llvm: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
-	$(BUILD_DIR)/tester --test-cmd "$(BUILD_DIR)/ir --llvm-asm" --target $(TARGET_TRIPLET) \
+	$(BUILD_DIR)/tester --test-cmd "$(BUILD_DIR)/ir --llvm-asm" --target $(TARGET_TRIPLET) --jobs $(TEST_JOBS) \
 		--test-extension ".test" --code-extension ".ll" $(LLVM_TESTS)
 else
 test-llvm:
@@ -163,7 +165,7 @@ test-llvm:
 endif
 
 test-ci: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
-	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" \
+	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" --jobs $(TEST_JOBS) \
 		--test-extension ".irt" --code-extension ".ir" --show-diff $(TESTS)
 
 validate-tests:
