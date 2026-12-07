@@ -1,0 +1,59 @@
+--TEST--
+SCCP: BOTTOM PHI evaluates the input of an edge that becomes feasible later
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @f(int32_t, uintptr_t, uintptr_t): uintptr_t;
+func @f(int32_t, uintptr_t, uintptr_t): uintptr_t
+{
+	uintptr_t str = "abc";
+	uintptr_t c_1 = 1;
+	int32_t i_0 = 0;
+	int32_t i_1 = 1;
+	int32_t i_3 = 3;
+	l_1 = START(l_ret);
+	int32_t k = PARAM(l_1, "k", 1);
+	uintptr_t p = PARAM(l_1, "p", 2);
+	uintptr_t q = PARAM(l_1, "q", 3);
+	uintptr_t a = ADD(str, c_1);
+	l_e = END(l_1);
+	l_lb = LOOP_BEGIN(l_e, l_le);
+	int32_t i = PHI(l_lb, i_0, i1);
+	bool c1 = EQ(k, i_1);
+	l_if1 = IF(l_lb, c1);
+	l_t1 = IF_TRUE(l_if1);
+	l_e1 = END(l_t1);
+	l_f1 = IF_FALSE(l_if1);
+	bool c2 = EQ(i, i_0);
+	l_if2 = IF(l_f1, c2);
+	l_t2 = IF_TRUE(l_if2);
+	l_e2 = END(l_t2);
+	l_f2 = IF_FALSE(l_if2);
+	l_e3 = END(l_f2);
+	l_m = MERGE/3(l_e1, l_e2, l_e3);
+	uintptr_t v = PHI/3(l_m, p, q, a);
+	int32_t i1 = ADD(i, i_1);
+	bool cl = LT(i1, i_3);
+	l_if3 = IF(l_m, cl);
+	l_t3 = IF_TRUE(l_if3);
+	l_le = LOOP_END(l_t3);
+	l_f3 = IF_FALSE(l_if3);
+	l_ret = RETURN(l_f3, v);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%s %s\n";
+	uintptr_t ff = func @f(int32_t, uintptr_t, uintptr_t): uintptr_t;
+	uintptr_t sp = "p";
+	uintptr_t sq = "q";
+	int32_t z = 0;
+	int32_t i_1 = 1;
+	int32_t i_2 = 2;
+	l_0 = START(l_end);
+	uintptr_t r1, l_c1 = CALL/3(l_0, ff, i_1, sp, sq);
+	uintptr_t r2, l_c2 = CALL/3(l_c1, ff, i_2, sp, sq);
+	l_p = CALL/3(l_c2, fp, fmt, r1, r2);
+	l_end = RETURN(l_p, z);
+}
+--EXPECT--
+p bc

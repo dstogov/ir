@@ -376,6 +376,22 @@ meet_const:
 	}
 }
 
+/* A BOTTOM PHI is never analyzed again, so nothing else would visit its constant-only inputs */
+static void ir_sccp_add_bottom_phi_inputs(const ir_ctx *ctx, ir_sccp_val *_values, ir_bitqueue *worklist, ir_ref phi)
+{
+	const ir_insn *insn = &ctx->ir_base[phi];
+	const ir_ref *p = insn->ops + 2;
+	const ir_ref *merge_input = ctx->ir_base[insn->op1].ops + 1;
+	ir_ref n = insn->inputs_count;
+
+	IR_ASSERT(_values[phi].op == IR_BOTTOM);
+	for (; --n > 0; p++, merge_input++) {
+		if (*p > 0 && _values[*p].op == IR_TOP && IR_IS_REACHABLE(*merge_input)) {
+			ir_sccp_add_input(ctx, _values, worklist, *p);
+		}
+	}
+}
+
 static bool ir_sccp_analyze_phi(const ir_ctx *ctx, ir_sccp_val *_values, ir_bitqueue *worklist, ir_ref i, const ir_insn *insn)
 {
 	ir_ref j, n, input;
@@ -525,6 +541,7 @@ next:
 
 make_bottom:
 	IR_MAKE_BOTTOM_EX(i);
+	ir_sccp_add_bottom_phi_inputs(ctx, _values, worklist, i);
 	return 1;
 }
 
@@ -720,13 +737,25 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 						unfeasible_inputs++;
 					}
 				}
+				if (_values[i].op == IR_MERGE) {
+					if (_values[i].unfeasible_inputs == unfeasible_inputs) {
+						continue;
+					}
+					/* a PHI may have become BOTTOM before this edge was feasible */
+					use_list = &ctx->use_lists[i];
+					n = use_list->count;
+					for (p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
+						use = *p;
+						if (_values[use].op == IR_BOTTOM && ctx->ir_base[use].op == IR_PHI) {
+							ir_sccp_add_bottom_phi_inputs(ctx, _values, worklist, use);
+						}
+					}
+				}
 				if (unfeasible_inputs == 0) {
 					IR_MAKE_BOTTOM(i);
-				} else if (_values[i].op != IR_MERGE || _values[i].unfeasible_inputs != unfeasible_inputs) {
+				} else {
 					_values[i].optx = IR_MERGE;
 					_values[i].unfeasible_inputs = unfeasible_inputs;
-				} else {
-					continue;
 				}
 				if (ctx->flags2 & IR_MEM2SSA_VARS) {
 					/* MEM2SSA puts new PHI at the bottom, but we like to process them now */
