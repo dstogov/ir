@@ -217,6 +217,9 @@ typedef struct _ir_backend_data {
 	dasm_State        *dasm_state;
 	ir_bitset          emit_constants;
 	int                rodata_label, jmp_table_label;
+	int                epilogue_label; /* epilogue shared with returns in cold blocks, see ir_emit_return_void() */
+	int32_t            epilogue_call_stack_size;
+	bool               cold_block;     /* the current block is reached by a branch marked as unlikely */
 	bool               resolved_label_syms;
 } ir_backend_data;
 
@@ -4706,10 +4709,31 @@ static void ir_emit_cond(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	}
 }
 
+/* Does ir_emit_epilogue() emit any code? Then a branch to a shared copy of it is shorter. */
+static bool ir_share_epilogue(ir_ctx *ctx)
+{
+	if (ctx->used_preserved_regs || (ctx->flags & IR_USE_FRAME_POINTER)) {
+		return 1;
+	}
+	return (ctx->stack_frame_size + ctx->call_stack_size) && !ctx->fixed_stack_red_zone;
+}
+
 static void ir_emit_return_void(ir_ctx *ctx)
 {
 	ir_backend_data *data = ctx->data;
 	dasm_State **Dst = &data->dasm_state;
+
+	/* A return in a cold block branches to the epilogue of an earlier return */
+	if (data->epilogue_label) {
+		if (data->cold_block && data->epilogue_call_stack_size == ctx->call_stack_size) {
+			|	b =>data->epilogue_label
+			return;
+		}
+	} else if (ir_share_epilogue(ctx)) {
+		data->epilogue_label = ctx->cfg_blocks_count + ctx->consts_count + 5 + ctx->entries_count;
+		data->epilogue_call_stack_size = ctx->call_stack_size;
+		|=>data->epilogue_label:
+	}
 
 	ir_emit_epilogue(ctx);
 	|	ret
@@ -9579,8 +9603,8 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	dasm_init(&data.dasm_state, DASM_MAXSECTION);
 	dasm_setupglobal(&data.dasm_state, dasm_labels, ir_lb_MAX);
 	dasm_setup(&data.dasm_state, dasm_actions);
-	/* labels for each block + for each constant + rodata label + jmp_table label + for each entry + exit_table label */
-	dasm_growpc(&data.dasm_state, ctx->cfg_blocks_count + 1 + ctx->consts_count + 1 + 1 + 1 + ctx->entries_count + 1);
+	/* labels for each block + for each constant + rodata label + jmp_table label + for each entry + exit_table label + shared epilogue */
+	dasm_growpc(&data.dasm_state, ctx->cfg_blocks_count + 1 + ctx->consts_count + 1 + 1 + 1 + ctx->entries_count + 1 + 1);
 	if (data.dasm_state->status != DASM_S_OK) {
 		IR_ASSERT(data.dasm_state->status == DASM_S_NOMEM);
 		dasm_free(&data.dasm_state);
@@ -9623,6 +9647,11 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 
 		i = bb->start;
 		insn = ctx->ir_base + i;
+		if (insn->op == IR_IF_TRUE || insn->op == IR_IF_FALSE || insn->op == IR_CASE_DEFAULT) {
+			data.cold_block = (insn->op2 == 1);
+		} else {
+			data.cold_block = (insn->op == IR_CASE_VAL && insn->op3 == 1);
+		}
 		if (bb->flags & IR_BB_ENTRY) {
 			uint32_t label = ctx->cfg_blocks_count + ctx->consts_count + 4 + insn->op3;
 

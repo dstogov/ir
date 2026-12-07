@@ -1,0 +1,54 @@
+--TEST--
+001: a return in a cold block jumps to the epilogue of another return
+--CODE--
+{
+	int32_t c_0 = 0;
+	int32_t c_1 = 1;
+	l_1 = START(l_14);
+	uintptr_t f = PARAM(l_1, "f", 1);
+	int32_t x = PARAM(l_1, "x", 2);
+	bool b = LT(x, c_0);
+	l_2 = IF(l_1, b);
+	l_3 = IF_TRUE(l_2, 1);
+	int32_t r1, l_4 = CALL/1(l_3, f, c_1);
+	int32_t s1 = ADD(r1, c_1);
+	l_5 = RETURN(l_4, s1);
+	l_6 = IF_FALSE(l_2);
+	bool z = EQ(x, c_0);
+	l_7 = IF(l_6, z);
+	l_8 = IF_TRUE(l_7);
+	l_9 = RETURN(l_8, c_0, l_5);
+	l_10 = IF_FALSE(l_7);
+	int32_t r2, l_11 = CALL/1(l_10, f, x);
+	int32_t r3, l_12 = CALL/1(l_11, f, r2);
+	int32_t s2 = ADD(r3, x);
+	l_14 = RETURN(l_12, s2, l_9);
+}
+--EXPECT--
+test:
+	stp x29, x30, [sp, #-0x20]!
+	mov x29, sp
+	stp x19, x20, [x29, #0x10]
+	mov x19, x0
+	mov w20, w1
+	cmp w20, #0
+	b.lt .L3
+	cbnz w20, .L2
+	mov w0, wzr
+.L1:
+	ldp x19, x20, [x29, #0x10]
+	ldp x29, x30, [sp], #0x20
+	ret
+.L2:
+	mov w0, w20
+	blr x19
+	blr x19
+	add w0, w0, w20
+	ldp x19, x20, [x29, #0x10]
+	ldp x29, x30, [sp], #0x20
+	ret
+.L3:
+	mov w0, #1
+	blr x19
+	add w0, w0, #1
+	b .L1

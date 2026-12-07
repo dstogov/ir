@@ -1302,6 +1302,9 @@ typedef struct _ir_backend_data {
 	dasm_State        *dasm_state;
 	ir_bitset          emit_constants;
 	int                rodata_label, jmp_table_label;
+	int                epilogue_label; /* epilogue shared with returns in cold blocks, see ir_emit_return_void() */
+	int32_t            epilogue_call_stack_size;
+	bool               cold_block;     /* the current block is reached by a branch marked as unlikely */
 	bool               double_neg_const;
 	bool               float_neg_const;
 	bool               double_abs_const;
@@ -10859,10 +10862,48 @@ static void ir_emit_cond_min_max_fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	}
 }
 
+/* Is the code of ir_emit_epilogue() and "ret" longer than a short jump to a shared copy of it? */
+static bool ir_share_epilogue(ir_ctx *ctx)
+{
+	ir_backend_data *data = ctx->data;
+	ir_regset used_preserved_regs = (ir_regset)ctx->used_preserved_regs;
+	int32_t offset = ctx->stack_frame_size + ctx->call_stack_size;
+	int size = (data->ra_data.cc->cleanup_stack_by_callee && ctx->param_stack_size) ? 3 : 1; /* ret */
+	ir_reg reg;
+
+	if ((ctx->flags & IR_USE_FRAME_POINTER) || IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_FP)) {
+		return 1;
+	}
+	if (IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_GP)) {
+		IR_REGSET_FOREACH(IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_GP), reg) {
+			size += (reg >= 8) ? 2 : 1; /* pop */
+			offset -= sizeof(void*);
+		} IR_REGSET_FOREACH_END();
+		if (offset) {
+			size += 4; /* add rsp, offset */
+		}
+	} else if (offset && !ctx->fixed_stack_red_zone) {
+		size += 4; /* add rsp, offset */
+	}
+	return size > 3;
+}
+
 static void ir_emit_return_void(ir_ctx *ctx)
 {
 	ir_backend_data *data = ctx->data;
 	dasm_State **Dst = &data->dasm_state;
+
+	/* A return in a cold block jumps to the epilogue of an earlier return */
+	if (data->epilogue_label) {
+		if (data->cold_block && data->epilogue_call_stack_size == ctx->call_stack_size) {
+			|	jmp =>data->epilogue_label
+			return;
+		}
+	} else if (ir_share_epilogue(ctx)) {
+		data->epilogue_label = ctx->cfg_blocks_count + ctx->consts_count + 4 + ctx->entries_count;
+		data->epilogue_call_stack_size = ctx->call_stack_size;
+		|=>data->epilogue_label:
+	}
 
 	ir_emit_epilogue(ctx);
 
@@ -27327,8 +27368,8 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	dasm_init(&data.dasm_state, DASM_MAXSECTION);
 	dasm_setupglobal(&data.dasm_state, dasm_labels, ir_lb_MAX);
 	dasm_setup(&data.dasm_state, dasm_actions);
-	/* labels for each block + for each constant + rodata label + jmp_table label + for each entry */
-	dasm_growpc(&data.dasm_state, ctx->cfg_blocks_count + 1 + ctx->consts_count + 1 + 1 + 1 + ctx->entries_count);
+	/* labels for each block + for each constant + rodata label + jmp_table label + for each entry + shared epilogue */
+	dasm_growpc(&data.dasm_state, ctx->cfg_blocks_count + 1 + ctx->consts_count + 1 + 1 + 1 + ctx->entries_count + 1);
 	if (data.dasm_state->status != DASM_S_OK) {
 		IR_ASSERT(data.dasm_state->status == DASM_S_NOMEM);
 		dasm_free(&data.dasm_state);
@@ -27379,6 +27420,11 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 
 		i = bb->start;
 		insn = ctx->ir_base + i;
+		if (insn->op == IR_IF_TRUE || insn->op == IR_IF_FALSE || insn->op == IR_CASE_DEFAULT) {
+			data.cold_block = (insn->op2 == 1);
+		} else {
+			data.cold_block = (insn->op == IR_CASE_VAL && insn->op3 == 1);
+		}
 		if (bb->flags & IR_BB_ENTRY) {
 			uint32_t label = ctx->cfg_blocks_count + ctx->consts_count + 4 + insn->op3;
 
