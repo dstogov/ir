@@ -6457,6 +6457,7 @@ static void ir_emit_store_mem_int_const(ir_ctx *ctx, ir_type type, ir_mem mem, i
 		int label = ir_get_const_label(ctx, src);
 
 		IR_ASSERT(tmp_reg != IR_REG_NONE);
+		tmp_reg = IR_REG_NUM(tmp_reg);
 |.if X64
 		|	lea Ra(tmp_reg), aword [=>label]
 ||		ir_emit_store_mem_int(ctx, type, mem, tmp_reg);
