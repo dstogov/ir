@@ -829,7 +829,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 || 		default:
 ||			IR_ASSERT(0);
 ||		case 2:
-|			op Rw(op1), op2
+|			op Rw(op1), (op2 & 0xffff)
 || 			break;
 ||		case 4:
 |			op Rd(op1), op2
@@ -869,7 +869,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 || 		default:
 ||			IR_ASSERT(0);
 ||		case 2:
-|			op Rw(op1), op2, op3
+|			op Rw(op1), op2, (op3 & 0xffff)
 || 			break;
 ||		case 4:
 |			op Rd(op1), op2, op3
@@ -7463,7 +7463,7 @@ static void ir_emit_imul3(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			default:
 				IR_ASSERT(0);
 			case 2:
-				|	imul Rw(def_reg), Rw(op1_reg), val
+				|	imul Rw(def_reg), Rw(op1_reg), (val & 0xffff)
 				break;
 			case 4:
 				|	imul Rd(def_reg), Rd(op1_reg), val
