@@ -1976,7 +1976,13 @@ void ir_hashtab_key_sort(ir_hashtab *tab)
 	} while (--i);
 }
 
-/* Addresses are aligned and often allocated at a fixed stride, so their low bits alone are a poor hash */
+/*
+ * Fibonacci (multiplicative) hashing, see Knuth, TAOCP Vol. 3, 6.4:
+ * multiply by 2^64/phi (0x9e3779b97f4a7c15, the 64-bit golden ratio) and keep
+ * the high 32 bits of the product, which are well mixed; the table uses their
+ * low bits. Addresses are aligned and often allocated at a fixed stride, so
+ * their low bits alone are a poor hash.
+ */
 IR_ALWAYS_INLINE uint32_t ir_addrtab_hash(uint64_t key)
 {
 	return (uint32_t)((key * 0x9e3779b97f4a7c15ULL) >> 32);
