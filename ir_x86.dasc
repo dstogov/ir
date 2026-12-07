@@ -60,6 +60,24 @@ IR_ALWAYS_INLINE ir_mem IR_MEM(ir_reg base, int32_t offset, ir_reg index, int32_
 	return mem;
 }
 
+/* A RIP-relative operand (x86_64 only): the address is code_buffer->start + offset, see ir_fuse_addr_const() */
+IR_ALWAYS_INLINE ir_mem IR_MEM_RIP(int32_t offset)
+{
+	ir_mem mem;
+#ifdef IR_DEBUG
+	mem.v =
+#else
+	mem =
+#endif
+		((uint64_t)(uint32_t)offset |
+		((uint64_t)(uint8_t)IR_REG_NONE << 32) |
+		((uint64_t)(uint8_t)IR_REG_NONE << 40));
+	return mem;
+}
+
+#define IR_MEM_IS_RIP(mem)        (IR_MEM_SCALE(mem) == 0)
+#define IR_MEM_RIP_ADDR(mem)      ((void*)((char*)ctx->code_buffer->start + IR_MEM_OFFSET(mem)))
+
 #define IR_IS_SIGNED_32BIT(val)     ((((intptr_t)(val)) <= 0x7fffffff) && (((intptr_t)(val)) >= (-2147483647 - 1)))
 #define IR_IS_SIGNED_NEG_32BIT(val) ((((intptr_t)(val)) <= 0x7fffffff) && (((intptr_t)(val)) >= -2147483647))
 #define IR_IS_UNSIGNED_32BIT(val)   (((uintptr_t)(val)) <= 0xffffffff)
@@ -102,7 +120,12 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 ||		int32_t scale = IR_MEM_SCALE(op1);
 ||  	if (index == IR_REG_NONE) {
 ||			if (base == IR_REG_NONE) {
-|				MACRO op, type, [offset]
+||				if (IR_MEM_IS_RIP(op1)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op1);
+|					MACRO op, type, [&rip_addr]
+||				} else {
+|					MACRO op, type, [offset]
+||				}
 ||			} else {
 |				MACRO op, type, [Ra(base)+offset]
 ||			}
@@ -137,6 +160,53 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 
 |.macro ASM_EXPAND_OP1_MEM, MACRO, op, type, op1, op2
 ||	do {
+||		int32_t offset = IR_MEM_OFFSET(op1);
+||		int32_t base = IR_MEM_BASE(op1);
+||		int32_t index = IR_MEM_INDEX(op1);
+||		int32_t scale = IR_MEM_SCALE(op1);
+||  	if (index == IR_REG_NONE) {
+||			if (base == IR_REG_NONE) {
+||				if (IR_MEM_IS_RIP(op1)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op1);
+|					MACRO op, type, [&rip_addr], op2
+||				} else {
+|					MACRO op, type, [offset], op2
+||				}
+||			} else {
+|				MACRO op, type, [Ra(base)+offset], op2
+||			}
+||		} else if (scale == 8) {
+||			if (base == IR_REG_NONE) {
+|				MACRO op, type, [Ra(index)*8+offset], op2
+||			} else {
+|				MACRO op, type, [Ra(base)+Ra(index)*8+offset], op2
+||			}
+||		} else if (scale == 4) {
+||			if (base == IR_REG_NONE) {
+|				MACRO op, type, [Ra(index)*4+offset], op2
+||			} else {
+|				MACRO op, type, [Ra(base)+Ra(index)*4+offset], op2
+||			}
+||		} else if (scale == 2) {
+||			if (base == IR_REG_NONE) {
+|				MACRO op, type, [Ra(index)*2+offset], op2
+||			} else {
+|				MACRO op, type, [Ra(base)+Ra(index)*2+offset], op2
+||			}
+||		} else {
+||			IR_ASSERT(scale == 1);
+||			if (base == IR_REG_NONE) {
+|				MACRO op, type, [Ra(index)+offset], op2
+||			} else {
+|				MACRO op, type, [Ra(base)+Ra(index)+offset], op2
+||			}
+||		}
+||	} while (0);
+|.endmacro
+
+|.macro ASM_EXPAND_OP1_MEM_IMM, MACRO, op, type, op1, op2
+||	do {
+||		IR_ASSERT(!IR_MEM_IS_RIP(op1)); /* DynASM can't encode a RIP-relative operand followed by an immediate */
 ||		int32_t offset = IR_MEM_OFFSET(op1);
 ||		int32_t base = IR_MEM_BASE(op1);
 ||		int32_t index = IR_MEM_INDEX(op1);
@@ -184,7 +254,12 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 ||		int32_t scale = IR_MEM_SCALE(op2);
 ||  	if (index == IR_REG_NONE) {
 ||			if (base == IR_REG_NONE) {
-|				MACRO op, type, op1, [offset]
+||				if (IR_MEM_IS_RIP(op2)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op2);
+|					MACRO op, type, op1, [&rip_addr]
+||				} else {
+|					MACRO op, type, op1, [offset]
+||				}
 ||			} else {
 |				MACRO op, type, op1, [Ra(base)+offset]
 ||			}
@@ -219,6 +294,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 
 |.macro ASM_EXPAND_OP2_MEM_3, MACRO, op, type, op1, op2, op3
 ||	do {
+||		IR_ASSERT(!IR_MEM_IS_RIP(op2)); /* DynASM can't encode a RIP-relative operand followed by an immediate */
 ||		int32_t offset = IR_MEM_OFFSET(op2);
 ||		int32_t base = IR_MEM_BASE(op2);
 ||		int32_t index = IR_MEM_INDEX(op2);
@@ -266,7 +342,12 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 ||		int32_t scale = IR_MEM_SCALE(op3);
 ||  	if (index == IR_REG_NONE) {
 ||			if (base == IR_REG_NONE) {
-|				MACRO op, type, op1, op2, [offset]
+||				if (IR_MEM_IS_RIP(op3)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op3);
+|					MACRO op, type, op1, op2, [&rip_addr]
+||				} else {
+|					MACRO op, type, op1, op2, [offset]
+||				}
 ||			} else {
 |				MACRO op, type, op1, op2, [Ra(base)+offset]
 ||			}
@@ -412,7 +493,12 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 ||		int32_t scale = IR_MEM_SCALE(op1);
 ||  	if (index == IR_REG_NONE) {
 ||			if (base == IR_REG_NONE) {
-|				op type [offset]
+||				if (IR_MEM_IS_RIP(op1)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op1);
+|					op type [&rip_addr]
+||				} else {
+|					op type [offset]
+||				}
 ||			} else {
 |				op type [Ra(base)+offset]
 ||			}
@@ -453,7 +539,12 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 ||		int32_t scale = IR_MEM_SCALE(op2);
 ||  	if (index == IR_REG_NONE) {
 ||			if (base == IR_REG_NONE) {
-|				op op1, type [offset]
+||				if (IR_MEM_IS_RIP(op2)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op2);
+|					op op1, type [&rip_addr]
+||				} else {
+|					op op1, type [offset]
+||				}
 ||			} else {
 |				op op1, type [Ra(base)+offset]
 ||			}
@@ -488,6 +579,53 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 
 |.macro ASM_TMEM_TXT_OP, op, type, op1, op2
 ||	do {
+||		int32_t offset = IR_MEM_OFFSET(op1);
+||		int32_t base = IR_MEM_BASE(op1);
+||		int32_t index = IR_MEM_INDEX(op1);
+||		int32_t scale = IR_MEM_SCALE(op1);
+||  	if (index == IR_REG_NONE) {
+||			if (base == IR_REG_NONE) {
+||				if (IR_MEM_IS_RIP(op1)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op1);
+|					op type [&rip_addr], op2
+||				} else {
+|					op type [offset], op2
+||				}
+||			} else {
+|				op type [Ra(base)+offset], op2
+||			}
+||		} else if (scale == 8) {
+||			if (base == IR_REG_NONE) {
+|				op type [Ra(index)*8+offset], op2
+||			} else {
+|				op type [Ra(base)+Ra(index)*8+offset], op2
+||			}
+||		} else if (scale == 4) {
+||			if (base == IR_REG_NONE) {
+|				op type [Ra(index)*4+offset], op2
+||			} else {
+|				op type [Ra(base)+Ra(index)*4+offset], op2
+||			}
+||		} else if (scale == 2) {
+||			if (base == IR_REG_NONE) {
+|				op type [Ra(index)*2+offset], op2
+||			} else {
+|				op type [Ra(base)+Ra(index)*2+offset], op2
+||			}
+||		} else {
+||			IR_ASSERT(scale == 1);
+||			if (base == IR_REG_NONE) {
+|				op type [Ra(index)+offset], op2
+||			} else {
+|				op type [Ra(base)+Ra(index)+offset], op2
+||			}
+||		}
+||	} while (0);
+|.endmacro
+
+|.macro ASM_TMEM_TXT_OP_IMM, op, type, op1, op2
+||	do {
+||		IR_ASSERT(!IR_MEM_IS_RIP(op1)); /* DynASM can't encode a RIP-relative operand followed by an immediate */
 ||		int32_t offset = IR_MEM_OFFSET(op1);
 ||		int32_t base = IR_MEM_BASE(op1);
 ||		int32_t index = IR_MEM_INDEX(op1);
@@ -535,7 +673,12 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 ||		int32_t scale = IR_MEM_SCALE(op3);
 ||  	if (index == IR_REG_NONE) {
 ||			if (base == IR_REG_NONE) {
-|				op op1, op2, type [offset]
+||				if (IR_MEM_IS_RIP(op3)) {
+||					void *rip_addr = IR_MEM_RIP_ADDR(op3);
+|					op op1, op2, type [&rip_addr]
+||				} else {
+|					op op1, op2, type [offset]
+||				}
 ||			} else {
 |				op op1, op2, type [Ra(base)+offset]
 ||			}
@@ -570,6 +713,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 
 |.macro ASM_TXT_TXT_TMEM_TXT_OP, op, op1, op2, type, op3, op4
 ||	do {
+||		IR_ASSERT(!IR_MEM_IS_RIP(op3)); /* DynASM can't encode a RIP-relative operand followed by an immediate */
 ||		int32_t offset = IR_MEM_OFFSET(op3);
 ||		int32_t base = IR_MEM_BASE(op3);
 ||		int32_t index = IR_MEM_INDEX(op3);
@@ -611,6 +755,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 
 |.macro ASM_TXT_TMEM_TXT_OP, op, op1, type, op2, op3
 ||	do {
+||		IR_ASSERT(!IR_MEM_IS_RIP(op2)); /* DynASM can't encode a RIP-relative operand followed by an immediate */
 ||		int32_t offset = IR_MEM_OFFSET(op2);
 ||		int32_t base = IR_MEM_BASE(op2);
 ||		int32_t index = IR_MEM_INDEX(op2);
@@ -799,7 +944,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 |.endmacro
 
 |.macro ASM_MEM_IMM_OP, op, type, op1, op2
-|	ASM_EXPAND_OP1_MEM ASM_EXPAND_TYPE_MEM_IMM, op, type, op1, op2
+|	ASM_EXPAND_OP1_MEM_IMM ASM_EXPAND_TYPE_MEM_IMM, op, type, op1, op2
 |.endmacro
 
 |.macro ASM_REG_MEM_OP, op, type, op1, op2
@@ -1814,6 +1959,20 @@ static bool ir_may_fuse_addr(ir_ctx *ctx, const ir_insn *addr_insn)
 	}
 }
 
+/* May a constant address be used as a memory operand: a 32-bit displacement, or RIP-relative on x86_64 */
+static bool ir_may_fuse_mem_addr(ir_ctx *ctx, const ir_insn *addr_insn)
+{
+	if (ir_may_fuse_addr(ctx, addr_insn)) {
+		return 1;
+	} else if (sizeof(void*) == 8 && addr_insn->op != IR_LABEL && addr_insn->op != IR_STR) {
+		void *addr = IR_IS_SYM_CONST(addr_insn->op) ?
+			ir_sym_addr(ctx, addr_insn) : (void*)(intptr_t)addr_insn->val.i64;
+
+		return addr && IR_MAY_USE_32BIT_ADDR(ctx->code_buffer, addr);
+	}
+	return 0;
+}
+
 static bool ir_may_fuse_imm(ir_ctx *ctx, const ir_insn *val_insn)
 {
 	if (val_insn->type == IR_ADDR) {
@@ -1831,6 +1990,53 @@ static bool ir_may_fuse_load_vector(ir_ctx *ctx, ir_type type)
 #endif
 
 /* register allocation */
+/* May the memory operand of "rule" be RIP-relative? DynASM can't encode one followed by an immediate. */
+static bool ir_rule_may_use_rip_mem(ir_ctx *ctx, uint32_t rule, const ir_insn *insn)
+{
+	const ir_insn *val_insn;
+
+	if (rule & IR_FUSED) {
+		/* a fused LOAD: ir_match_fuse_load_const_addr() decided, IR_LOAD_INT/IR_LOAD_FP mean "use a register" */
+		return 0;
+	}
+	switch (rule & IR_RULE_MASK) {
+		case IR_LOAD_INT:
+		case IR_LOAD_FP:
+		case IR_MEM_INC:
+		case IR_MEM_DEC:
+		case IR_MEM_SHIFT:
+			return 1;
+		case IR_STORE_INT:
+		case IR_STORE_FP:
+			/* a constant may be stored as an immediate */
+			return !IR_IS_CONST_REF(insn->op3);
+		case IR_MEM_OP_INT:
+		case IR_MEM_BINOP_INT:
+			/* STORE(addr, OP(LOAD(addr), val)) */
+			if (IR_IS_CONST_REF(insn->op3)) {
+				return 0;
+			}
+			val_insn = &ctx->ir_base[insn->op3];
+			return !IR_IS_CONST_REF(val_insn->op1) && !IR_IS_CONST_REF(val_insn->op2);
+		default:
+			return 0;
+	}
+}
+
+/* A constant memory address needs a temporary register unless it may be a memory operand */
+static int ir_add_const_addr_tmp_reg(ir_ctx *ctx, ir_ref ref, uint32_t num, int n, ir_target_constraints *constraints, uint32_t rule, const ir_insn *insn)
+{
+	IR_ASSERT(IR_IS_CONST_REF(ref));
+	const ir_insn *val_insn = &ctx->ir_base[ref];
+
+	if (!ir_may_fuse_addr(ctx, val_insn)
+	 && (!ir_rule_may_use_rip_mem(ctx, rule, insn) || !ir_may_fuse_mem_addr(ctx, val_insn))) {
+		constraints->tmp_regs[n] = IR_TMP_REG(num, val_insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+		n++;
+	}
+	return n;
+}
+
 static int ir_add_const_tmp_reg(ir_ctx *ctx, ir_ref ref, uint32_t num, int n, ir_target_constraints *constraints)
 {
 	IR_ASSERT(IR_IS_CONST_REF(ref));
@@ -2076,7 +2282,7 @@ op2_const:
 			flags = IR_OP2_MUST_BE_IN_REG | IR_OP3_MUST_BE_IN_REG;
 			insn = &ctx->ir_base[ref];
 			if (IR_IS_CONST_REF(insn->op2)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op2, 2, n, constraints);
+				n = ir_add_const_addr_tmp_reg(ctx, insn->op2, 2, n, constraints, rule, insn);
 			}
 			if (IR_IS_CONST_REF(insn->op3)) {
 				n = ir_add_const_tmp_reg(ctx, insn->op3, 3, n, constraints);
@@ -2108,7 +2314,7 @@ op2_const:
 			flags = IR_USE_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
 			insn = &ctx->ir_base[ref];
 			if (IR_IS_CONST_REF(insn->op2)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op2, 2, n, constraints);
+				n = ir_add_const_addr_tmp_reg(ctx, insn->op2, 2, n, constraints, rule, insn);
 			}
 			if (insn->op == IR_LOAD_v && ctx->vregs[ref] <= 0) {
 				/* the result is unused, but the load must be performed */
@@ -2120,7 +2326,7 @@ op2_const:
 			flags = IR_USE_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
 			insn = &ctx->ir_base[ref];
 			if (IR_IS_CONST_REF(insn->op2)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op2, 2, n, constraints);
+				n = ir_add_const_addr_tmp_reg(ctx, insn->op2, 2, n, constraints, rule, insn);
 			}
 #if IR_SIMD
 			if (IR_IS_TYPE_VECTOR(insn->type) && IR_VECTOR_SIZE(insn->type) < 4) {
@@ -2152,7 +2358,7 @@ op2_const:
 			flags = IR_OP2_MUST_BE_IN_REG | IR_OP3_MUST_BE_IN_REG;
 			insn = &ctx->ir_base[ref];
 			if (IR_IS_CONST_REF(insn->op2)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op2, 2, n, constraints);
+				n = ir_add_const_addr_tmp_reg(ctx, insn->op2, 2, n, constraints, rule, insn);
 			}
 			if (IR_IS_CONST_REF(insn->op3)) {
 				insn = &ctx->ir_base[insn->op3];
@@ -3478,9 +3684,43 @@ static bool ir_match_has_flags_deps(ir_ctx *ctx, ir_ref ref, ir_ref root)
 	return pos != ref;
 }
 
-static uint32_t ir_match_fuse_load_const_addr(ir_ctx *ctx, ir_ref ref, const ir_insn *addr_insn)
+/* Does "root" have a constant operand, which may be encoded as an immediate after the fused memory operand? */
+static bool ir_match_has_const_operand(ir_ctx *ctx, ir_ref root)
+{
+	ir_insn *insn = &ctx->ir_base[root];
+	ir_ref j, n = ir_input_edges_count(ctx, insn);
+
+	for (j = 1; j <= n; j++) {
+		if (IR_IS_CONST_REF(ir_insn_op(insn, j))) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static bool ir_match_may_fuse_rip_load(ir_ctx *ctx, ir_ref root)
+{
+	switch (ctx->ir_base[root].op) {
+		case IR_ADD: case IR_SUB: case IR_MUL: case IR_AND: case IR_OR: case IR_XOR:
+		case IR_EQ: case IR_NE: case IR_LT: case IR_GE: case IR_LE: case IR_GT:
+		case IR_ULT: case IR_UGE: case IR_ULE: case IR_UGT:
+		case IR_SEXT: case IR_ZEXT: case IR_TRUNC: case IR_BITCAST: case IR_INT2FP: case IR_FP2FP:
+			return !ir_match_has_const_operand(ctx, root);
+		default:
+			return 0;
+	}
+}
+
+static uint32_t ir_match_fuse_load_const_addr(ir_ctx *ctx, ir_ref ref, ir_ref root, const ir_insn *addr_insn)
 {
 	if (ir_may_fuse_addr(ctx, addr_insn)) {
+		return IR_FUSED | IR_SIMPLE | IR_LOAD;
+	}
+	/* A RIP-relative operand can't be followed by an immediate (DynASM). Use it only in users that never add one
+	 * (unlike e.g. IF, GUARD or COND, which compare the loaded value with 0), and only without constant operands. */
+	if (!IR_IS_TYPE_VECTOR(ctx->ir_base[ref].type)
+	 && ir_match_may_fuse_rip_load(ctx, root)
+	 && ir_may_fuse_mem_addr(ctx, addr_insn)) {
 		return IR_FUSED | IR_SIMPLE | IR_LOAD;
 	}
 	/* The address doesn't fit into the displacement. Load it into a temporary register. */
@@ -3509,7 +3749,7 @@ static void ir_match_fuse_load(ir_ctx *ctx, ir_ref ref, ir_ref root)
 			ir_insn *addr_insn = &ctx->ir_base[addr_ref];
 
 			if (IR_IS_CONST_REF(addr_ref)) {
-				ctx->rules[ref] = ir_match_fuse_load_const_addr(ctx, ref, addr_insn);
+				ctx->rules[ref] = ir_match_fuse_load_const_addr(ctx, ref, root, addr_insn);
 				return;
 			} else if (addr_insn->op == IR_TLS_ADDR) {
 				// TODO: try to fuse static TLS addr ???
@@ -3544,7 +3784,7 @@ static bool ir_match_try_fuse_load(ir_ctx *ctx, ir_ref ref, ir_ref root)
 			ir_insn *addr_insn = &ctx->ir_base[addr_ref];
 
 			if (IR_IS_CONST_REF(addr_ref)) {
-				ctx->rules[ref] = ir_match_fuse_load_const_addr(ctx, ref, addr_insn);
+				ctx->rules[ref] = ir_match_fuse_load_const_addr(ctx, ref, root, addr_insn);
 				return 1;
 			} else if (addr_insn->op == IR_TLS_ADDR) {
 				// TODO: try to fuse static TLS addr ???
@@ -6462,7 +6702,7 @@ static void ir_emit_store_mem_int_const(ir_ctx *ctx, ir_type type, ir_mem mem, i
 		|	lea Ra(tmp_reg), aword [=>label]
 ||		ir_emit_store_mem_int(ctx, type, mem, tmp_reg);
 |.else
-		|	ASM_TMEM_TXT_OP mov, aword, mem, =>label
+		|	ASM_TMEM_TXT_OP_IMM mov, aword, mem, =>label
 |.endif
 	} else if (val_insn->op == IR_LABEL) {
 		IR_ASSERT(tmp_reg != IR_REG_NONE);
@@ -6658,10 +6898,16 @@ static ir_mem ir_fuse_addr_const(ir_ctx *ctx, ir_ref ref)
 	IR_ASSERT(IR_IS_CONST_REF(ref));
 	if (IR_IS_SYM_CONST(addr_insn->op)) {
 		void *addr = ir_sym_val(ctx, addr_insn);
-		IR_ASSERT(sizeof(void*) == 4 || IR_IS_SIGNED_32BIT((intptr_t)addr));
+		if (sizeof(void*) == 8 && !IR_IS_SIGNED_32BIT((intptr_t)addr)) {
+			IR_ASSERT(IR_MAY_USE_32BIT_ADDR(ctx->code_buffer, addr));
+			return IR_MEM_RIP((int32_t)((char*)addr - (char*)ctx->code_buffer->start));
+		}
 		mem = IR_MEM_O((int32_t)(intptr_t)addr);
 	} else {
-		IR_ASSERT(sizeof(void*) == 4 || IR_IS_SIGNED_32BIT(addr_insn->val.i64));
+		if (sizeof(void*) == 8 && !IR_IS_SIGNED_32BIT(addr_insn->val.i64)) {
+			IR_ASSERT(IR_MAY_USE_32BIT_ADDR(ctx->code_buffer, (void*)(intptr_t)addr_insn->val.i64));
+			return IR_MEM_RIP((int32_t)((char*)(intptr_t)addr_insn->val.i64 - (char*)ctx->code_buffer->start));
+		}
 		mem = IR_MEM_O(addr_insn->val.i32);
 	}
 	return mem;
@@ -9579,7 +9825,7 @@ static void ir_emit_test_bit_common(ir_ctx *ctx, ir_ref root, ir_ref ref)
 		} else {
 			mem = ir_ref_spill_slot(ctx, op1);
 		}
-		|	ASM_TMEM_TXT_OP bt, qword, mem, bit
+		|	ASM_TMEM_TXT_OP_IMM bt, qword, mem, bit
 	}
 |.endif
 #endif
@@ -12595,12 +12841,12 @@ static void ir_emit_store_fp(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 				uint8_t *p = ir_long_const_ptr(ctx, insn->op3);
 				int32_t val = *p;
 
-				|	ASM_TMEM_TXT_OP mov, byte, mem, val
+				|	ASM_TMEM_TXT_OP_IMM mov, byte, mem, val
 			} else {
 				uint16_t *p = ir_long_const_ptr(ctx, insn->op3);
 				int32_t val = *p;
 
-				|	ASM_TMEM_TXT_OP mov, word, mem, val
+				|	ASM_TMEM_TXT_OP_IMM mov, word, mem, val
 			}
 		} else
 #endif
@@ -14056,8 +14302,8 @@ static int32_t ir_emit_arguments(ir_ctx *ctx, ir_ref def, ir_insn *insn, const i
 
 						if (IR_IS_CONST_REF(arg)) {
 							ir_insn *val = &ctx->ir_base[arg];
-							|	ASM_TMEM_TXT_OP mov, dword, mem, val->val.u32;
-							|	ASM_TMEM_TXT_OP mov, dword, mem_hi, val->val.u32_hi;
+							|	ASM_TMEM_TXT_OP_IMM mov, dword, mem, val->val.u32;
+							|	ASM_TMEM_TXT_OP_IMM mov, dword, mem_hi, val->val.u32_hi;
 						} else if (src_reg == IR_REG_NONE) {
 							IR_ASSERT(tmp_reg != IR_REG_NONE);
 							ir_emit_load_i64_lo(ctx, tmp_reg, arg);
