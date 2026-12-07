@@ -1337,17 +1337,12 @@ static ir_ref llvm2ir_builtin(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype,
 }
 
 /* An inlined function gets its own copy of a "byval" argument, as a called one does */
-static ir_ref llvm2ir_inline_byval_arg(ir_ctx *ctx, LLVMValueRef func, uint32_t i, ir_ref arg)
+static ir_ref llvm2ir_inline_byval_arg(ir_ctx *ctx, LLVMValueRef func, uint32_t i, ir_ref arg, LLVMTypeRef val_type)
 {
 	LLVMAttributeRef attr;
-	LLVMTypeRef val_type;
 	size_t size, align = 0;
 	ir_ref ref, size_ref;
 
-	if (!(attr = LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrByVal))
-	 || !(val_type = LLVMGetTypeAttributeValue(attr))) {
-		return arg;
-	}
 	if ((attr = LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrAlignment))) {
 		align = LLVMGetEnumAttributeValue(attr);
 	}
@@ -1404,20 +1399,24 @@ static int llvm2ir_inline_cost(LLVMValueRef func)
 	return count;
 }
 
-static ir_ref llvm2ir_insert_block_begin(ir_ctx *ctx, ir_ref start)
+static void llvm2ir_del_block_begin(ir_ctx *ctx, ir_ref begin)
 {
-	ir_ref i = start;
-	ir_insn *insn = &ctx->ir_base[i];
-	uint32_t n, flags = ir_op_flags[insn->op];;
+	ir_insn *begin_insn = &ctx->ir_base[begin];
 
-	if (!(flags & IR_OP_FLAG_CONTROL)) {
-		while (1) {
-			IR_ASSERT(i <= ctx->control);
+	if (ctx->control == begin) {
+		ctx->control = begin_insn->op1;
+		MAKE_NOP(begin_insn);
+	} else {
+		ir_ref i = begin + 1;
+		ir_insn *insn = begin_insn + 1;
+		uint32_t n, flags;
+
+		while (i < ctx->insns_count) {
 			flags = ir_op_flags[insn->op];
 			if (flags & IR_OP_FLAG_CONTROL) {
-				ir_ref begin = ir_emit1(ctx, IR_OPT(IR_BLOCK_BEGIN, IR_ADDR), insn->op1);
-				ctx->ir_base[i].op1 = begin;
-				return begin;
+				insn->op1 = begin_insn->op1;
+				MAKE_NOP(begin_insn);
+				return;
 			}
 			if (UNEXPECTED(IR_OP_HAS_VAR_INPUTS(flags))) {
 				n = insn->inputs_count;
@@ -1427,24 +1426,6 @@ static ir_ref llvm2ir_insert_block_begin(ir_ctx *ctx, ir_ref start)
 			n = ir_insn_inputs_to_len(n);
 			i += n;
 			insn += n;
-		}
-	} else {
-		while (1) {
-			if (UNEXPECTED(IR_OP_HAS_VAR_INPUTS(flags))) {
-				n = insn->inputs_count;
-			} else {
-				n = insn->inputs_count = IR_INPUT_EDGES_COUNT(flags);
-			}
-			n = ir_insn_inputs_to_len(n);
-			i += n;
-			insn += n;
-			IR_ASSERT(i <= ctx->control);
-			flags = ir_op_flags[insn->op];
-			if ((flags & IR_OP_FLAG_CONTROL) && insn->op1 == start) {
-				ir_ref begin = ir_emit1(ctx, IR_OPT(IR_BLOCK_BEGIN, IR_ADDR), start);
-				ctx->ir_base[i].op1 = begin;
-				return begin;
-			}
 		}
 	}
 }
@@ -1452,7 +1433,7 @@ static ir_ref llvm2ir_insert_block_begin(ir_ctx *ctx, ir_ref start)
 static bool llvm2ir_inline(ir_ctx *ctx, LLVMValueRef insn, LLVMValueRef func, LLVMModuleRef module, LLVMValueRef root_func)
 {
 	uint32_t i, count = LLVMGetNumArgOperands(insn);
-	ir_ref ref, *args;
+	ir_ref ref;
 
 	ref = ir_addrtab_find(ctx->binding, (uintptr_t)func);
 	if (ref == 1) {
@@ -1461,23 +1442,27 @@ static bool llvm2ir_inline(ir_ctx *ctx, LLVMValueRef insn, LLVMValueRef func, LL
 	ir_addrtab_set(ctx->binding, (uintptr_t)func, 1);
 
 	IR_ASSERT(count == LLVMCountParams(func));
-	args = alloca(sizeof(ir_ref) * count);
-	for (i = 0; i < count; i++) {
-		LLVMValueRef arg = LLVMGetOperand(insn, i);
-		ir_type type = llvm2ir_type(LLVMTypeOf(arg));
-		args[i] = llvm2ir_op(ctx, arg, type);
-	}
-	ir_ref start = ctx->control;
 	uint32_t orig_flags2 = ctx->flags2;
 	ctx->flags2 &= ~IR_HAS_ALLOCA;
+	ir_ref begin = ir_BLOCK_BEGIN();
 	for (i = 0; i < count; i++) {
-		ref = llvm2ir_inline_byval_arg(ctx, func, i, args[i]);
+		LLVMAttributeRef attr;
+		LLVMTypeRef val_type;
+		LLVMValueRef arg = LLVMGetOperand(insn, i);
+		ir_type type = llvm2ir_type(LLVMTypeOf(arg));
+
+		ref = llvm2ir_op(ctx, arg, type);
+		if ((attr = LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrByVal)) != NULL
+		 && (val_type = LLVMGetTypeAttributeValue(attr)) != NULL) {
+			ref = llvm2ir_inline_byval_arg(ctx, func, i, ref, val_type);
+		}
 		ir_addrtab_set(ctx->binding, (uintptr_t)LLVMGetParam(func, i), ref);
 	}
 	ref = llvm2ir_func_ex(ctx, func, module, root_func);
 	if (ref && ctx->control && (ctx->flags2 & IR_HAS_ALLOCA)) {
-		ir_ref begin = llvm2ir_insert_block_begin(ctx, start);
 		ir_BLOCK_END(begin);
+	} else {
+		llvm2ir_del_block_begin(ctx, begin);
 	}
 	ctx->flags2 = orig_flags2 | (ctx->flags2 & IR_HAS_LONG_CONSTANTS);
 	if (!ref) {

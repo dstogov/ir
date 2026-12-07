@@ -2,6 +2,7 @@
 LLVM byval argument: the callee changes its own copy, also when inlined
 --ARGS--
 -O0 --run
+-O0 -finline --run
 -O1 --run
 -O2 --run
 --EXT--

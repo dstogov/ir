@@ -2,6 +2,7 @@
 LLVM byval argument: an inlined function changes its own copy, for each size of copy
 --ARGS--
 -O0 --run
+-O0 -finline --run
 -O1 --run
 -O2 --run
 --EXT--
