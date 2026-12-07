@@ -72,6 +72,11 @@ static uint32_t ir_gcm_schedule_early(ir_ctx *ctx, ir_ref ref, ir_list *queue_la
 		}
 	}
 
+	if (UNEXPECTED(IR_GCM_IS_SCHEDULED_EARLY(ctx->cfg_map[ref]))) {
+		/* Already scheduled by a nested call: one of the inputs depends on a PHI that uses "ref" */
+		IR_ASSERT(IR_GCM_EARLY_BLOCK(ctx->cfg_map[ref]) == result);
+		return result;
+	}
 	ctx->cfg_map[ref] = IR_GCM_EARLY_BLOCK(result);
 	ir_list_push_unchecked(queue_late, ref);
 	return result;

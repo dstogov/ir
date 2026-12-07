@@ -1,0 +1,68 @@
+--TEST--
+GCM: a value computed in a loop from a PHI and reached before the PHI is scheduled once
+--CODE--
+func test(uint32_t, uint32_t): uint32_t
+{
+	uint32_t c_0 = 0;
+	uint32_t c_1 = 1;
+	uint32_t c_k = 2654435761;
+	l_1 = START(l_ret);
+	uint32_t n = PARAM(l_1, "n", 1);
+	uint32_t p = PARAM(l_1, "p", 2);
+	l_2 = END(l_1);
+	l_3 = LOOP_BEGIN(l_2, l_le);
+	uint32_t acc = PHI(l_3, p, x_30);
+	uint32_t i = PHI(l_3, c_0, i_2);
+	uint32_t x_1 = ADD(acc, i);
+	uint32_t x_2 = XOR(x_1, p);
+	uint32_t x_3 = MUL(x_2, c_k);
+	uint32_t x_4 = ADD(x_3, i);
+	uint32_t x_5 = XOR(x_4, p);
+	uint32_t x_6 = MUL(x_5, c_k);
+	uint32_t x_7 = ADD(x_6, i);
+	uint32_t x_8 = XOR(x_7, p);
+	uint32_t x_9 = MUL(x_8, c_k);
+	uint32_t x_10 = ADD(x_9, i);
+	uint32_t x_11 = XOR(x_10, p);
+	uint32_t x_12 = MUL(x_11, c_k);
+	uint32_t x_13 = ADD(x_12, i);
+	uint32_t x_14 = XOR(x_13, p);
+	uint32_t x_15 = MUL(x_14, c_k);
+	uint32_t x_16 = ADD(x_15, i);
+	uint32_t x_17 = XOR(x_16, p);
+	uint32_t x_18 = MUL(x_17, c_k);
+	uint32_t x_19 = ADD(x_18, i);
+	uint32_t x_20 = XOR(x_19, p);
+	uint32_t x_21 = MUL(x_20, c_k);
+	uint32_t x_22 = ADD(x_21, i);
+	uint32_t x_23 = XOR(x_22, p);
+	uint32_t x_24 = MUL(x_23, c_k);
+	uint32_t x_25 = ADD(x_24, i);
+	uint32_t x_26 = XOR(x_25, p);
+	uint32_t x_27 = MUL(x_26, c_k);
+	uint32_t x_28 = ADD(x_27, i);
+	uint32_t x_29 = XOR(x_28, p);
+	uint32_t x_30 = MUL(x_29, c_k);
+	uint32_t i_2 = ADD(i, c_1);
+	bool cond = ULT(i_2, n);
+	l_if = IF(l_3, cond);
+	l_t = IF_TRUE(l_if);
+	l_le = LOOP_END(l_t);
+	l_f = IF_FALSE(l_if);
+	l_ret = RETURN(l_f, x_30);
+}
+func main(): int32_t
+{
+	int32_t zero = 0;
+	uint32_t n = 5;
+	uint32_t p = 7;
+	uintptr_t t = func test(uint32_t, uint32_t): uint32_t;
+	uintptr_t print = func printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%u\n";
+	l_1 = START(l_4);
+	uint32_t result, l_2 = CALL/2(l_1, t, n, p);
+	int32_t printed, l_3 = CALL/2(l_2, print, fmt, result);
+	l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+105112119
