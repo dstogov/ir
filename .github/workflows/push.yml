@@ -81,7 +81,7 @@ jobs:
           cd ..
           rm -rf capstone-4.0.2 capstone.tar.gz
       - name: make
-        run: make TARGET=x86 BUILD=debug all
+        run: make -j$(nproc) TARGET=x86 BUILD=debug all
       - name: test
         run: make TARGET=x86 BUILD=debug TEST_JOBS=$(nproc) test-ci
   Linux_aarch64:
@@ -153,7 +153,7 @@ jobs:
             install
       - name: make
         run: |
-          make TARGET=aarch64 BUILD=debug \
+          make -j$(sysctl -n hw.ncpu) TARGET=aarch64 BUILD=debug \
             CFLAGS="-fsanitize=address,undefined -I${CAPSTONE_PREFIX}/include" \
             LDFLAGS="-lm -ldl -L${CAPSTONE_PREFIX}/lib" \
             all
@@ -173,7 +173,7 @@ jobs:
       - name: brew
         run: brew install capstone
       - name: make
-        run: make BUILD=debug all
+        run: make -j$(sysctl -n hw.ncpu) BUILD=debug all
       - name: test
         run: make BUILD=debug TEST_JOBS=$(sysctl -n hw.ncpu) test-ci
 
