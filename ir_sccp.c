@@ -2677,7 +2677,7 @@ static bool ir_try_remove_empty_diamond(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 			MAKE_NOP(end);   CLEAR_USES(end_ref);
 		}
 
-		MAKE_NOP(insn);   CLEAR_USES(ref);
+		ir_sccp_make_nop(ctx, ref);
 
 		if (ctx->ir_base[next->op1].op == IR_BEGIN || ctx->ir_base[next->op1].op == IR_MERGE) {
 			ir_bitqueue_add(ctx->iter_worklist, next->op1);
