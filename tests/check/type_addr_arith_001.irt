@@ -1,0 +1,27 @@
+--TEST--
+Valid address arithmetic passes the verifier
+--TARGET--
+*64-*
+--CODE--
+{
+	uintptr_t c_4 = 0x10;
+	l_1 = START(l_17);
+	uintptr_t d_2 = PARAM(l_1, "p", 1);
+	int64_t d_3 = PARAM(l_1, "i", 2);
+	uint64_t d_4 = PARAM(l_1, "u", 3);
+	uintptr_t d_5 = ADD(d_2, d_3);
+	uintptr_t d_6 = ADD(d_4, d_2);
+	uintptr_t d_7 = ADD(d_2, c_4);
+	uintptr_t d_8 = SUB(d_2, d_4);
+	uintptr_t d_9 = SUB(d_7, d_2);
+	int64_t d_10 = SUB(d_2, d_5);
+	uint64_t d_11 = SUB(d_6, d_8);
+	uintptr_t d_12 = MUL(d_9, d_3);
+	uintptr_t d_13 = AND(d_2, d_4);
+	uintptr_t d_14 = OR(d_12, d_3);
+	uintptr_t d_15 = XOR(d_13, d_4);
+	uint64_t d_16 = ADD(d_4, d_11);
+	l_17 = RETURN(l_1, d_15);
+}
+--EXPECT--
+
