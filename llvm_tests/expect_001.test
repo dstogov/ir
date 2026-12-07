@@ -1,0 +1,62 @@
+--TEST--
+LLVM llvm.expect: the value passes through
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [19 x i8] c"%d %d %d %d %d %d\0A\00"
+
+declare i32 @printf(ptr, ...)
+declare i64 @llvm.expect.i64(i64, i64)
+declare i1 @llvm.expect.i1(i1, i1)
+
+; if (__builtin_expect(x, 0)) return 1; return 2;
+define i32 @unlikely(i32 %x) noinline {
+entry:
+  %s = sext i32 %x to i64
+  %e = call i64 @llvm.expect.i64(i64 %s, i64 0)
+  %c = icmp ne i64 %e, 0
+  br i1 %c, label %t, label %f
+t:
+  ret i32 1
+f:
+  ret i32 2
+}
+
+define i32 @likely_eq(i64 %x) noinline {
+entry:
+  %e = call i64 @llvm.expect.i64(i64 %x, i64 5)
+  %c = icmp eq i64 %e, 5
+  br i1 %c, label %t, label %f
+t:
+  ret i32 1
+f:
+  ret i32 2
+}
+
+define i32 @likely_i1(i1 %b) noinline {
+entry:
+  %e = call i1 @llvm.expect.i1(i1 %b, i1 true)
+  br i1 %e, label %t, label %f
+t:
+  ret i32 1
+f:
+  ret i32 2
+}
+
+define i32 @main() {
+entry:
+  %r1 = call i32 @unlikely(i32 0)
+  %r2 = call i32 @unlikely(i32 3)
+  %r3 = call i32 @likely_eq(i64 5)
+  %r4 = call i32 @likely_eq(i64 6)
+  %r5 = call i32 @likely_i1(i1 true)
+  %r6 = call i32 @likely_i1(i1 false)
+  %pr = call i32 (ptr, ...) @printf(ptr @fmt, i32 %r1, i32 %r2, i32 %r3, i32 %r4, i32 %r5, i32 %r6)
+  ret i32 0
+}
+--EXPECT--
+2 1 1 2 1 2
