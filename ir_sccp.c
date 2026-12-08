@@ -376,6 +376,22 @@ meet_const:
 	}
 }
 
+static void ir_sccp_add_phi_inputs(const ir_ctx *ctx, ir_sccp_val *_values, ir_bitqueue *worklist, ir_ref i, const ir_insn *insn)
+{
+	ir_ref n, input;
+	const ir_ref *merge_input, *p;
+
+	n = insn->inputs_count;
+	p = insn->ops + 2;
+	merge_input = ctx->ir_base[insn->op1].ops + 1;
+	for (; --n > 0; p++, merge_input++) {
+		input = *p;
+		if (IR_IS_REACHABLE(*merge_input) && IR_IS_TOP(input)) {
+			ir_sccp_add_input(ctx, _values, worklist, input);
+		}
+	}
+}
+
 static bool ir_sccp_analyze_phi(const ir_ctx *ctx, ir_sccp_val *_values, ir_bitqueue *worklist, ir_ref i, const ir_insn *insn)
 {
 	ir_ref j, n, input;
@@ -737,10 +753,16 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 				} else {
 					continue;
 				}
-				if (ctx->flags2 & IR_MEM2SSA_VARS) {
-					/* MEM2SSA puts new PHI at the bottom, but we like to process them now */
-					use_list = &ctx->use_lists[i];
-					n = use_list->count;
+
+				use_list = &ctx->use_lists[i];
+				n = use_list->count;
+				if (n == 1) {
+					/* No PHI(s) only the next control */
+					use = ctx->use_edges[use_list->refs];
+					if (_values[use].op != IR_BOTTOM) {
+						ir_bitqueue_add(worklist, use);
+					}
+				} else {
 					for (p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
 						use = *p;
 						if (_values[use].op != IR_BOTTOM) {
@@ -754,10 +776,16 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 							} else {
 								ir_bitqueue_add(worklist, use);
 							}
+						} else {
+							if (ctx->ir_base[use].op == IR_PHI) {
+								if (ctx->use_lists[use].count != 0) {
+									ir_sccp_add_phi_inputs(ctx, _values, worklist, use, &ctx->ir_base[use]);
+								}
+							}
 						}
 					}
-					continue;
 				}
+				continue;
 			} else {
 				IR_ASSERT(insn->op == IR_START || IR_IS_REACHABLE(insn->op1));
 				IR_MAKE_BOTTOM(i);
