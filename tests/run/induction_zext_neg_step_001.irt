@@ -1,0 +1,40 @@
+--TEST--
+Widening an unsigned induction variable must not zero-extend a negative step
+--ARGS--
+-O2 --run
+--CODE--
+func test(uint32_t): uint64_t
+{
+	uint32_t c_0 = 0;
+	uint32_t c_m1 = 4294967295;
+	uint64_t z = 0;
+	l_1 = START(l_ret);
+	uint32_t n = PARAM(l_1, "n", 1);
+	l_2 = END(l_1);
+	l_3 = LOOP_BEGIN(l_2, l_le);
+	uint32_t i = PHI(l_3, n, i_1);
+	uint64_t s = PHI(l_3, z, s_1);
+	uint32_t i_1 = ADD(i, c_m1);
+	bool c = NE(i, c_0);
+	l_if = IF(l_3, c);
+	l_t = IF_TRUE(l_if);
+	uint64_t x = ZEXT(i_1);
+	uint64_t s_1 = ADD(s, x);
+	l_le = LOOP_END(l_t);
+	l_f = IF_FALSE(l_if);
+	l_ret = RETURN(l_f, s);
+}
+func main(): int32_t
+{
+	int32_t zero = 0;
+	uint32_t n = 3;
+	uintptr_t t = func test(uint32_t): uint64_t;
+	uintptr_t print = func printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%llu\n";
+	l_1 = START(l_4);
+	uint64_t result, l_2 = CALL/1(l_1, t, n);
+	int32_t printed, l_3 = CALL/2(l_2, print, fmt, result);
+	l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+3

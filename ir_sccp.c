@@ -2216,6 +2216,17 @@ static bool ir_is_cheaper_ext(const ir_ctx *ctx, ir_ref ref, ir_ref loop, ir_ref
 	}
 }
 
+/* Is the constant negative in its own (narrow) type, e.g. 0xffffffff as uint32_t */
+static bool ir_const_has_sign_bit(const ir_insn *insn)
+{
+	switch (ir_type_size[insn->type]) {
+		case 1: return (insn->val.u8 & 0x80) != 0;
+		case 2: return (insn->val.u16 & 0x8000) != 0;
+		case 4: return (insn->val.u32 & 0x80000000) != 0;
+		default: return 0;
+	}
+}
+
 static bool ir_try_promote_induction_var_ext(ir_ctx *ctx, ir_ref ext_ref, ir_ref phi_ref, ir_ref op_ref)
 {
 	ir_op op = ctx->ir_base[ext_ref].op;
@@ -2223,6 +2234,25 @@ static bool ir_try_promote_induction_var_ext(ir_ctx *ctx, ir_ref ext_ref, ir_ref
 	ir_insn *phi_insn;
 	ir_use_list *use_list;
 	ir_ref n, *p, use, ext_ref_2 = IR_UNUSED;
+
+	if (op == IR_ZEXT) {
+		const ir_insn *op_insn = &ctx->ir_base[op_ref];
+		ir_ref step = IR_UNUSED;
+
+		if (op_insn->op == IR_ADD) {
+			step = (op_insn->op1 == phi_ref) ? op_insn->op2 : op_insn->op1;
+		} else if (op_insn->op == IR_SUB && op_insn->op1 == phi_ref) {
+			step = op_insn->op2;
+		}
+		if (step
+		 && IR_IS_CONST_REF(step)
+		 && !IR_IS_SYM_CONST(ctx->ir_base[step].op)
+		 && ir_const_has_sign_bit(&ctx->ir_base[step])) {
+			/* A step with the sign bit set (e.g. "i - 1" as "ADD(i, 0xffffffff)") wraps the narrow
+			 * variable on each iteration, so the zero-extended wide variable would compute other values */
+			return 0;
+		}
+	}
 
 	/* Check if we may change the type of the induction variable */
 	use_list = &ctx->use_lists[phi_ref];
