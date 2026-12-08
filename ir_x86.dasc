@@ -12477,10 +12477,7 @@ static void ir_emit_store_int(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 		}
 	}
 
-	if (IR_IS_CONST_REF(insn->op3)) {
-		ir_emit_store_mem_int_const(ctx, type, mem, insn->op3, op3_reg, 0);
-	} else {
-		IR_ASSERT(op3_reg != IR_REG_NONE);
+	if (op3_reg != IR_REG_NONE) {
 #if IR_X86_I64
 		if (type == IR_I64 || type == IR_U64) {
 			ir_reg op3_reg_hi;
@@ -12506,6 +12503,9 @@ static void ir_emit_store_int(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 			ir_emit_load(ctx, type, op3_reg, insn->op3);
 		}
 		ir_emit_store_mem_int(ctx, type, mem, op3_reg);
+	} else {
+		IR_ASSERT(IR_IS_CONST_REF(insn->op3));
+		ir_emit_store_mem_int_const(ctx, type, mem, insn->op3, IR_REG_NONE, 0);
 	}
 }
 
