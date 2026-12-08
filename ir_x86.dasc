@@ -1799,7 +1799,7 @@ const char *ir_rule_name[IR_LAST_RULE] = {
 
 static bool ir_may_fuse_addr(ir_ctx *ctx, const ir_insn *addr_insn)
 {
-	if (addr_insn->op == IR_LABEL) {
+	if (addr_insn->op == IR_LABEL || addr_insn->op == IR_STR) {
 		return 0;
 	} else if (IR_IS_SYM_CONST(addr_insn->op)) {
 		void *addr = ir_sym_addr(ctx, addr_insn);
@@ -4064,12 +4064,12 @@ binop_vector:
 						ir_insn *op1_insn = &ctx->ir_base[insn->op1];
 
 						if (insn->op == IR_ADD
-						 && IR_IS_SYM_CONST(op1_insn->op)
+						 && (op1_insn->op == IR_SYM || op1_insn->op == IR_FUNC)
 						 && !IR_IS_SYM_CONST(op2_insn->op)
 						 && IR_IS_SIGNED_32BIT((intptr_t)ir_sym_val(ctx, op1_insn) + (intptr_t)op2_insn->val.i64)) {
 							return IR_LEA_SYM_O;
 						} else if (insn->op == IR_ADD
-						 && IR_IS_SYM_CONST(op2_insn->op)
+						 && (op2_insn->op == IR_SYM || op2_insn->op == IR_FUNC)
 						 && !IR_IS_SYM_CONST(op1_insn->op)
 						 && IR_IS_SIGNED_32BIT((intptr_t)ir_sym_val(ctx, op2_insn) + (intptr_t)op1_insn->val.i64)) {
 							return IR_LEA_O_SYM;
