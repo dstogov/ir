@@ -1800,6 +1800,7 @@ const char *ir_rule_name[IR_LAST_RULE] = {
 static bool ir_may_fuse_addr(ir_ctx *ctx, const ir_insn *addr_insn)
 {
 	if (addr_insn->op == IR_LABEL || addr_insn->op == IR_STR) {
+		// TODO: Labels might be encoed as "[=>label + offset]" ???
 		return 0;
 	} else if (IR_IS_SYM_CONST(addr_insn->op)) {
 		void *addr = ir_sym_addr(ctx, addr_insn);
