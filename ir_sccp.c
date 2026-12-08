@@ -524,6 +524,15 @@ next:
 	return ir_sccp_meet_const(ctx, _values, worklist, i, new_const);
 
 make_bottom:
+	/* the remaining feasible PHI inputs have to be analyzed as well */
+	p++;
+	merge_input++;
+	for (; --n > 0; p++, merge_input++) {
+		input = *p;
+		if (IR_IS_REACHABLE(*merge_input) && IR_IS_TOP(input)) {
+			ir_sccp_add_input(ctx, _values, worklist, input);
+		}
+	}
 	IR_MAKE_BOTTOM_EX(i);
 	return 1;
 }
