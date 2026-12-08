@@ -59,6 +59,7 @@ typedef struct _ir_parser_ctx {
 	ir_ctx    *ctx;
 	uint32_t   undef_count;
 	bool       bad_insns; /* some insns that might affect folding had undefined operands */
+	bool       unresolved_mem; /* some LOAD/STORE/CALL had undefined operands read by alias analysis */
 	uint32_t   value_params_count;
 	ir_ref     curr_ref;
 	ir_strtab  var_tab;
@@ -73,9 +74,6 @@ static ir_strtab op_tab;
 
 #define IR_IS_UNRESOLVED(ref) \
 	((ir_ref)(ref) <= (ir_ref)0xc0000000)
-/* loop back-edges refer forward */
-#define IR_FORWARD_REF_DISABLES_FOLDING(op) \
-	((op) != IR_PHI && (op) != IR_MERGE && (op) != IR_LOOP_BEGIN)
 #define IR_ENCODE_UNRESOLVED_REF(ref, op) \
 	((ir_ref)0xc0000000 - ((ref) * sizeof(ir_ref) + (op)))
 #define IR_DECODE_UNRESOLVED_REF(ref) \
@@ -140,6 +138,54 @@ static void ir_define_var(ir_parser_ctx *p, const char *str, size_t len, ir_ref 
 			yy_ctx = NULL;
 			longjmp(yy_jmp_buf, 2);
 		}
+	}
+}
+
+/* alias analysis dereferences these operands when it walks over the insn */
+static bool ir_has_unresolved_alias_operand(const ir_insn *insn)
+{
+	switch (insn->op) {
+		case IR_LOAD:
+		case IR_LOAD_v:
+		case IR_CALL:
+			return IR_IS_UNRESOLVED(insn->op2);
+		case IR_STORE:
+		case IR_STORE_v:
+			return IR_IS_UNRESOLVED(insn->op2) || IR_IS_UNRESOLVED(insn->op3);
+		case IR_VSTORE:
+		case IR_VSTORE_v:
+			return IR_IS_UNRESOLVED(insn->op3);
+		default:
+			return 0;
+	}
+}
+
+static void ir_track_unresolved_alias_operands(ir_parser_ctx *p, ir_ref ref)
+{
+	if (ir_has_unresolved_alias_operand(&p->ctx->ir_base[ref])) {
+		p->unresolved_mem = 1;
+	}
+}
+
+/* stop alias analysis started at "ref" before the first insn whose address or value is still undefined */
+static void ir_update_alias_limit(ir_parser_ctx *p, ir_ref ref)
+{
+	if (p->unresolved_mem && (p->ctx->flags & IR_OPT_FOLDING)) {
+		const ir_ctx *ctx = p->ctx;
+		ir_ref limit = IR_UNUSED + 1;
+
+		while (ref > limit) {
+			const ir_insn *insn = &ctx->ir_base[ref];
+
+			if (ir_has_unresolved_alias_operand(insn)) {
+				limit = ref;
+				break;
+			} else if (insn->op == IR_MERGE || insn->op == IR_LOOP_BEGIN) {
+				break;
+			}
+			ref = insn->op1;
+		}
+		p->ctx->alias_limit = limit;
 	}
 }
 
@@ -563,11 +609,13 @@ ir_sym_data(ir_loader *loader):
 ir_func(ir_parser_ctx *p):
 	{p->undef_count = 0;}
 	{p->bad_insns = 0;}
+	{p->unresolved_mem = 0;}
 	{ir_strtab_init(&p->var_tab, 256, 4096);}
 	{yy_ctx = p;}
 	"{" ( ("NOP" | ir_insn(p) ir_modifier(p)? ) ";" )* "}"
 	{if (p->undef_count) ir_check_indefined_vars(p);}
 	{if (p->bad_insns) p->ctx->flags |= IR_OPT_FOLDING;}
+	{p->ctx->alias_limit = IR_UNUSED + 1;}
 	{yy_ctx = NULL;}
 	{ir_strtab_free(&p->var_tab);}
 	{
@@ -797,7 +845,8 @@ ir_insn(ir_parser_ctx *p):
 					{n = 1;}
 					{if (n > count.i32) yy_error("too many operands");}
 					{
-						if (IR_FORWARD_REF_DISABLES_FOLDING(op)
+						if ((ir_op_flags[op] & IR_OP_FLAG_CONTROL)
+						 && op != IR_LOOP_BEGIN && op != IR_MERGE && op != IR_START
 						 && IR_IS_UNRESOLVED(op1)
 						 && (p->ctx->flags & IR_OPT_FOLDING)) {
 							/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
@@ -810,20 +859,12 @@ ir_insn(ir_parser_ctx *p):
 						val(p, op, n + 1, &op1)
 						{n++;}
 						{if (n > count.i32) yy_error("too many operands");}
-						{
-							if (IR_FORWARD_REF_DISABLES_FOLDING(op)
-							 && IR_IS_UNRESOLVED(op1)
-							 && (p->ctx->flags & IR_OPT_FOLDING)) {
-								/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
-								p->ctx->flags &= ~IR_OPT_FOLDING;
-								p->bad_insns = 1;
-							}
-						}
 						{ir_set_op(p->ctx, ref, n, op1);}
 					)*
 				)?
 				")"
 			)?
+			{ir_track_unresolved_alias_operands(p, ref);}
 		|
 			{n = 0;}
 			(	"("
@@ -891,45 +932,60 @@ ir_insn(ir_parser_ctx *p):
 					ref = p->ctx->control;
 					p->ctx->control = IR_UNUSED;
 				} else if (op == IR_VLOAD) {
-					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2)) {
+					if (IR_IS_UNRESOLVED(op1)) {
 						goto fallback;
 					}
+					if (IR_IS_UNRESOLVED(op2)) {
+						goto emit;
+					}
+					ir_update_alias_limit(p, op1);
 					p->ctx->control = op1;
 					ref = _ir_VLOAD(p->ctx, t, op2);
 					ref2 = p->ctx->control;
 					p->ctx->control = IR_UNUSED;
 				} else if (op == IR_VSTORE) {
-					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3)) {
+					if (IR_IS_UNRESOLVED(op1)) {
 						goto fallback;
 					}
+					if (IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3)) {
+						goto emit;
+					}
+					ir_update_alias_limit(p, op1);
 					p->ctx->control = op1;
 					_ir_VSTORE(p->ctx, op2, op3);
 					ref = p->ctx->control;
 					p->ctx->control = IR_UNUSED;
 				} else if (op == IR_LOAD) {
-					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2)) {
+					if (IR_IS_UNRESOLVED(op1)) {
 						goto fallback;
 					}
+					if (IR_IS_UNRESOLVED(op2)) {
+						goto emit;
+					}
+					ir_update_alias_limit(p, op1);
 					p->ctx->control = op1;
 					ref = _ir_LOAD(p->ctx, t, op2);
 					ref2 = p->ctx->control;
 					p->ctx->control = IR_UNUSED;
 				} else if (op == IR_STORE) {
-					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3)) {
+					if (IR_IS_UNRESOLVED(op1)) {
 						goto fallback;
 					}
+					if (IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3)) {
+						goto emit;
+					}
+					ir_update_alias_limit(p, op1);
 					p->ctx->control = op1;
 					_ir_STORE(p->ctx, op2, op3);
 					ref = p->ctx->control;
 					p->ctx->control = IR_UNUSED;
 				} else if (op == IR_CALL) {
-					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2)) {
+					if (IR_IS_UNRESOLVED(op1)) {
 						goto fallback;
 					}
 					goto emit;
 				} else if (ir_op_flags[op] & IR_OP_FLAG_CONTROL) {
-					if (op != IR_LOOP_BEGIN && op != IR_MERGE && op != IR_START
-					 && (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3))) {
+					if (op != IR_LOOP_BEGIN && op != IR_MERGE && op != IR_START && IR_IS_UNRESOLVED(op1)) {
 						goto fallback;
 					}
 					goto emit;
@@ -951,6 +1007,7 @@ emit:
 						opt = IR_OPTX(op, t, n);
 					}
 					ref = ref2 = ir_emit(p->ctx, opt, op1, op2, op3);
+					ir_track_unresolved_alias_operands(p, ref);
 				}
 			}
 		)

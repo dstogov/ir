@@ -743,6 +743,7 @@ struct _ir_ctx {
 	uint32_t           debug_flags;             /* Debug flags (see IR_DEBUG_... macros, work only in DEBUG build) */
 	int32_t            status;                  /* non-zero error code (see IR_ERROR_... macros), app may use negative codes */
 	ir_ref             fold_cse_limit;          /* CSE finds identical insns backward from "insn_count" to "fold_cse_limit" */
+	ir_ref             alias_limit;             /* LOAD/STORE construction looks for aliases backward down to "alias_limit" */
 	ir_insn            fold_insn;               /* temporary storage for folding engine */
 	ir_bitqueue       *iter_worklist;
 	ir_value_param    *value_params;            /* information about "by-val" struct parameters */
