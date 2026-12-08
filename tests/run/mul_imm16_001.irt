@@ -1,0 +1,67 @@
+--TEST--
+16-bit MUL by a constant below -128
+--CODE--
+func mul(int16_t): int32_t
+{
+	int16_t c = -200;
+	l_1 = START(l_2);
+	int16_t x = PARAM(l_1, "x", 1);
+	int16_t r = MUL(x, c);
+	int32_t r32 = SEXT(r);
+	l_2 = RETURN(l_1, r32);
+}
+func mul_mem(uintptr_t): int32_t
+{
+	int16_t c = -200;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int16_t x, l_2 = LOAD(l_1, p);
+	int16_t r = MUL(x, c);
+	int32_t r32 = SEXT(r);
+	l_3 = RETURN(l_2, r32);
+}
+func mul_ov(int16_t): int32_t
+{
+	int16_t c = -200;
+	l_1 = START(l_2);
+	int16_t x = PARAM(l_1, "x", 1);
+	int16_t r = MUL_OV(x, c);
+	bool o = OVERFLOW(r);
+	int32_t o32 = ZEXT(o);
+	l_2 = RETURN(l_1, o32);
+}
+func mul_const(): int32_t
+{
+	int16_t c_1 = -200;
+	int16_t c_2 = 3;
+	l_1 = START(l_2);
+	int16_t r = MUL(c_2, c_1);
+	int32_t r32 = SEXT(r);
+	l_2 = RETURN(l_1, r32);
+}
+func main(): int32_t
+{
+	int32_t c_0 = 0;
+	uintptr_t c_16 = 16;
+	int16_t c_100 = 100;
+	int16_t c_200 = 200;
+	uintptr_t f_mul = func mul(int16_t): int32_t;
+	uintptr_t f_mul_mem = func mul_mem(uintptr_t): int32_t;
+	uintptr_t f_mul_ov = func mul_ov(int16_t): int32_t;
+	uintptr_t f_mul_const = func mul_const(): int32_t;
+	uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d %d %d %d %d %d\n";
+	l_1 = START(l_12);
+	int32_t a, l_2 = CALL/1(l_1, f_mul, c_100);
+	int32_t b, l_3 = CALL/1(l_2, f_mul, c_200);
+	uintptr_t p, l_4 = ALLOCA(l_3, c_16, 16);
+	l_5 = STORE(l_4, p, c_100);
+	int32_t d, l_6 = CALL/1(l_5, f_mul_mem, p);
+	int32_t e, l_7 = CALL/1(l_6, f_mul_ov, c_100);
+	int32_t f, l_8 = CALL/1(l_7, f_mul_ov, c_200);
+	int32_t g, l_9 = CALL(l_8, f_mul_const);
+	int32_t h, l_10 = CALL/7(l_9, printf, fmt, a, b, d, e, f, g);
+	l_12 = RETURN(l_10, c_0);
+}
+--EXPECT--
+-20000 25536 -20000 0 1 -600
