@@ -522,10 +522,16 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						break;
+					case IR_FP2INT:
+						if (insn->type == IR_ADDR) {
+							fprintf(stderr, "ir_base[%d].type must not be uintptr_t (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+							break;
+						}
+						IR_FALLTHROUGH;
 					case IR_SEXT:
 					case IR_ZEXT:
 					case IR_TRUNC:
-					case IR_FP2INT:
 						if (!IR_IS_TYPE_INT(insn->type)
 						 && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type)))) {
 							fprintf(stderr, "ir_base[%d].type must be integer or vector (instruction %s)\n", i, ir_op_name[insn->op]);
