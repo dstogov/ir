@@ -4080,7 +4080,8 @@ void ir_iter_opt(ir_ctx *ctx, ir_bitqueue *worklist)
 						}
 						goto folding;
 					case IR_TRUNC:
-						if (ir_may_promote_trunc(ctx, insn->type, insn->op1)) {
+						/* narrowing to bool would turn arithmetic into invalid bool arithmetic */
+						if (insn->type != IR_BOOL && ir_may_promote_trunc(ctx, insn->type, insn->op1)) {
 							ir_ref ref = ir_promote_i2i(ctx, insn->type, insn->op1, i);
 							insn = &ctx->ir_base[i];
 							insn->op1 = ref;
