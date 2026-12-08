@@ -1,0 +1,25 @@
+--TEST--
+LLVM llvm.prefetch intrinsic is ignored
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@g = global i64 42
+@fmt = private constant [5 x i8] c"%ld\0A\00"
+
+declare i32 @printf(ptr, ...)
+declare void @llvm.prefetch.p0(ptr, i32, i32, i32)
+
+define i32 @main() {
+entry:
+  call void @llvm.prefetch.p0(ptr @g, i32 0, i32 3, i32 1)
+  call void @llvm.prefetch.p0(ptr @g, i32 1, i32 0, i32 1)
+  %v = load i64, ptr @g, align 8
+  %pr = call i32 (ptr, ...) @printf(ptr @fmt, i64 %v)
+  ret i32 0
+}
+--EXPECT--
+42

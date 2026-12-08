@@ -261,6 +261,12 @@ static bool llvm2ir_is_static(LLVMValueRef op)
 	}
 }
 
+/* An "available_externally" function is a copy of an external one: it may be inlined, but not compiled */
+static bool llvm2ir_is_external_func(LLVMValueRef func)
+{
+	return LLVMIsDeclaration(func) || LLVMGetLinkage(func) == LLVMAvailableExternallyLinkage;
+}
+
 static ir_ref llvm2ir_const_vector(ir_ctx *ctx, LLVMValueRef op, ir_type type)
 {
 	ir_ref ref = ir_const_vector(ctx, type);
@@ -772,6 +778,80 @@ static void llvm2ir_va_arg(ir_ctx *ctx, LLVMValueRef insn)
 #define STR_START(name, name_len, str) (name_len >= strlen(str) && memcmp(name, str, strlen(str)) == 0)
 #define STR_EQUAL(name, name_len, str) (name_len == strlen(str) && memcmp(name, str, strlen(str)) == 0)
 
+/* The expected constant of "llvm.expect.*(x, C)" (not "llvm.expect.with.probability") */
+static LLVMValueRef llvm2ir_expected_value(LLVMValueRef value)
+{
+	LLVMValueRef func, c;
+	const char *name;
+	size_t name_len;
+
+	if (!LLVMIsACallInst(value)) {
+		return NULL;
+	}
+	func = LLVMGetCalledValue(value);
+	if (LLVMGetValueKind(func) != LLVMFunctionValueKind) {
+		return NULL;
+	}
+	name = LLVMGetValueName2(func, &name_len);
+	if (!STR_START(name, name_len, "llvm.expect.")
+	 || STR_START(name, name_len, "llvm.expect.with.probability.")
+	 || LLVMGetNumArgOperands(value) != 2) {
+		return NULL;
+	}
+	c = LLVMGetOperand(value, 1);
+	return LLVMIsAConstantInt(c) ? c : NULL;
+}
+
+/*
+ * Which successor of a conditional "br" llvm.expect marks as unlikely: 1 - the true one, 0 - the false one,
+ * -1 - none. Handles "br (llvm.expect.i1(x, C))" and "br (icmp eq|ne (llvm.expect.iN(x, C)), K)", which is
+ * what clang emits for __builtin_expect().
+ */
+static int llvm2ir_unlikely_branch(LLVMValueRef br)
+{
+	LLVMValueRef cond = LLVMGetOperand(br, 0);
+	LLVMValueRef c, k;
+	bool likely;
+
+	if ((c = llvm2ir_expected_value(cond))) {
+		likely = LLVMConstIntGetZExtValue(c) != 0;
+	} else if (LLVMIsAICmpInst(cond)
+	 && (LLVMGetICmpPredicate(cond) == LLVMIntEQ || LLVMGetICmpPredicate(cond) == LLVMIntNE)) {
+		if ((c = llvm2ir_expected_value(LLVMGetOperand(cond, 0)))) {
+			k = LLVMGetOperand(cond, 1);
+		} else if ((c = llvm2ir_expected_value(LLVMGetOperand(cond, 1)))) {
+			k = LLVMGetOperand(cond, 0);
+		} else {
+			return -1;
+		}
+		if (!LLVMIsAConstantInt(k)) {
+			return -1;
+		}
+		likely = (LLVMConstIntGetZExtValue(c) == LLVMConstIntGetZExtValue(k)) == (LLVMGetICmpPredicate(cond) == LLVMIntEQ);
+	} else {
+		return -1;
+	}
+	return likely ? 0 : 1;
+}
+
+static void llvm2ir_IF_TRUE(ir_ctx *ctx, LLVMValueRef br, ir_ref ref)
+{
+	if (llvm2ir_unlikely_branch(br) == 1) {
+		ir_IF_TRUE_cold(ref);
+	} else {
+		ir_IF_TRUE(ref);
+	}
+}
+
+static void llvm2ir_IF_FALSE(ir_ctx *ctx, LLVMValueRef br, ir_ref ref)
+{
+	if (llvm2ir_unlikely_branch(br) == 0) {
+		ir_IF_FALSE_cold(ref);
+	} else {
+		ir_IF_FALSE(ref);
+	}
+}
+
 static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype, uint32_t count, const char *name, size_t name_len)
 {
 	ir_type type;
@@ -787,6 +867,9 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		/* skip */
 		return IR_NULL;
 	} else if (STR_EQUAL(name, name_len, "llvm.assume")) {
+		/* skip */
+		return IR_NULL;
+	} else if (STR_START(name, name_len, "llvm.prefetch.")) {
 		/* skip */
 		return IR_NULL;
 	} else if (STR_START(name, name_len, "llvm.smax.")) {
@@ -1325,6 +1408,10 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_START(name, name_len, "llvm.is.constant.")) {
 		// TODO:
 		return IR_FALSE;
+	} else if (STR_START(name, name_len, "llvm.expect.")) {
+		/* The value passes through; a conditional branch on it gets a hint, see llvm2ir_unlikely_branch() */
+		IR_ASSERT(count == 2 || count == 3);
+		return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), llvm2ir_type(LLVMGetReturnType(ftype)));
 	} else {
 		fprintf(stderr, "Unsupported LLVM intrinsic: %s\n", name);
 		IR_ASSERT(0);
@@ -1995,10 +2082,10 @@ static void llvm2ir_bb_start(ir_ctx *ctx, LLVMBasicBlockRef bb, LLVMBasicBlockRe
 		true_bb = LLVMGetSuccessor(insn, 0); /* true branch */
 		if (bb == true_bb) {
 			IR_ASSERT(bb != LLVMGetSuccessor(insn, 1)); /* false branch */
-			ir_IF_TRUE(ref);
+			llvm2ir_IF_TRUE(ctx, insn, ref);
 		} else {
 			IR_ASSERT(bb == LLVMGetSuccessor(insn, 1)); /* false branch */
-			ir_IF_FALSE(ref);
+			llvm2ir_IF_FALSE(ctx, insn, ref);
 		}
 #else
 	if (opcode == LLVMBr) {
@@ -2014,10 +2101,10 @@ static void llvm2ir_bb_start(ir_ctx *ctx, LLVMBasicBlockRef bb, LLVMBasicBlockRe
 			true_bb = LLVMGetSuccessor(insn, 0); /* true branch */
 			if (bb == true_bb) {
 				IR_ASSERT(bb != LLVMGetSuccessor(insn, 1)); /* false branch */
-				ir_IF_TRUE(ref);
+				llvm2ir_IF_TRUE(ctx, insn, ref);
 			} else {
 				IR_ASSERT(bb == LLVMGetSuccessor(insn, 1)); /* false branch */
-				ir_IF_FALSE(ref);
+				llvm2ir_IF_FALSE(ctx, insn, ref);
 			}
 		}
 #endif
@@ -2375,7 +2462,7 @@ next:
 						b = ir_addrtab_find(&bb_hash, (uintptr_t)LLVMGetSuccessor(insn, 0)); /* true branch */
 						IR_ASSERT(b < bb_count);
 						if (predecessors[b].count > 1) {
-							ir_IF_TRUE(ref);
+							llvm2ir_IF_TRUE(ctx, insn, ref);
 							if (ir_bitset_in(visited, b)) {
 								llvm2ir_patch_merge(ctx, bb_starts[b], ir_LOOP_END(), i, predecessor_edges + predecessors[b].refs);
 							} else {
@@ -2388,7 +2475,7 @@ next:
 						b = ir_addrtab_find(&bb_hash, (uintptr_t)LLVMGetSuccessor(insn, 1)); /* false branch */
 						IR_ASSERT(b < bb_count);
 						if (predecessors[b].count > 1) {
-							ir_IF_FALSE(ref);
+							llvm2ir_IF_FALSE(ctx, insn, ref);
 							if (ir_bitset_in(visited, b)) {
 								llvm2ir_patch_merge(ctx, bb_starts[b], ir_LOOP_END(), i, predecessor_edges + predecessors[b].refs);
 							} else {
@@ -2548,14 +2635,29 @@ next:
 					llvm2ir_fcmp_op(ctx, insn);
 					break;
 				case LLVMPHI:
-					count = LLVMCountIncoming(insn);
-					memset(inputs, 0, count * sizeof(ir_ref));
+					/* Incoming edges from unreachable blocks are not counted */
+					count = predecessors[i].count;
 					if (LLVMGetTypeKind(LLVMTypeOf(insn)) == LLVMStructTypeKind) {
 						type = llvm2ir_overflow_type(LLVMTypeOf(insn));
 					} else {
 						type = llvm2ir_type(LLVMTypeOf(insn));
 					}
-					ref = ir_PHI_N(type, count, inputs);
+					if (count != 1) {
+						memset(inputs, 0, count * sizeof(ir_ref));
+						ref = ir_PHI_N(type, count, inputs);
+					} else {
+						/* The block has no MERGE: use the value from the single reachable predecessor */
+						b = predecessor_edges[predecessors[i].refs];
+						IR_ASSERT(bbs[b]);
+						ref = IR_UNUSED;
+						for (j = 0; j < LLVMCountIncoming(insn); j++) {
+							if (LLVMGetIncomingBlock(insn, j) == bbs[b]) {
+								ref = llvm2ir_op(ctx, LLVMGetIncomingValue(insn, j), type);
+								break;
+							}
+						}
+						IR_ASSERT(ref != IR_UNUSED);
+					}
 					ir_addrtab_set(ctx->binding, (uint64_t)insn, ref);
 					break;
 				case LLVMSelect:
@@ -2613,16 +2715,15 @@ next:
 			phi = ir_addrtab_find(ctx->binding, (uint64_t)insn);
 			IR_ASSERT(phi != (ir_ref)IR_INVALID_VAL);
 			IR_ASSERT(ctx->ir_base[phi].op == IR_PHI);
-			IR_ASSERT(LLVMCountIncoming(insn) == count);
-			for (j = 0; j < count; j++) {
-				LLVMValueRef op = LLVMGetIncomingValue(insn, j);
-				uint32_t b = ir_addrtab_find(&bb_hash, (uintptr_t)LLVMGetIncomingBlock(insn, j));
-
-				IR_ASSERT(b < bb_count);
-				ref = llvm2ir_op(ctx, op, ctx->ir_base[phi].type);
+			n = LLVMCountIncoming(insn);
+			for (j = 0; j < n; j++) {
+				LLVMBasicBlockRef bb = LLVMGetIncomingBlock(insn, j);
 				for (k = 0; k < count; k++) {
-					if (predecessor_edges[predecessors[i].refs + k] == b) {
+					if (bbs[predecessor_edges[predecessors[i].refs + k]] == bb) {
+						LLVMValueRef op = LLVMGetIncomingValue(insn, j);
+						ref = llvm2ir_op(ctx, op, ctx->ir_base[phi].type);
 						ir_PHI_SET_OP(phi, k + 1, ref);
+						break;
 					}
 				}
 			}
@@ -2927,12 +3028,13 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 			bool is_external = 0;
 			bool is_static = 0;
 
-			if (!LLVMIsDeclaration(func)) continue;
+			if (!llvm2ir_is_external_func(func)) continue;
 			linkage = LLVMGetLinkage(func);
 			name = LLVMGetValueName2(func, &name_len);
 			if (STR_START(name, name_len, "llvm.")) continue;
 			switch (linkage) {
 				case LLVMExternalLinkage:
+				case LLVMAvailableExternallyLinkage:
 					is_external = 1;
 					break;
 				case LLVMInternalLinkage:
@@ -2963,12 +3065,11 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 			LLVMLinkage linkage;
 			bool is_static = 0;
 
-			if (LLVMIsDeclaration(func)) continue;
+			if (llvm2ir_is_external_func(func)) continue;
 			linkage = LLVMGetLinkage(func);
 			name = LLVMGetValueName2(func, &name_len);
 			switch (linkage) {
 				case LLVMExternalLinkage:
-				case LLVMAvailableExternallyLinkage:
 					break;
 				case LLVMInternalLinkage:
 				case LLVMPrivateLinkage:
@@ -3072,7 +3173,7 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 	}
 
 	for (func = LLVMGetFirstFunction(module); func; func = LLVMGetNextFunction(func)) {
-		if (LLVMIsDeclaration(func)) continue;
+		if (llvm2ir_is_external_func(func)) continue;
 		name = LLVMGetValueName2(func, &name_len);
 		if (!loader->func_init(loader, &ctx, name)) {
 			fprintf(stderr, "Cannot compile function \"%s\"\n", name);

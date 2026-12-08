@@ -1,0 +1,51 @@
+--TEST--
+LLVM PHI with incoming values from unreachable blocks
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [10 x i8] c"%d %d %d\0A\00"
+
+declare i32 @printf(ptr, ...)
+
+; one reachable predecessor: the block gets no MERGE
+define i32 @one(i32 %x) noinline {
+entry:
+  br label %merge
+dead:
+  br label %merge
+merge:
+  %v = phi i32 [ %x, %entry ], [ 7, %dead ]
+  ret i32 %v
+}
+
+; two reachable predecessors out of three
+define i32 @two(i32 %x) noinline {
+entry:
+  %c = icmp sgt i32 %x, 0
+  br i1 %c, label %a, label %b
+a:
+  br label %merge
+dead:
+  %y = add i32 %x, 1
+  br label %merge
+b:
+  br label %merge
+merge:
+  %v = phi i32 [ 1, %a ], [ %y, %dead ], [ 2, %b ]
+  ret i32 %v
+}
+
+define i32 @main() {
+entry:
+  %r1 = call i32 @one(i32 5)
+  %r2 = call i32 @two(i32 5)
+  %r3 = call i32 @two(i32 -5)
+  %pr = call i32 (ptr, ...) @printf(ptr @fmt, i32 %r1, i32 %r2, i32 %r3)
+  ret i32 0
+}
+--EXPECT--
+5 1 2

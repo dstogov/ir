@@ -1,0 +1,29 @@
+--TEST--
+STORE of a STR constant through a pointer
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @f(uintptr_t): void;
+func @f(uintptr_t): void
+{
+	uintptr_t str = "abc";
+	l_1 = START(l_ret);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	l_2 = STORE(l_1, p, str);
+	l_ret = RETURN(l_2);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%s\n";
+	uintptr_t ff = func @f(uintptr_t): void;
+	uintptr_t sz = 8;
+	int32_t z = 0;
+	l_0 = START(l_end);
+	uintptr_t slot, l_a = ALLOCA(l_0, sz);
+	l_c = CALL/1(l_a, ff, slot);
+	uintptr_t s, l_l = LOAD(l_c, slot);
+	l_p = CALL/2(l_l, fp, fmt, s);
+	l_end = RETURN(l_p, z);
+}
+--EXPECT--
+abc

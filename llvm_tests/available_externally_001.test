@@ -1,0 +1,29 @@
+--TEST--
+LLVM available_externally function (e.g. a glibc extern inline): call the external one
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@stdout = external global ptr
+
+declare i32 @putc(i32, ptr)
+
+define available_externally i32 @putchar(i32 %c) {
+entry:
+  %s = load ptr, ptr @stdout, align 8
+  %r = call i32 @putc(i32 %c, ptr %s)
+  ret i32 %r
+}
+
+define i32 @main() {
+entry:
+  %a = call i32 @putchar(i32 72)
+  %b = call i32 @putchar(i32 105)
+  %c = call i32 @putchar(i32 10)
+  ret i32 0
+}
+--EXPECT--
+Hi
