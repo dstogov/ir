@@ -475,40 +475,12 @@ static ir_ref llvm2ir_binary_expr(ir_ctx *ctx, ir_op op, ir_type type, LLVMValue
 		llvm2ir_op(ctx, LLVMGetOperand(expr, 1), type));
 }
 
-/* i1 arithmetic wraps modulo 2, which IR expresses with logical operations */
-static ir_ref llvm2ir_bool_binary_expr(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef expr)
-{
-	switch (opcode) {
-		case LLVMAdd:
-		case LLVMSub:
-		case LLVMXor:
-			return llvm2ir_binary_expr(ctx, IR_XOR, IR_BOOL, expr);
-		case LLVMMul:
-		case LLVMAnd:
-			return llvm2ir_binary_expr(ctx, IR_AND, IR_BOOL, expr);
-		case LLVMOr:
-			return llvm2ir_binary_expr(ctx, IR_OR, IR_BOOL, expr);
-		case LLVMURem:
-		case LLVMSRem:
-			return IR_FALSE;
-		default:
-			/* x / 1 and x >> 0 are x; division by 0 and shifts by 1 are UB or poison */
-			IR_ASSERT(opcode == LLVMUDiv || opcode == LLVMSDiv
-				|| opcode == LLVMShl || opcode == LLVMLShr || opcode == LLVMAShr);
-			return llvm2ir_op(ctx, LLVMGetOperand(expr, 0), IR_BOOL);
-	}
-}
-
 static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef expr, ir_op op)
 {
 	ir_type type = llvm2ir_type(LLVMTypeOf(expr));
 	ir_ref ref;
 
-	if (type == IR_BOOL) {
-		ref = llvm2ir_bool_binary_expr(ctx, opcode, expr);
-		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
-		return ref;
-	} else if (opcode == LLVMUDiv || opcode == LLVMURem) {
+	if (opcode == LLVMUDiv || opcode == LLVMURem) {
 		type = llvm2ir_unsigned_type(type);
 	} else if (opcode == LLVMSDiv || opcode == LLVMSRem) {
 		type = llvm2ir_signed_type(type);
@@ -516,27 +488,6 @@ static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef exp
 	ref = llvm2ir_binary_expr(ctx, op, type, expr);
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
-}
-
-/* "trunc nuw" guarantees the dropped bits are zero */
-static bool llvm2ir_trunc_has_nuw(LLVMValueRef expr)
-{
-#if LLVM_VERSION_MAJOR >= 19
-	return LLVMIsAInstruction(expr) && LLVMGetNUW(expr);
-#else
-	return 0;
-#endif
-}
-
-/* LLVM truncation to i1 keeps the lowest bit, so 2 becomes false */
-static ir_ref llvm2ir_int_to_bool(ir_ctx *ctx, ir_ref ref, ir_type src_type)
-{
-	ir_val val;
-
-	val.u64 = 1;
-	ref = ir_fold2(ctx, IR_OPT(IR_AND, src_type), ref, ir_const(ctx, val, src_type));
-	val.u64 = 0;
-	return ir_fold2(ctx, IR_OPT(IR_NE, IR_BOOL), ref, ir_const(ctx, val, src_type));
 }
 
 static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpcode opcode)
@@ -549,10 +500,6 @@ static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpco
 	dst_type = llvm2ir_type(LLVMTypeOf(expr));
 	if (IR_IS_TYPE_VECTOR(src_type) || IR_IS_TYPE_VECTOR(dst_type)) {
 		/* pass */
-	} else if (op == IR_TRUNC && dst_type == IR_BOOL && !llvm2ir_trunc_has_nuw(expr)) {
-		ref = llvm2ir_int_to_bool(ctx, llvm2ir_op(ctx, op0, src_type), src_type);
-		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
-		return ref;
 	} else if (op == IR_ZEXT) {
 		if (src_type == IR_BOOL && (dst_type == IR_I8 || dst_type == IR_U8)) {
 			op = IR_BITCAST;
@@ -1138,10 +1085,6 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		// TODO: support for the second argument
 		type = llvm2ir_type(LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
-		if (type == IR_BOOL) {
-			/* a set i1 is -1, and abs(-1) wraps back to -1 */
-			return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
-		}
 		return ir_ABS(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.fabs.")) {
 		IR_ASSERT(count == 1);
@@ -1190,26 +1133,17 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
 		ir_type type = llvm2ir_type(LLVMTypeOf(op0));
 
-		if (type == IR_BOOL) {
-			return llvm2ir_op(ctx, op0, type);
-		}
 		return ir_CTPOP(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.ctlz.")) {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
 		ir_type type = llvm2ir_type(LLVMTypeOf(op0));
 
-		if (type == IR_BOOL) {
-			return ir_NOT_B(llvm2ir_op(ctx, op0, type));
-		}
 		// TODO: support for the second argument
 		return ir_CTLZ(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.cttz.")) {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
 		ir_type type = llvm2ir_type(LLVMTypeOf(op0));
 
-		if (type == IR_BOOL) {
-			return ir_NOT_B(llvm2ir_op(ctx, op0, type));
-		}
 		// TODO: support for the second argument
 		return ir_CTTZ(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.memset.")) {
@@ -2068,9 +2002,7 @@ static ir_ref llvm2ir_const_expr(ir_ctx *ctx, LLVMValueRef expr)
 
 static ir_ref llvm2ir_auto_cast(ir_ctx *ctx, ir_ref ref, ir_type src_type, ir_type type)
 {
-	if (type == IR_BOOL && IR_IS_TYPE_INT(src_type)) {
-		return llvm2ir_int_to_bool(ctx, ref, src_type);
-	} else if (IR_IS_TYPE_INT(type)) {
+	if (IR_IS_TYPE_INT(type)) {
 		if (IR_IS_TYPE_INT(src_type)) {
 			if (ir_type_size[type] == ir_type_size[src_type]) {
 				if (type == IR_ADDR) {
