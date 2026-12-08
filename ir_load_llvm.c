@@ -66,7 +66,7 @@ static ir_ref llvm2ir_const_expr(ir_ctx *ctx, LLVMValueRef expr);
 static ir_ref llvm2ir_auto_cast(ir_ctx *ctx, ir_ref ref, ir_type src_type, ir_type type);
 static int llvm2ir_func_ex(ir_ctx *ctx, LLVMValueRef func, LLVMModuleRef module, LLVMValueRef root_func);
 
-static ir_type llvm2ir_type(LLVMTypeRef type)
+static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 {
 	char *str;
 	uint32_t width;
@@ -104,15 +104,23 @@ static ir_type llvm2ir_type(LLVMTypeRef type)
 		case LLVMLabelTypeKind:
 			return IR_ADDR;
 		case LLVMVectorTypeKind:
-			element_type = llvm2ir_type(LLVMGetElementType(type));
+			element_type = llvm2ir_type(ctx, LLVMGetElementType(type));
 			count = LLVMGetVectorSize(type);
 			if (!IR_IS_TYPE_SCALAR(element_type) || element_type == IR_ADDR) {
 				fprintf(stderr, "Unsupported LLVM vector base type\n");
 				IR_ASSERT(0);
+				if (ctx) {
+					ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+				}
+				return IR_BAD_TYPE;
 			}
 			if (count == 0 || count > 64 || (count & (count - 1)) != 0) {
 				fprintf(stderr, "Unsupported LLVM vector length: %u\n", count);
 				IR_ASSERT(0);
+				if (ctx) {
+					ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+				}
+				return IR_BAD_TYPE;
 			}
 			return ir_make_vector_type(element_type, count);
 		default:
@@ -123,6 +131,9 @@ static ir_type llvm2ir_type(LLVMTypeRef type)
 	fprintf(stderr, "Unsupported LLVM type: %s\n", str);
 	IR_ASSERT(0);
 	LLVMDisposeMessage(str);
+	if (ctx) {
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+	}
 	return IR_BAD_TYPE;
 }
 
@@ -217,13 +228,13 @@ static ir_ref llvm2ir_proto(ir_ctx *ctx, uint32_t cconv, LLVMTypeRef ftype)
 	if (LLVMIsFunctionVarArg(ftype)) {
 		flags |= IR_VARARG_FUNC;
 	}
-	ret_type = llvm2ir_type(LLVMGetReturnType(ftype));
+	ret_type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 	num_args = LLVMCountParamTypes(ftype);
 	types = alloca(sizeof(LLVMTypeRef) * num_args);
 	arg_types = alloca(num_args);
 	LLVMGetParamTypes(ftype, types);
 	for (i = 0; i < num_args; i++) {
-		arg_types[i] = llvm2ir_type(types[i]);
+		arg_types[i] = llvm2ir_type(ctx, types[i]);
 	}
 	return ir_proto(ctx, flags, ret_type, num_args, arg_types);
 }
@@ -415,7 +426,7 @@ static ir_ref llvm2ir_retval(ir_ctx *ctx, LLVMValueRef insn)
 		return IR_UNUSED;
 	} else {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
-		ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 		return llvm2ir_op(ctx, op0, type);
 	}
@@ -439,7 +450,7 @@ static ir_ref llvm2ir_if(ir_ctx *ctx, LLVMValueRef insn)
 {
 	ir_ref ref;
 	LLVMValueRef op0 = LLVMGetOperand(insn, 0);
-	ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 	ref = ir_IF(llvm2ir_op(ctx, op0, type));
 	ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
@@ -450,7 +461,7 @@ static ir_ref llvm2ir_switch(ir_ctx *ctx, LLVMValueRef insn)
 {
 	ir_ref ref;
 	LLVMValueRef op0 = LLVMGetOperand(insn, 0);
-	ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 	ref = ir_SWITCH(llvm2ir_op(ctx, op0, type));
 	ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
@@ -460,7 +471,7 @@ static ir_ref llvm2ir_switch(ir_ctx *ctx, LLVMValueRef insn)
 static ir_ref llvm2ir_unary_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op)
 {
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
-	ir_type type = llvm2ir_type(LLVMTypeOf(expr));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	ir_ref ref;
 
 	ref = ir_fold1(ctx, IR_OPT(op, type), llvm2ir_op(ctx, op0, type));
@@ -477,7 +488,7 @@ static ir_ref llvm2ir_binary_expr(ir_ctx *ctx, ir_op op, ir_type type, LLVMValue
 
 static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef expr, ir_op op)
 {
-	ir_type type = llvm2ir_type(LLVMTypeOf(expr));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	ir_ref ref;
 
 	if (opcode == LLVMUDiv || opcode == LLVMURem) {
@@ -496,8 +507,8 @@ static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpco
 	ir_type src_type, dst_type;
 	ir_ref ref;
 
-	src_type = llvm2ir_type(LLVMTypeOf(op0));
-	dst_type = llvm2ir_type(LLVMTypeOf(expr));
+	src_type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	dst_type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	if (IR_IS_TYPE_VECTOR(src_type) || IR_IS_TYPE_VECTOR(dst_type)) {
 		/* pass */
 	} else if (op == IR_ZEXT) {
@@ -539,7 +550,7 @@ static ir_ref llvm2ir_icmp_op(ir_ctx *ctx, LLVMValueRef expr)
 {
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
-	ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	ir_ref ref;
 	ir_op op;
 
@@ -565,7 +576,7 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 {
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
-	ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	ir_ref ref;
 	ir_op op;
 	LLVMRealPredicate predicate = LLVMGetFCmpPredicate(expr);
@@ -614,7 +625,7 @@ static ir_ref llvm2ir_cond_op(ir_ctx *ctx, LLVMValueRef expr)
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
 	LLVMValueRef op2 = LLVMGetOperand(expr, 2);
-	ir_type type = llvm2ir_type(LLVMTypeOf(expr));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	ir_ref ref;
 
 	ref = ir_fold3(ctx, IR_OPT(IR_COND, type), llvm2ir_op(ctx, op0, IR_BOOL), llvm2ir_op(ctx, op1, type), llvm2ir_op(ctx, op2, type));
@@ -637,7 +648,7 @@ static void llvm2ir_alloca(ir_ctx *ctx, LLVMValueRef insn)
 		 || type_kind == LLVMPointerTypeKind
 		 || type_kind == LLVMFunctionTypeKind
 		 || type_kind == LLVMLabelTypeKind) {
-			ir_type type = llvm2ir_type(LLVMGetAllocatedType(insn));
+			ir_type type = llvm2ir_type(ctx, LLVMGetAllocatedType(insn));
 
 			size_t name_len;
 			const char *name = LLVMGetValueName2(insn, &name_len);
@@ -664,7 +675,7 @@ static void llvm2ir_alloca(ir_ctx *ctx, LLVMValueRef insn)
 static void llvm2ir_load(ir_ctx *ctx, LLVMValueRef insn)
 {
 	LLVMValueRef op0 = LLVMGetOperand(insn, 0);
-	ir_type type = llvm2ir_type(LLVMTypeOf(insn));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(insn));
 	ir_ref ref;
 
 	if (LLVMGetValueKind(op0) == LLVMInstructionValueKind) {
@@ -700,7 +711,7 @@ static void llvm2ir_store(ir_ctx *ctx, LLVMValueRef insn)
 {
 	LLVMValueRef op0 = LLVMGetOperand(insn, 0);
 	LLVMValueRef op1 = LLVMGetOperand(insn, 1);
-	ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	ir_ref ref, val;
 
 	val = llvm2ir_op(ctx, op0, type);
@@ -733,22 +744,22 @@ static void llvm2ir_store(ir_ctx *ctx, LLVMValueRef insn)
 	ir_addrtab_set(ctx->binding, (uintptr_t)insn, ctx->control);
 }
 
-static ir_type llvm2ir_overflow_type(LLVMTypeRef stype)
+static ir_type llvm2ir_overflow_type(ir_ctx *ctx, LLVMTypeRef stype)
 {
 	ir_type type;
 
 	IR_ASSERT(LLVMGetTypeKind(stype) == LLVMStructTypeKind);
 	IR_ASSERT(LLVMCountStructElementTypes(stype) == 2);
-	IR_ASSERT(llvm2ir_type(LLVMStructGetTypeAtIndex(stype, 1)) == IR_BOOL);
+	IR_ASSERT(llvm2ir_type(ctx, LLVMStructGetTypeAtIndex(stype, 1)) == IR_BOOL);
 	stype = LLVMStructGetTypeAtIndex(stype, 0);
-	type = llvm2ir_type(stype);
+	type = llvm2ir_type(ctx, stype);
 	IR_ASSERT(IR_IS_TYPE_INT(type));
 	return type;
 }
 
 static void llvm2ir_va_arg(ir_ctx *ctx, LLVMValueRef insn)
 {
-	ir_type type = llvm2ir_type(LLVMTypeOf(insn));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(insn));
 	ir_ref ref = ir_VA_ARG(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
 }
@@ -852,66 +863,66 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return IR_NULL;
 	} else if (STR_START(name, name_len, "llvm.smax.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
 		type = llvm2ir_signed_type(type);
 		return llvm2ir_binary_expr(ctx, IR_MAX, type, insn);
 	} else if (STR_START(name, name_len, "llvm.umax.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
 		type = llvm2ir_unsigned_type(type);
 		return llvm2ir_binary_expr(ctx, IR_MAX, type, insn);
 	} else if (STR_START(name, name_len, "llvm.maxnum.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(type))));
 		return llvm2ir_binary_expr(ctx, IR_MAX, type, insn);
 	} else if (STR_START(name, name_len, "llvm.smin.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
 		type = llvm2ir_signed_type(type);
 		return llvm2ir_binary_expr(ctx, IR_MIN, type, insn);
 	} else if (STR_START(name, name_len, "llvm.umin.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
 		type = llvm2ir_unsigned_type(type);
 		return llvm2ir_binary_expr(ctx, IR_MIN, type, insn);
 	} else if (STR_START(name, name_len, "llvm.minnum.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(type))));
 		return llvm2ir_binary_expr(ctx, IR_MIN, type, insn);
 	} else if (STR_START(name, name_len, "llvm.sadd.with.overflow.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_overflow_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_overflow_type(ctx, LLVMGetReturnType(ftype));
 		type = llvm2ir_signed_type(type);
 		return llvm2ir_binary_expr(ctx, IR_ADD_OV, type, insn);
 	} else if (STR_START(name, name_len, "llvm.uadd.with.overflow.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_overflow_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_overflow_type(ctx, LLVMGetReturnType(ftype));
 		type = llvm2ir_unsigned_type(type);
 		return llvm2ir_binary_expr(ctx, IR_ADD_OV, type, insn);
 	} else if (STR_START(name, name_len, "llvm.ssub.with.overflow.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_overflow_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_overflow_type(ctx, LLVMGetReturnType(ftype));
 		type = llvm2ir_signed_type(type);
 		return llvm2ir_binary_expr(ctx, IR_SUB_OV, type, insn);
 	} else if (STR_START(name, name_len, "llvm.usub.with.overflow.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_overflow_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_overflow_type(ctx, LLVMGetReturnType(ftype));
 		type = llvm2ir_unsigned_type(type);
 		return llvm2ir_binary_expr(ctx, IR_SUB_OV, type, insn);
 	} else if (STR_START(name, name_len, "llvm.smul.with.overflow.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_overflow_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_overflow_type(ctx, LLVMGetReturnType(ftype));
 		type = llvm2ir_signed_type(type);
 		return llvm2ir_binary_expr(ctx, IR_MUL_OV, type, insn);
 	} else if (STR_START(name, name_len, "llvm.umul.with.overflow.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_overflow_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_overflow_type(ctx, LLVMGetReturnType(ftype));
 		type = llvm2ir_unsigned_type(type);
 		return llvm2ir_binary_expr(ctx, IR_MUL_OV, type, insn);
 	} else if (STR_START(name, name_len, "llvm.sadd.sat.")) {
@@ -919,7 +930,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		ir_val val = {0};
 
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		type = llvm2ir_signed_type(type);
 		op0 = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
@@ -987,7 +998,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		ir_val val = {0};
 
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		type = llvm2ir_unsigned_type(type);
 		ref = llvm2ir_binary_expr(ctx, IR_ADD_OV, type, insn);
@@ -1005,7 +1016,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		ir_val val = {0};
 
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		type = llvm2ir_signed_type(type);
 		op0 = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
@@ -1073,7 +1084,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		ir_val val;
 
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		type = llvm2ir_unsigned_type(type);
 		ref = llvm2ir_binary_expr(ctx, IR_SUB_OV, type, insn);
@@ -1083,23 +1094,23 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_START(name, name_len, "llvm.abs.")) {
 		IR_ASSERT(count == 2);
 		// TODO: support for the second argument
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
 		return ir_ABS(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.fabs.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(type))));
 		return ir_ABS(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.bswap.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		return ir_BSWAP(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.fshl.")
 			&& count == 3
 			&& LLVMGetOperand(insn, 0) == LLVMGetOperand(insn, 1)) {
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		return ir_ROL(type,
 			llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type),
@@ -1107,7 +1118,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_START(name, name_len, "llvm.fshr.")
 			&& count == 3
 			&& LLVMGetOperand(insn, 0) == LLVMGetOperand(insn, 1)) {
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		return ir_ROR(type,
 			llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type),
@@ -1131,18 +1142,18 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return IR_NULL;
 	} else if (STR_START(name, name_len, "llvm.ctpop.")) {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
-		ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 		return ir_CTPOP(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.ctlz.")) {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
-		ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 		// TODO: support for the second argument
 		return ir_CTLZ(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.cttz.")) {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
-		ir_type type = llvm2ir_type(LLVMTypeOf(op0));
+		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 		// TODO: support for the second argument
 		return ir_CTTZ(type, llvm2ir_op(ctx, op0, type));
@@ -1185,7 +1196,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ctx->control;
 	} else if (STR_START(name, name_len, "llvm.sqrt.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("sqrt", IR_DOUBLE, IR_DOUBLE);
@@ -1195,7 +1206,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.sin.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("sin", IR_DOUBLE, IR_DOUBLE);
@@ -1205,7 +1216,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.cos.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("cos", IR_DOUBLE, IR_DOUBLE);
@@ -1215,7 +1226,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.pow.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("pow", IR_DOUBLE, IR_DOUBLE);
@@ -1226,7 +1237,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 			llvm2ir_op(ctx, LLVMGetOperand(insn, 1), type));
 	} else if (STR_START(name, name_len, "llvm.exp.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("exp", IR_DOUBLE, IR_DOUBLE);
@@ -1236,7 +1247,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.exp2.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("exp2", IR_DOUBLE, IR_DOUBLE);
@@ -1246,7 +1257,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.exp10.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("exp10", IR_DOUBLE, IR_DOUBLE);
@@ -1256,7 +1267,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.ldexp.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_2("ldexp", IR_DOUBLE, IR_DOUBLE, IR_I32);
@@ -1267,7 +1278,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 			llvm2ir_op(ctx, LLVMGetOperand(insn, 1), IR_I32));
 	} else if (STR_START(name, name_len, "llvm.log.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("log", IR_DOUBLE, IR_DOUBLE);
@@ -1277,7 +1288,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.log2.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("log2", IR_DOUBLE, IR_DOUBLE);
@@ -1287,7 +1298,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.log10.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("log10", IR_DOUBLE, IR_DOUBLE);
@@ -1297,7 +1308,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.copysign.")) {
 		IR_ASSERT(count == 2);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_2("copysign", IR_DOUBLE, IR_DOUBLE, IR_DOUBLE);
@@ -1308,7 +1319,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 			llvm2ir_op(ctx, LLVMGetOperand(insn, 1), type));
 	} else if (STR_START(name, name_len, "llvm.floor.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("floor", IR_DOUBLE, IR_DOUBLE);
@@ -1318,7 +1329,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.ceil.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("ceil", IR_DOUBLE, IR_DOUBLE);
@@ -1328,7 +1339,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.trunc.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("trunc", IR_DOUBLE, IR_DOUBLE);
@@ -1338,7 +1349,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.round.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("round", IR_DOUBLE, IR_DOUBLE);
@@ -1348,7 +1359,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_CALL_1(type, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.rint.")) {
 		IR_ASSERT(count == 1);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		if (type == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("rint", IR_DOUBLE, IR_DOUBLE);
@@ -1361,7 +1372,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		ir_ref op1, op2;
 
 		IR_ASSERT(count == 3);
-		type = llvm2ir_type(LLVMGetReturnType(ftype));
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(type))));
 		op1 = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
 		op2 = llvm2ir_op(ctx, LLVMGetOperand(insn, 1), type);
@@ -1389,7 +1400,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_START(name, name_len, "llvm.expect.")) {
 		/* The value passes through; a conditional branch on it gets a hint, see llvm2ir_unlikely_branch() */
 		IR_ASSERT(count == 2 || count == 3);
-		return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), llvm2ir_type(LLVMGetReturnType(ftype)));
+		return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), llvm2ir_type(ctx, LLVMGetReturnType(ftype)));
 	} else {
 		fprintf(stderr, "Unsupported LLVM intrinsic: %s\n", name);
 		IR_ASSERT(0);
@@ -1402,20 +1413,20 @@ static ir_ref llvm2ir_builtin(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype,
 	ir_ref func;
 
 	if (STR_EQUAL(name, name_len, "abs")) {
-		if (count == 1 && llvm2ir_type(LLVMGetReturnType(ftype)) == IR_I32) {
+		if (count == 1 && llvm2ir_type(ctx, LLVMGetReturnType(ftype)) == IR_I32) {
 			return ir_ABS(IR_I32, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), IR_I32));
 		}
 	} else if (STR_EQUAL(name, name_len, "labs")) {
-		if (count == 1 && llvm2ir_type(LLVMGetReturnType(ftype)) == IR_I64) {
+		if (count == 1 && llvm2ir_type(ctx, LLVMGetReturnType(ftype)) == IR_I64) {
 			return ir_ABS(IR_I64, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), IR_I64));
 		}
 	} else if (STR_EQUAL(name, name_len, "sqrt")) {
-		if (count == 1 && llvm2ir_type(LLVMGetReturnType(ftype)) == IR_DOUBLE) {
+		if (count == 1 && llvm2ir_type(ctx, LLVMGetReturnType(ftype)) == IR_DOUBLE) {
 			func = BUILTIN_FUNC_1("sqrt", IR_DOUBLE, IR_DOUBLE);
 			return ir_CALL_1(IR_DOUBLE, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), IR_DOUBLE));
 		}
 	} else if (STR_EQUAL(name, name_len, "sqrtf")) {
-		if (count == 1 && llvm2ir_type(LLVMGetReturnType(ftype)) == IR_FLOAT) {
+		if (count == 1 && llvm2ir_type(ctx, LLVMGetReturnType(ftype)) == IR_FLOAT) {
 			func = BUILTIN_FUNC_1("sqrtf", IR_FLOAT, IR_FLOAT);
 			return ir_CALL_1(IR_FLOAT, func, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), IR_FLOAT));
 		}
@@ -1536,7 +1547,7 @@ static bool llvm2ir_inline(ir_ctx *ctx, LLVMValueRef insn, LLVMValueRef func, LL
 		LLVMAttributeRef attr;
 		LLVMTypeRef val_type;
 		LLVMValueRef arg = LLVMGetOperand(insn, i);
-		ir_type type = llvm2ir_type(LLVMTypeOf(arg));
+		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(arg));
 
 		ref = llvm2ir_op(ctx, arg, type);
 		if ((attr = LLVMGetEnumAttributeAtIndex(func, i + 1, LLVMAttrByVal)) != NULL
@@ -1558,7 +1569,7 @@ static bool llvm2ir_inline(ir_ctx *ctx, LLVMValueRef insn, LLVMValueRef func, LL
 		ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
 	} else if (!ctx->control) {
 		ir_val val;
-		ir_type type = llvm2ir_type(LLVMGetReturnType(LLVMGlobalGetValueType(func)));
+		ir_type type = llvm2ir_type(ctx, LLVMGetReturnType(LLVMGlobalGetValueType(func)));
 
 		ir_BEGIN(IR_UNUSED);
 		if (type != IR_VOID) {
@@ -1639,7 +1650,7 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 	args = alloca(sizeof(ir_ref) * count);
 	for (i = 0; i < count; i++) {
 		arg = LLVMGetOperand(insn, i);
-		type = llvm2ir_type(LLVMTypeOf(arg));
+		type = llvm2ir_type(ctx, LLVMTypeOf(arg));
 		args[i] = llvm2ir_op(ctx, arg, type);
 	}
 	for (i = 0; i < count; i++) {
@@ -1665,11 +1676,11 @@ static void llvm2ir_call(ir_ctx *ctx, LLVMValueRef insn, LLVMModuleRef module, L
 			if (LLVMGetInstructionOpcode(next_insn) == LLVMRet
 			 && LLVMGetNumOperands(next_insn) == 1
 			 && LLVMGetOperand(next_insn, 1) == insn) {
-				ir_TAILCALL_N(llvm2ir_type(LLVMGetReturnType(ftype)), llvm2ir_op(ctx, func, IR_ADDR), count, args);
+				ir_TAILCALL_N(llvm2ir_type(ctx, LLVMGetReturnType(ftype)), llvm2ir_op(ctx, func, IR_ADDR), count, args);
 				return;
 			}
 		}
-		ref = ir_CALL_N(llvm2ir_type(LLVMGetReturnType(ftype)), llvm2ir_op(ctx, func, IR_ADDR), count, args);
+		ref = ir_CALL_N(llvm2ir_type(ctx, LLVMGetReturnType(ftype)), llvm2ir_op(ctx, func, IR_ADDR), count, args);
 	} while (0);
 	ir_addrtab_set(ctx->binding, (uintptr_t)insn, ref);
 }
@@ -1718,9 +1729,9 @@ static void llvm2ir_vector_extract(ir_ctx *ctx, LLVMValueRef expr)
 {
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
-	ir_type type = llvm2ir_type(LLVMTypeOf(expr));
-	ir_type type0 = llvm2ir_type(LLVMTypeOf(op0));
-	ir_type type1 = llvm2ir_type(LLVMTypeOf(op1));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
+	ir_type type0 = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	ir_type type1 = llvm2ir_type(ctx, LLVMTypeOf(op1));
 	ir_ref ref;
 
 	IR_ASSERT(LLVMGetNumOperands(expr) == 2);
@@ -1734,9 +1745,9 @@ static void llvm2ir_vector_insert(ir_ctx *ctx, LLVMValueRef expr)
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
 	LLVMValueRef op2 = LLVMGetOperand(expr, 2);
-	ir_type type = llvm2ir_type(LLVMTypeOf(op0));
-	ir_type type1 = llvm2ir_type(LLVMTypeOf(op1));
-	ir_type type2 = llvm2ir_type(LLVMTypeOf(op2));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	ir_type type1 = llvm2ir_type(ctx, LLVMTypeOf(op1));
+	ir_type type2 = llvm2ir_type(ctx, LLVMTypeOf(op2));
 	ir_ref ref;
 
 	IR_ASSERT(LLVMGetNumOperands(expr) == 3);
@@ -1748,7 +1759,7 @@ static void llvm2ir_vector_insert(ir_ctx *ctx, LLVMValueRef expr)
 
 static void llvm2ir_vector_shuffle(ir_ctx *ctx, LLVMValueRef expr)
 {
-	ir_type type = llvm2ir_type(LLVMTypeOf(expr));
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	LLVMValueRef op0, op1;
 	ir_type type0, type1;
 	uint32_t i, n;
@@ -1757,14 +1768,14 @@ static void llvm2ir_vector_shuffle(ir_ctx *ctx, LLVMValueRef expr)
 
 	IR_ASSERT(LLVMGetNumOperands(expr) == 2);
 	op0 = LLVMGetOperand(expr, 0);
-	type0 = llvm2ir_type(LLVMTypeOf(op0));
+	type0 = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	ref0 = llvm2ir_op(ctx, op0, type0);
 	op1 = LLVMGetOperand(expr, 1);
 	if (op0 == op1 || LLVMGetValueKind(op1) == LLVMPoisonValueValueKind) {
 		type1 = type0;
 		ref1 = ref0;
 	} else {
-		type1 = llvm2ir_type(LLVMTypeOf(op1));
+		type1 = llvm2ir_type(ctx, LLVMTypeOf(op1));
 		ref1 = llvm2ir_op(ctx, op1, type1);
 	}
 
@@ -2095,7 +2106,7 @@ static void llvm2ir_bb_start(ir_ctx *ctx, LLVMBasicBlockRef bb, LLVMBasicBlockRe
 			for (i = 1; i < count; i++) {
 				if (LLVMGetSuccessor(insn, i) == bb) {
 					LLVMValueRef val = LLVMGetSwitchCaseValue(insn, i);
-					ir_type type = llvm2ir_type(LLVMTypeOf(val));
+					ir_type type = llvm2ir_type(ctx, LLVMTypeOf(val));
 					ir_CASE_VAL(ref, llvm2ir_op(ctx, val, type));
 					break;
 				}
@@ -2107,7 +2118,7 @@ static void llvm2ir_bb_start(ir_ctx *ctx, LLVMBasicBlockRef bb, LLVMBasicBlockRe
 			for (i = 2; i < count; i += 2) {
 				if (LLVMValueAsBasicBlock(LLVMGetOperand(insn, i + 1)) == bb) {
 					LLVMValueRef val = LLVMGetOperand(insn, i);
-					ir_type type = llvm2ir_type(LLVMTypeOf(val));
+					ir_type type = llvm2ir_type(ctx, LLVMTypeOf(val));
 					ir_CASE_VAL(ref, llvm2ir_op(ctx, val, type));
 					break;
 				}
@@ -2177,7 +2188,7 @@ static int llvm2ir_func(ir_ctx *ctx, LLVMValueRef func, LLVMModuleRef module)
 	if (LLVMIsFunctionVarArg(ftype)) {
 		ctx->flags |= IR_VARARG_FUNC;
 	}
-	ctx->ret_type = llvm2ir_type(LLVMGetReturnType(ftype));
+	ctx->ret_type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 
 	/* Reuse "binding" for LLVMValueRef -> ir_ref hash */
 	ctx->binding = ir_mem_malloc(sizeof(ir_hashtab));
@@ -2192,7 +2203,7 @@ static int llvm2ir_func(ir_ctx *ctx, LLVMValueRef func, LLVMModuleRef module)
 		char buf[32];
 
 		param = LLVMGetParam(func, i);
-		type = llvm2ir_type(LLVMTypeOf(param));
+		type = llvm2ir_type(ctx, LLVMTypeOf(param));
 		if (type == IR_BAD_TYPE) {
 			return 0;
 		}
@@ -2479,7 +2490,7 @@ next:
 						IR_ASSERT(b < bb_count);
 						if (predecessors[b].count > 1) {
 							LLVMValueRef val = LLVMGetSwitchCaseValue(insn, j);
-							ir_type type = llvm2ir_type(LLVMTypeOf(val));
+							ir_type type = llvm2ir_type(ctx, LLVMTypeOf(val));
 							ir_CASE_VAL(ref, llvm2ir_op(ctx, val, type));
 							if (ir_bitset_in(visited, b)) {
 								llvm2ir_patch_merge(ctx, bb_starts[b], ir_LOOP_END(), i, predecessor_edges + predecessors[b].refs);
@@ -2498,7 +2509,7 @@ next:
 						IR_ASSERT(b < bb_count);
 						if (predecessors[b].count > 1) {
 							LLVMValueRef val = LLVMGetOperand(insn, j);
-							ir_type type = llvm2ir_type(LLVMTypeOf(val));
+							ir_type type = llvm2ir_type(ctx, LLVMTypeOf(val));
 							ir_CASE_VAL(ref, llvm2ir_op(ctx, val, type));
 							if (ir_bitset_in(visited, b)) {
 								llvm2ir_patch_merge(ctx, bb_starts[b], ir_LOOP_END(), i, predecessor_edges + predecessors[b].refs);
@@ -2606,9 +2617,9 @@ next:
 					/* Incoming edges from unreachable blocks are not counted */
 					count = predecessors[i].count;
 					if (LLVMGetTypeKind(LLVMTypeOf(insn)) == LLVMStructTypeKind) {
-						type = llvm2ir_overflow_type(LLVMTypeOf(insn));
+						type = llvm2ir_overflow_type(ctx, LLVMTypeOf(insn));
 					} else {
-						type = llvm2ir_type(LLVMTypeOf(insn));
+						type = llvm2ir_type(ctx, LLVMTypeOf(insn));
 					}
 					if (count != 1) {
 						memset(inputs, 0, count * sizeof(ir_ref));
@@ -2728,12 +2739,12 @@ static int llvm2ir_external_func(ir_loader *loader, const char *name, LLVMValueR
 	if (LLVMIsFunctionVarArg(ftype)) {
 		flags |= IR_VARARG_FUNC;
 	}
-	ret_type = llvm2ir_type(LLVMGetReturnType(ftype));
+	ret_type = llvm2ir_type(NULL, LLVMGetReturnType(ftype));
 
 	count = LLVMCountParams(func);
 	param_types = alloca(count * sizeof(ir_type));
 	for (i = 0; i < count; i++) {
-		param_types[i] = llvm2ir_type(LLVMTypeOf(LLVMGetParam(func, i)));
+		param_types[i] = llvm2ir_type(NULL, LLVMTypeOf(LLVMGetParam(func, i)));
 	}
 
 	return loader->external_func_dcl(loader, name, flags, ret_type, count, param_types);
@@ -2756,12 +2767,12 @@ static int llvm2ir_forward_func(ir_loader *loader, LLVMContextRef context,
 	if (is_static) {
 		flags |= IR_STATIC;
 	}
-	ret_type = llvm2ir_type(LLVMGetReturnType(ftype));
+	ret_type = llvm2ir_type(NULL, LLVMGetReturnType(ftype));
 
 	count = LLVMCountParams(func);
 	param_types = alloca(count * sizeof(ir_type));
 	for (i = 0; i < count; i++) {
-		param_types[i] = llvm2ir_type(LLVMTypeOf(LLVMGetParam(func, i)));
+		param_types[i] = llvm2ir_type(NULL, LLVMTypeOf(LLVMGetParam(func, i)));
 	}
 
 	return loader->forward_func_dcl(loader, name, flags, ret_type, count, param_types);
@@ -2786,7 +2797,7 @@ static int llvm2ir_data(ir_loader *loader, LLVMContextRef context, LLVMTargetDat
 
 	switch (kind) {
 		case LLVMConstantIntValueKind:
-			t = llvm2ir_type(type);
+			t = llvm2ir_type(NULL, type);
 			IR_ASSERT(IR_IS_TYPE_INT(t));
 			if (IR_IS_TYPE_SIGNED(t)) {
 				val.i64 = LLVMConstIntGetSExtValue(op);
@@ -2804,7 +2815,7 @@ static int llvm2ir_data(ir_loader *loader, LLVMContextRef context, LLVMTargetDat
 			}
 			return loader->sym_data(loader, t, 1, p);
 		case LLVMConstantFPValueKind:
-			t = llvm2ir_type(type);
+			t = llvm2ir_type(NULL, type);
 			if (t == IR_DOUBLE) {
 				val.d = LLVMConstRealGetDouble(op, &lose);
 				return loader->sym_data(loader, t, 1, &val.d);
@@ -2856,7 +2867,7 @@ static int llvm2ir_data(ir_loader *loader, LLVMContextRef context, LLVMTargetDat
 				case LLVMPointerTypeKind:
 				case LLVMFunctionTypeKind:
 				case LLVMLabelTypeKind:
-					t = llvm2ir_type(type);
+					t = llvm2ir_type(NULL, type);
 					val.u64 = 0;
 					return loader->sym_data(loader, t, 1, &val.u64);
 				default:
@@ -2891,7 +2902,7 @@ static int llvm2ir_data(ir_loader *loader, LLVMContextRef context, LLVMTargetDat
 			if (opcode == LLVMPtrToInt) {
 				LLVMValueRef op0 = LLVMGetOperand(op, 0);
 
-				t = llvm2ir_type(LLVMTypeOf(op0));
+				t = llvm2ir_type(NULL, LLVMTypeOf(op0));
 				IR_ASSERT(IR_IS_TYPE_INT(t));
 				if (ir_type_size[t] == ir_type_size[IR_ADDR]) {
 					op = op0;
@@ -2914,7 +2925,7 @@ static int llvm2ir_data(ir_loader *loader, LLVMContextRef context, LLVMTargetDat
 				LLVMValueRef op0 = LLVMGetOperand(op, 0);
 
 				if (LLVMGetValueKind(op0) == LLVMConstantIntValueKind) {
-					t = llvm2ir_type(LLVMTypeOf(op0));
+					t = llvm2ir_type(NULL, LLVMTypeOf(op0));
 					IR_ASSERT(IR_IS_TYPE_INT(t));
 					if (IR_IS_TYPE_SIGNED(t)) {
 						val.i64 = LLVMConstIntGetSExtValue(op0);
@@ -2933,11 +2944,11 @@ static int llvm2ir_data(ir_loader *loader, LLVMContextRef context, LLVMTargetDat
 			if (LLVMGetTypeKind(type) == LLVMArrayTypeKind) {
 				el_type = LLVMGetElementType(type);
 				len = LLVMGetArrayLength(type);
-				t = llvm2ir_type(el_type);
+				t = llvm2ir_type(NULL, el_type);
 				val.i64 = 0;
 				return loader->sym_data(loader, t, len, &val.i64);
 			} else {
-				t = llvm2ir_type(type);
+				t = llvm2ir_type(NULL, type);
 				val.i64 = 0;
 				return loader->sym_data(loader, t, 1, &val.i64);
 			}
@@ -3148,7 +3159,7 @@ static int ir_load_llvm_module(ir_loader *loader, LLVMContextRef context, LLVMMo
 				break;
 		}
 		ctx.rules = (void*)target_data;
-		if (!llvm2ir_func(&ctx, func, module)) {
+		if (!llvm2ir_func(&ctx, func, module) || ctx.status) {
 			ctx.rules = NULL;
 			ir_free(&ctx);
 			fprintf(stderr, "Cannot compile function \"%s\"\n", name);
