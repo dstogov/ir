@@ -527,6 +527,10 @@ bool ir_check(const ir_ctx *ctx)
 							fprintf(stderr, "ir_base[%d].type must not be uintptr_t (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 							break;
+						} else if (insn->type == IR_BOOL) {
+							fprintf(stderr, "ir_base[%d].type must not be bool (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+							break;
 						}
 						IR_FALLTHROUGH;
 					case IR_SEXT:
