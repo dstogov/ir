@@ -1,0 +1,50 @@
+--TEST--
+Arithmetic and bit-manipulation instructions must not have a bool result
+--CODE--
+{
+	l_1 = START(l_4);
+	bool d_2 = PARAM(l_1, "a", 1);
+	bool d_3 = PARAM(l_1, "b", 2);
+	bool d_4 = ADD(d_2, d_3);
+	bool d_5 = SUB(d_2, d_3);
+	bool d_6 = MUL(d_2, d_3);
+	bool d_7 = DIV(d_2, d_3);
+	bool d_8 = NEG(d_2);
+	bool d_9 = ABS(d_2);
+	bool d_10 = ADD_OV(d_2, d_3);
+	bool d_11 = SUB_OV(d_2, d_3);
+	bool d_12 = MUL_OV(d_2, d_3);
+	bool d_13 = MOD(d_2, d_3);
+	bool d_14 = SHL(d_2, d_3);
+	bool d_15 = SHR(d_2, d_3);
+	bool d_16 = SAR(d_2, d_3);
+	bool d_17 = ROL(d_2, d_3);
+	bool d_18 = ROR(d_2, d_3);
+	bool d_19 = CTPOP(d_2);
+	bool d_20 = CTLZ(d_2);
+	bool d_21 = CTTZ(d_2);
+	l_4 = RETURN(l_1, d_2);
+}
+--EXPECT--
+ir_base[4].type must not be bool (instruction ADD)
+ir_base[5].type must not be bool (instruction SUB)
+ir_base[6].type must not be bool (instruction MUL)
+ir_base[7].type must not be bool (instruction DIV)
+ir_base[8].type must not be bool (instruction NEG)
+ir_base[9].type must not be bool (instruction ABS)
+ir_base[10].type must be integer (instruction ADD_OV)
+ir_base[11].type must be integer (instruction SUB_OV)
+ir_base[12].type must be integer (instruction MUL_OV)
+ir_base[13].type must be integer or vector (instruction MOD)
+ir_base[14].type must be integer or vector (instruction SHL)
+ir_base[15].type must be integer or vector (instruction SHR)
+ir_base[16].type must be integer or vector (instruction SAR)
+ir_base[17].type must be integer (instruction ROL)
+ir_base[18].type must be integer (instruction ROR)
+ir_base[19].type must be integer (instruction CTPOP)
+ir_base[20].type must be integer (instruction CTLZ)
+ir_base[21].type must be integer (instruction CTTZ)
+ERROR: IR check failed
+ERROR: function compilation failed at line 25
+
+exit code = 2

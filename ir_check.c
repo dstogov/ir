@@ -527,6 +527,10 @@ bool ir_check(const ir_ctx *ctx)
 							fprintf(stderr, "ir_base[%d].type must not be uintptr_t (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 							break;
+						} else if (insn->type == IR_BOOL) {
+							fprintf(stderr, "ir_base[%d].type must not be bool (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+							break;
 						}
 						IR_FALLTHROUGH;
 					case IR_SEXT:
@@ -555,10 +559,22 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						break;
+					case IR_ADD:
+					case IR_SUB:
+					case IR_MUL:
+					case IR_DIV:
+					case IR_NEG:
+					case IR_ABS:
+						/* only logical operations keep a bool at 0 or 1 */
+						if (insn->type == IR_BOOL) {
+							fprintf(stderr, "ir_base[%d].type must not be bool (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+						}
+						break;
 					case IR_ADD_OV:
 					case IR_SUB_OV:
 					case IR_MUL_OV:
-						if (!IR_IS_TYPE_INT(insn->type)) {
+						if (!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						}
@@ -575,14 +591,20 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						break;
-					case IR_MOD:
 					case IR_OR:
 					case IR_AND:
 					case IR_XOR:
+						if (!IR_IS_TYPE_INT(insn->type)
+						 && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type)))) {
+							fprintf(stderr, "ir_base[%d].type must be integer or vector (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+						}
+						break;
+					case IR_MOD:
 					case IR_SHL:
 					case IR_SHR:
 					case IR_SAR:
-						if (!IR_IS_TYPE_INT(insn->type)
+						if ((!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL)
 						 && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type)))) {
 							fprintf(stderr, "ir_base[%d].type must be integer or vector (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
@@ -590,7 +612,7 @@ bool ir_check(const ir_ctx *ctx)
 						break;
 					case IR_ROL:
 					case IR_ROR:
-						if (!IR_IS_TYPE_INT(insn->type)) {
+						if (!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						}
@@ -607,7 +629,7 @@ bool ir_check(const ir_ctx *ctx)
 					case IR_CTPOP:
 					case IR_CTLZ:
 					case IR_CTTZ:
-						if (!IR_IS_TYPE_INT(insn->type)) {
+						if (!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						} else if (ir_type_size[insn->type] > sizeof(void*)) {
