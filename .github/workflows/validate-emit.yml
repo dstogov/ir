@@ -1,0 +1,16 @@
+name: Validate emitted code
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-emit:
+    name: 'Compile emitted C and LLVM expectations'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: validate
+        run: make validate-emit
