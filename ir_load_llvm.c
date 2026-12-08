@@ -518,7 +518,17 @@ static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef exp
 	return ref;
 }
 
-/* LLVM truncation to i1 keeps the lowest bit */
+/* "trunc nuw" guarantees the dropped bits are zero */
+static bool llvm2ir_trunc_has_nuw(LLVMValueRef expr)
+{
+#if LLVM_VERSION_MAJOR >= 19
+	return LLVMIsAInstruction(expr) && LLVMGetNUW(expr);
+#else
+	return 0;
+#endif
+}
+
+/* LLVM truncation to i1 keeps the lowest bit, so 2 becomes false */
 static ir_ref llvm2ir_int_to_bool(ir_ctx *ctx, ir_ref ref, ir_type src_type)
 {
 	ir_val val;
@@ -539,7 +549,7 @@ static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpco
 	dst_type = llvm2ir_type(LLVMTypeOf(expr));
 	if (IR_IS_TYPE_VECTOR(src_type) || IR_IS_TYPE_VECTOR(dst_type)) {
 		/* pass */
-	} else if (op == IR_TRUNC && dst_type == IR_BOOL) {
+	} else if (op == IR_TRUNC && dst_type == IR_BOOL && !llvm2ir_trunc_has_nuw(expr)) {
 		ref = llvm2ir_int_to_bool(ctx, llvm2ir_op(ctx, op0, src_type), src_type);
 		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 		return ref;
