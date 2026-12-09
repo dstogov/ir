@@ -110,7 +110,7 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 				fprintf(stderr, "Unsupported LLVM vector base type\n");
 				IR_ASSERT(0);
 				if (ctx) {
-					ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+					ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 				}
 				return IR_BAD_TYPE;
 			}
@@ -118,7 +118,7 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 				fprintf(stderr, "Unsupported LLVM vector length: %u\n", count);
 				IR_ASSERT(0);
 				if (ctx) {
-					ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+					ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 				}
 				return IR_BAD_TYPE;
 			}
@@ -132,7 +132,7 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 	IR_ASSERT(0);
 	LLVMDisposeMessage(str);
 	if (ctx) {
-		ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 	}
 	return IR_BAD_TYPE;
 }
@@ -314,6 +314,7 @@ static ir_ref llvm2ir_const_vector(ir_ctx *ctx, LLVMValueRef op, ir_type type)
 			default:
 				fprintf(stderr, "Unsupported LLVM value kind: %d\n", kind);
 				IR_ASSERT(0);
+				ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 				return 0;
 		}
 	}
@@ -414,6 +415,7 @@ static ir_ref llvm2ir_op(ir_ctx *ctx, LLVMValueRef op, ir_type type)
 		default:
 			fprintf(stderr, "Unsupported LLVM value kind: %d\n", kind);
 			IR_ASSERT(0);
+			ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 			return 0;
 	}
 
@@ -582,6 +584,13 @@ static ir_ref llvm2ir_icmp_op(ir_ctx *ctx, LLVMValueRef expr)
 	ir_ref ref;
 	ir_op op;
 
+	if (IR_IS_TYPE_VECTOR(type)) {
+		fprintf(stderr, "Unsupported LLVM vector comparison\n");
+		IR_ASSERT(0);
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
+		return 0;
+	}
+
 	switch (LLVMGetICmpPredicate(expr)) {
 		case LLVMIntEQ:  op = IR_EQ;  break;
 		case LLVMIntNE:  op = IR_NE;  break;
@@ -608,6 +617,13 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 	ir_ref ref;
 	ir_op op;
 	LLVMRealPredicate predicate = LLVMGetFCmpPredicate(expr);
+
+	if (IR_IS_TYPE_VECTOR(type)) {
+		fprintf(stderr, "Unsupported LLVM vector comparison\n");
+		IR_ASSERT(0);
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
+		return 0;
+	}
 
 	/* IR EQ is ordered and IR NE is unordered, so neither matches UEQ or ONE:
 	 * UEQ(a, b) = UNORDERED(a, b) | EQ(a, b), ONE(a, b) = ORDERED(a, b) & NE(a, b) */
@@ -1432,6 +1448,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else {
 		fprintf(stderr, "Unsupported LLVM intrinsic: %s\n", name);
 		IR_ASSERT(0);
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 	}
 	return IR_UNUSED;
 }
@@ -2036,6 +2053,7 @@ static ir_ref llvm2ir_const_expr(ir_ctx *ctx, LLVMValueRef expr)
 	}
 	fprintf(stderr, "Unsupported LLVM expr: %d\n", opcode);
 	IR_ASSERT(0);
+	ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 	return 0;
 }
 
@@ -2070,7 +2088,9 @@ static ir_ref llvm2ir_auto_cast(ir_ctx *ctx, ir_ref ref, ir_type src_type, ir_ty
 			return ir_INT2FP(type, ref);
 		}
 	}
+	fprintf(stderr, "Unsupported LLVM value conversion\n");
 	IR_ASSERT(0);
+	ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 	return ref;
 }
 
@@ -2699,9 +2719,21 @@ next:
 				default:
 					fprintf(stderr, "Unsupported LLVM insn: %d\n", opcode);
 					IR_ASSERT(0);
-					return 0;
+					ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
+					break;
+			}
+			if (ctx->status) {
+				/* Stop at the first unsupported type or instruction, later ones may use its result */
+				break;
 			}
 		}
+		if (ctx->status) {
+			break;
+		}
+	}
+
+	if (ctx->status) {
+		goto cleanup;
 	}
 
 	/* Backpatch PHIs */
@@ -2734,6 +2766,7 @@ next:
 		}
 	}
 
+cleanup:
 	ir_mem_free(visited);
 	ir_mem_free(post_order);
 	ir_mem_free(predecessor_refs);
@@ -2743,6 +2776,10 @@ next:
 	ir_mem_free(predecessors);
 	ir_mem_free(predecessor_edges);
 	ir_mem_free(inputs);
+
+	if (ctx->status) {
+		return 0;
+	}
 
 	if (func != root_func) {
 		ir_ref phi = ir_PHI_list(inline_ret);
