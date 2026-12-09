@@ -157,6 +157,12 @@ static bool ir_check_is_addr(ir_type type)
 //???	return ir_check_types_compatible(IR_ADDR, type);
 }
 
+static bool ir_type_is_bool(ir_type type)
+{
+	return type == IR_BOOL
+		|| (IR_IS_TYPE_VECTOR(type) && IR_VECTOR_BASE_TYPE(type) == IR_BOOL);
+}
+
 /* returns the description of the expected input, or NULL if the input is valid */
 static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, int j, ir_ref input)
 {
@@ -521,7 +527,7 @@ bool ir_check(const ir_ctx *ctx)
 							fprintf(stderr, "ir_base[%d].type must not be uintptr_t (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 							break;
-						} else if (insn->type == IR_BOOL) {
+						} else if (ir_type_is_bool(insn->type)) {
 							fprintf(stderr, "ir_base[%d].type must not be bool (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 							break;
@@ -560,7 +566,7 @@ bool ir_check(const ir_ctx *ctx)
 					case IR_NEG:
 					case IR_ABS:
 						/* only logical operations keep a bool at 0 or 1 */
-						if (insn->type == IR_BOOL) {
+						if (ir_type_is_bool(insn->type)) {
 							fprintf(stderr, "ir_base[%d].type must not be bool (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						}
@@ -598,8 +604,9 @@ bool ir_check(const ir_ctx *ctx)
 					case IR_SHL:
 					case IR_SHR:
 					case IR_SAR:
-						if ((!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL)
-						 && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type)))) {
+						if (ir_type_is_bool(insn->type)
+						 || (!IR_IS_TYPE_INT(insn->type)
+						  && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type))))) {
 							fprintf(stderr, "ir_base[%d].type must be integer or vector (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						}
