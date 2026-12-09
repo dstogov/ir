@@ -1,5 +1,5 @@
 --TEST--
-Widening a signed induction variable used through ZEXT must not zero-extend a negative step
+Induction variable used through ZEXT is not widened: a signed variable with ADD of -1
 --ARGS--
 -O2 --run
 --CODE--

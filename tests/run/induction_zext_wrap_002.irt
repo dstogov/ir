@@ -1,5 +1,5 @@
 --TEST--
-Widening an unsigned induction variable must not zero-extend a negative step
+Induction variable used through ZEXT is not widened: SUB of 0xffffffff (i + 1)
 --ARGS--
 -O2 --run
 --CODE--
@@ -12,10 +12,10 @@ func test(uint32_t): uint64_t
 	uint32_t n = PARAM(l_1, "n", 1);
 	l_2 = END(l_1);
 	l_3 = LOOP_BEGIN(l_2, l_le);
-	uint32_t i = PHI(l_3, n, i_1);
+	uint32_t i = PHI(l_3, c_0, i_1);
 	uint64_t s = PHI(l_3, z, s_1);
-	uint32_t i_1 = ADD(i, c_m1);
-	bool c = NE(i, c_0);
+	uint32_t i_1 = SUB(i, c_m1);
+	bool c = NE(i, n);
 	l_if = IF(l_3, c);
 	l_t = IF_TRUE(l_if);
 	uint64_t x = ZEXT(i_1);
@@ -37,4 +37,4 @@ func main(): int32_t
 	l_4 = RETURN(l_3, zero);
 }
 --EXPECT--
-3
+6
