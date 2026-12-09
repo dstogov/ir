@@ -926,6 +926,9 @@ bool ir_check(const ir_ctx *ctx)
 				} else if (insn->op3 != i - 1) {
 					fprintf(stderr, "ir_base[%d].op3 PARAM number (%d) doesn't match its position\n", i, insn->op3);
 					ok = 0;
+				} else if (insn->op1 != 1) {
+					fprintf(stderr, "ir_base[%d].op1 reference (%d) must be START\n", i, insn->op1);
+					ok = 0;
 				}
 				break;
 		}
