@@ -19063,8 +19063,8 @@ static void ir_emit_vector_replace(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					|	movzx Rd(op3_reg), Rb(op3_reg)
 					|	pinsrb xmm(tmp_reg-IR_REG_FP_FIRST), Rd(op3_reg), (lane%16)
 				} else {
-					/* modify through stack memory */
-					int offset = width;
+					/* modify through stack memory (all 16 bytes of the register are stored) */
+					int offset = 16;
 
 					|	movdqu [Ra(IR_REG_RSP)-offset], xmm(tmp_reg-IR_REG_FP_FIRST)
 					|	mov [Ra(IR_REG_RSP)+((lane%16)-offset)], Rb(op3_reg)
@@ -19218,7 +19218,7 @@ static void ir_emit_vector_replace(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_mem mem = IR_MEM(IR_REG_RSP, offset, IR_REG_NONE, 1);
 		ir_mem mem2 = IR_MEM(IR_REG_RSP, offset, op2_reg, ir_type_size[element_type]);
 
-		ir_emit_store_mem_fp(ctx, insn->type, mem, op1_reg);
+		ir_emit_store_mem_fp(ctx, insn->type, mem, def_reg);
 		if (IR_IS_TYPE_INT(element_type)) {
 #if IR_X86_I64
 |.if not X64
