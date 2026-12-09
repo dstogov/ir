@@ -1,0 +1,100 @@
+--TEST--
+Vector comparisons with operands spilled across calls or loaded from memory
+--TARGET--
+x86*
+--ARGS--
+-O0 --run
+-O2 --run
+-O2 -mno-sse4 -mno-sse3 -mno-ssse3 --run
+-O2 -mavx --run
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func nop(void): void;
+func nop(void): void
+{
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, null);
+}
+func p(<int32_t*4>): void;
+func p(<int32_t*4>): void
+{
+	uint32_t c_0 = 0;
+	uint32_t c_1 = 1;
+	uint32_t c_2 = 2;
+	uint32_t c_3 = 3;
+	uintptr_t c_fmt = "%d %d %d %d\n";
+	uintptr_t c_printf = func printf(uintptr_t, ...): int32_t;
+	l_1 = START(l_3);
+	<int32_t*4> m = PARAM(l_1, "m", 1);
+	int32_t e0 = EXTRACT(m, c_0);
+	int32_t e1 = EXTRACT(m, c_1);
+	int32_t e2 = EXTRACT(m, c_2);
+	int32_t e3 = EXTRACT(m, c_3);
+	int32_t r, l_2 = CALL/5(l_1, c_printf, c_fmt, e0, e1, e2, e3);
+	l_3 = RETURN(l_2, null);
+}
+func test(<int32_t*4>, <int32_t*4>, <float*4>, <float*4>, uintptr_t): void;
+func test(<int32_t*4>, <int32_t*4>, <float*4>, <float*4>, uintptr_t): void
+{
+	uintptr_t c_nop = func nop(void): void;
+	uintptr_t c_p = func p(<int32_t*4>): void;
+	l_1 = START(l_20);
+	<int32_t*4> a = PARAM(l_1, "a", 1);
+	<int32_t*4> b = PARAM(l_1, "b", 2);
+	<float*4> x = PARAM(l_1, "x", 3);
+	<float*4> y = PARAM(l_1, "y", 4);
+	uintptr_t py = PARAM(l_1, "py", 5);
+	l_2 = CALL(l_1, c_nop);
+	<int32_t*4> m1 = GT(a, b);
+	l_3 = CALL/1(l_2, c_p, m1);
+	<int32_t*4> m2 = UGT(a, b);
+	l_4 = CALL/1(l_3, c_p, m2);
+	<int32_t*4> m3 = UGE(a, b);
+	l_5 = CALL/1(l_4, c_p, m3);
+	<int32_t*4> m4 = LE(a, b);
+	l_6 = CALL/1(l_5, c_p, m4);
+	<int32_t*4> m5 = ULT(a, b);
+	l_7 = CALL/1(l_6, c_p, m5);
+	<int32_t*4> m6 = LT(x, y);
+	l_8 = CALL/1(l_7, c_p, m6);
+	<int32_t*4> m7 = LE(x, y);
+	l_9 = CALL/1(l_8, c_p, m7);
+	<int32_t*4> m8 = UGT(x, y);
+	l_10 = CALL/1(l_9, c_p, m8);
+	<int32_t*4> m9 = UGE(x, y);
+	l_11 = CALL/1(l_10, c_p, m9);
+	<float*4> z1, l_12 = LOAD(l_11, py);
+	<int32_t*4> m10 = ORDERED(x, z1);
+	l_13 = CALL/1(l_12, c_p, m10);
+	<float*4> z2, l_14 = LOAD(l_13, py);
+	<int32_t*4> m11 = UNORDERED(x, z2);
+	l_15 = CALL/1(l_14, c_p, m11);
+	l_20 = RETURN(l_15, null);
+}
+func main(void): int32_t
+{
+	<int32_t*4> c_a = {1, -2, 3, -2147483648};
+	<int32_t*4> c_b = {1, 2, -3, 5};
+	<float*4> c_x = {1.0, nan, -0.0, 3.0};
+	<float*4> c_y = {2.0, 1.0, 0.0, -1.0};
+	uintptr_t c_test = func test(<int32_t*4>, <int32_t*4>, <float*4>, <float*4>, uintptr_t): void;
+	uint64_t c_16 = 16;
+	int32_t c_0 = 0;
+	l_1 = START(l_5);
+	uintptr_t py, l_2 = ALLOCA(l_1, c_16, 16);
+	l_3 = STORE(l_2, py, c_y);
+	l_4 = CALL/5(l_3, c_test, c_a, c_b, c_x, c_y, py);
+	l_5 = RETURN(l_4, c_0);
+}
+--EXPECT--
+0 0 -1 0
+0 -1 0 -1
+-1 -1 0 -1
+-1 -1 0 -1
+0 0 -1 0
+-1 0 0 0
+-1 0 -1 0
+0 -1 0 -1
+0 -1 -1 -1
+-1 0 -1 -1
+0 -1 0 0

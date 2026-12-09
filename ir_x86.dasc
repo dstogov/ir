@@ -1828,6 +1828,21 @@ static bool ir_may_fuse_load_vector(ir_ctx *ctx, ir_type type)
 {
 	return IR_VECTOR_SIZE(type) == 16 || (IR_VECTOR_SIZE(type) == 32 && (ctx->mflags & IR_X86_AVX));
 }
+
+static bool ir_may_fuse_load_vector_op(ir_ctx *ctx, ir_op op, ir_type type)
+{
+	if (op >= IR_LT && op <= IR_UGT) {
+		if (IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(type))) {
+			if (ctx->mflags & IR_X86_AVX) {
+				return 1;
+			} else if (op == IR_LT || op == IR_LE || op == IR_UGT || op == IR_UGE) {
+				return 1;
+			}
+		}
+		return 0;
+	}
+	return 1;
+}
 #endif
 
 /* register allocation */
@@ -2977,6 +2992,9 @@ get_arg_hints:
 					n++;
 				}
 			}
+			if (!ir_may_fuse_load_vector_op(ctx, insn->op, type)) {
+				flags |= IR_OP2_MUST_BE_IN_REG;
+			}
 			if (IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))) {
 				if (!(ctx->mflags & IR_X86_SSE42)
 				 && insn->op >= IR_LT && insn->op <= IR_UGT
@@ -3011,25 +3029,20 @@ get_arg_hints:
 					constraints->tmp_regs[n] = IR_TMP_REG(3, type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 					n++;
 				}
-				if (insn->op == IR_LT || insn->op == IR_GE || insn->op == IR_ULT ||  insn->op == IR_UGE) {
+				if (insn->op >= IR_LT && insn->op <= IR_UGT) {
+					/* These comparisons have no memory operand form, and their code may load op2
+					 * before it copies op1, so op1 must keep its register until the comparison */
 					flags &= ~IR_DEF_REUSES_OP1_REG;
 					flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS | IR_OP1_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
-				} else if (insn->op == IR_UGT && ir_type_size[IR_VECTOR_BASE_TYPE(type)] == 4) {
-					flags &= ~IR_DEF_REUSES_OP1_REG;
-					flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS | IR_OP1_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
-				} else if ((insn->op == IR_LE || insn->op == IR_ULT || insn->op == IR_ULE) &&
-						ir_type_size[IR_VECTOR_BASE_TYPE(type)] != 8) {
-					flags &= ~IR_DEF_REUSES_OP1_REG;
-					flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS | IR_OP1_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
-				} else if (insn->op >= IR_LT && insn->op <= IR_UGT) {
-					flags |= IR_OP1_MUST_BE_IN_REG;
 				}
 			} else {
-				if (insn->op == IR_GT || insn->op == IR_GE || insn->op == IR_ULT || insn->op == IR_ULE) {
+				if (insn->op >= IR_LT && insn->op <= IR_UGT) {
 					flags &= ~IR_DEF_REUSES_OP1_REG;
-					flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS | IR_OP1_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
-				} else if (insn->op >= IR_LT && insn->op <= IR_UGT) {
-					flags |= IR_OP1_MUST_BE_IN_REG;
+					if (insn->op == IR_GT || insn->op == IR_GE || insn->op == IR_ULT || insn->op == IR_ULE) {
+						flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS | IR_OP1_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
+					} else {
+						flags |= IR_DEF_CONFLICTS_WITH_INPUT_REGS | IR_OP1_MUST_BE_IN_REG;
+					}
 				}
 			}
 			break;
@@ -3074,6 +3087,9 @@ get_arg_hints:
 					constraints->tmp_regs[n] = IR_TMP_REG(2, type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 					n++;
 				}
+			}
+			if (!ir_may_fuse_load_vector_op(ctx, insn->op, type)) {
+				flags |= IR_OP2_MUST_BE_IN_REG;
 			}
 			if (IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))) {
 				if ((insn->op == IR_UGT || insn->op == IR_ULT || insn->op == IR_UGE || insn->op == IR_ULE) &&
@@ -4018,7 +4034,7 @@ binop_vector:
 					}
 				} else {
 					if (ir_may_fuse_load_vector(ctx, insn->type)
-					 && !(insn->op >= IR_LT && insn->op <= IR_UGT)) {
+					 && ir_may_fuse_load_vector_op(ctx, insn->op, ctx->ir_base[insn->op1].type)) {
 						/* load may be fused only into some vector comparison instructions */
 						ir_match_fuse_load(ctx, insn->op2, ref);
 					}
@@ -21063,7 +21079,7 @@ static void ir_emit_vector_binop_sse2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 							|	pcmpeqd xmm(def_reg-IR_REG_FP_FIRST), xmm(op2_reg-IR_REG_FP_FIRST)
 						} else {
 							|	pcmpeqd xmm(tmp_reg-IR_REG_FP_FIRST), xmm(tmp_reg-IR_REG_FP_FIRST)
-							|	psllw xmm(tmp_reg-IR_REG_FP_FIRST), 31
+							|	pslld xmm(tmp_reg-IR_REG_FP_FIRST), 31
 							|	pxor xmm(def_reg-IR_REG_FP_FIRST), xmm(tmp_reg-IR_REG_FP_FIRST)
 							|	pxor xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 							|	pcmpgtd xmm(def_reg-IR_REG_FP_FIRST), xmm(tmp_reg-IR_REG_FP_FIRST)
@@ -21512,6 +21528,42 @@ static void ir_emit_vector_binop_sse2(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					IR_ASSERT(IR_IS_TYPE_FP(element_type));
 					|	ASM_SSE_FP_VEC_REG_MEM_TXT_OP cmpp, element_type, def_reg, mem, 4
 				}
+				break;
+			case IR_LT:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				if (def_reg != op1_reg) {
+					|	movdqa xmm(def_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+				}
+				|	ASM_SSE_FP_VEC_REG_MEM_TXT_OP cmpp, element_type, def_reg, mem, 1
+				break;
+			case IR_LE:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				if (def_reg != op1_reg) {
+					|	movdqa xmm(def_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+				}
+				|	ASM_SSE_FP_VEC_REG_MEM_TXT_OP cmpp, element_type, def_reg, mem, 2
+				break;
+			case IR_UGT:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				if (def_reg != op1_reg) {
+					|	movdqa xmm(def_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+				}
+				|	ASM_SSE_FP_VEC_REG_MEM_TXT_OP cmpp, element_type, def_reg, mem, 6
+				break;
+			case IR_UGE:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				if (def_reg != op1_reg) {
+					|	movdqa xmm(def_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+				}
+				|	ASM_SSE_FP_VEC_REG_MEM_TXT_OP cmpp, element_type, def_reg, mem, 5
+				break;
+			case IR_ORDERED:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_SSE_FP_VEC_REG_MEM_TXT_OP cmpp, element_type, def_reg, mem, 7
+				break;
+			case IR_UNORDERED:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_SSE_FP_VEC_REG_MEM_TXT_OP cmpp, element_type, def_reg, mem, 3
 				break;
 		}
 	}
@@ -22062,7 +22114,7 @@ static void ir_emit_vector_binop_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					}
 				} else {
 					IR_ASSERT(IR_IS_TYPE_FP(element_type));
-					|	ASM_AVX_FP_VEC_REG_REG_REG_TXT_OP vcmpp, element_type, width, def_reg, op2_reg, op1_reg, 6
+					|	ASM_AVX_FP_VEC_REG_REG_REG_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, op2_reg, 9
 				}
 				break;
 			case IR_UGT:
@@ -22300,7 +22352,7 @@ static void ir_emit_vector_binop_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					}
 				} else {
 					IR_ASSERT(IR_IS_TYPE_FP(element_type));
-					|	ASM_AVX_FP_VEC_REG_REG_REG_TXT_OP vcmpp, element_type, width, def_reg, op2_reg, op1_reg, 5
+					|	ASM_AVX_FP_VEC_REG_REG_REG_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, op2_reg, 10
 				}
 				break;
 			case IR_UGE:
@@ -23201,6 +23253,46 @@ static void ir_emit_vector_binop_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					IR_ASSERT(IR_IS_TYPE_FP(element_type));
 					|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 4
 				}
+				break;
+			case IR_LT:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 1
+				break;
+			case IR_GT:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 14
+				break;
+			case IR_LE:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 2
+				break;
+			case IR_GE:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 13
+				break;
+			case IR_ULT:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 9
+				break;
+			case IR_UGT:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 6
+				break;
+			case IR_ULE:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 10
+				break;
+			case IR_UGE:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 5
+				break;
+			case IR_ORDERED:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 7
+				break;
+			case IR_UNORDERED:
+				IR_ASSERT(IR_IS_TYPE_FP(element_type));
+				|	ASM_AVX_FP_VEC_REG_REG_MEM_TXT_OP vcmpp, element_type, width, def_reg, op1_reg, mem, 3
 				break;
 		}
 	}
