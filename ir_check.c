@@ -879,6 +879,10 @@ bool ir_check(const ir_ctx *ctx)
 			case IR_LOAD_v:
 			case IR_STORE:
 			case IR_STORE_v:
+				if (n < 2 || insn->op2 <= -ctx->consts_count || insn->op2 >= ctx->insns_count) {
+					/* invalid operand (already reported) */
+					break;
+				}
 				type = ctx->ir_base[insn->op2].type;
 				if (type != IR_ADDR
 				 && (!IR_IS_TYPE_INT(type) || ir_type_size[type] != ir_type_size[IR_ADDR])) {
@@ -891,6 +895,10 @@ bool ir_check(const ir_ctx *ctx)
 			case IR_VLOAD_v:
 			case IR_VSTORE:
 			case IR_VSTORE_v:
+				if (n < 2 || insn->op2 <= -ctx->consts_count || insn->op2 >= ctx->insns_count) {
+					/* invalid operand (already reported) */
+					break;
+				}
 				if (ctx->ir_base[insn->op2].op != IR_VAR) {
 					fprintf(stderr, "ir_base[%d].op2 must be 'VAR' (%s)\n",
 						i, ir_op_name[ctx->ir_base[insn->op2].op]);
@@ -898,6 +906,10 @@ bool ir_check(const ir_ctx *ctx)
 				}
 				break;
 			case IR_RETURN:
+				if (n < 2 || insn->op2 <= -ctx->consts_count || insn->op2 >= ctx->insns_count) {
+					/* invalid operand (already reported) */
+					break;
+				}
 				if (ctx->ret_type != (insn->op2 ? ctx->ir_base[insn->op2].type : IR_VOID)) {
 					fprintf(stderr, "ir_base[%d].type incompatible return type\n", i);
 					ok = 0;
@@ -910,6 +922,10 @@ bool ir_check(const ir_ctx *ctx)
 				}
 				IR_FALLTHROUGH;
 			case IR_CALL:
+				if (n < 2 || insn->op2 <= -ctx->consts_count || insn->op2 >= ctx->insns_count) {
+					/* invalid operand (already reported) */
+					break;
+				}
 				if (ctx->ir_base[insn->op2].type != IR_ADDR
 				 || (IR_IS_CONST_REF(insn->op2)
 				  && ctx->ir_base[insn->op2].op != IR_FUNC
