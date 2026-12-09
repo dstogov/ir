@@ -1,5 +1,5 @@
 --TEST--
-Dead STORE elimination before a STORE_v of a forward-referenced address
+Dead STORE elimination after a STORE_v of a forward-referenced address
 --ARGS--
 -O1 --save
 --CODE--

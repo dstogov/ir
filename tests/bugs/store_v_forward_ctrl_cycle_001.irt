@@ -1,7 +1,7 @@
 --TEST--
 Loader alias analysis must not follow a control cycle when folding is disabled
 --ARGS--
---no-abort-on-error -O1 --save
+--no-abort-on-error --verify-ir -O1 --save
 --CODE--
 func f(uintptr_t): int32_t
 {
