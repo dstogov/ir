@@ -887,11 +887,6 @@ static void ir_emit_if(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn *in
 	if (type == IR_BOOL) {
 		fprintf(f, "\tbr i1 ");
 		ir_emit_ref(ctx, f, insn->op2);
-	} else if (IR_IS_TYPE_FP(type)) {
-		fprintf(f, "\t%%t%d = fcmp une %s ", def, ir_type_llvm_name[type]);
-		ir_emit_ref(ctx, f, insn->op2);
-		fprintf(f, ", 0.0\n");
-		fprintf(f, "\tbr i1 %%t%d", def);
 	} else {
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		fprintf(f, "\t%%t%d = icmp ne %s ", def, ir_type_llvm_name[type]);
@@ -911,11 +906,6 @@ static void ir_emit_guard(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	if (type == IR_BOOL) {
 		fprintf(f, "\tbr i1 ");
 		ir_emit_ref(ctx, f, insn->op2);
-	} else if (IR_IS_TYPE_FP(type)) {
-		fprintf(f, "\t%%t%d = fcmp une %s ", def, ir_type_llvm_name[type]);
-		ir_emit_ref(ctx, f, insn->op2);
-		fprintf(f, ", 0.0\n");
-		fprintf(f, "\tbr i1 %%t%d", def);
 	} else {
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		fprintf(f, "\t%%t%d = icmp ne %s ", def, ir_type_llvm_name[type]);
