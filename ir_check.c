@@ -303,8 +303,10 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				}
 			}
 			return NULL;
-		case IR_FP2INT:
 		case IR_FP2FP:
+			if (input_type == type) return "of a different type than result";
+			IR_FALLTHROUGH;
+		case IR_FP2INT:
 			if (IR_IS_TYPE_SCALAR(type)) {
 				if (!IR_IS_TYPE_FP(input_type)) return "a floating-point number";
 			} else if (IR_IS_TYPE_VECTOR(type)) {
