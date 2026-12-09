@@ -755,6 +755,17 @@ bool ir_check(const ir_ctx *ctx)
 						continue;
 					}
 					use_insn = &ctx->ir_base[use];
+					if (use_insn->op == IR_VAR
+					 && (j != 2
+					  || (insn->op != IR_VLOAD
+					   && insn->op != IR_VLOAD_v
+					   && insn->op != IR_VSTORE
+					   && insn->op != IR_VSTORE_v))
+					 && (j != 1 || insn->op != IR_VADDR)) {
+						fprintf(stderr, "ir_base[%d].ops[%d] (%d) %s must not use VAR\n", i, j, use, ir_op_name[insn->op]);
+						ok = 0;
+						continue;
+					}
 					switch (IR_OPND_KIND(flags, j)) {
 						case IR_OPND_DATA:
 							if (!(ir_op_flags[use_insn->op] & IR_OP_FLAG_DATA)) {

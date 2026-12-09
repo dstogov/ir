@@ -14,6 +14,7 @@ CALL target must be a function or an address
 --EXPECT--
 ir_base[3].op2 (-4) target of CALL must be a function or an address
 ir_base[4].op2 (3) target of CALL must be a function or an address
+ir_base[5].ops[2] (2) CALL must not use VAR
 ir_base[6].op2 (-4) target of TAILCALL must be a function or an address
 ERROR: IR check failed
 ERROR: function compilation failed at line 11
