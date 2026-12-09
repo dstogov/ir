@@ -956,6 +956,9 @@ void ir_reset_cfg(ir_ctx *ctx);
 /* SCCP - Sparse Conditional Constant Propagation (implementation in ir_sccp.c) */
 int ir_sccp(ir_ctx *ctx);
 
+/* BCE - Guard, bounds and type check elimination (implementation in ir_bce.c) */
+int ir_bce(ir_ctx *ctx);
+
 /* GCM - Global Code Motion and scheduling (implementation in ir_gcm.c) */
 int ir_gcm(ir_ctx *ctx);
 int ir_schedule(ir_ctx *ctx);
@@ -1188,7 +1191,8 @@ IR_ALWAYS_INLINE void *ir_jit_compile(ir_ctx *ctx, int opt_level, size_t *size)
 			}
 		}
 
-		if (!ir_find_loops(ctx)
+		if (!ir_bce(ctx)
+		 || !ir_find_loops(ctx)
 		 || !ir_gcm(ctx)
 		 || !ir_schedule(ctx)
 		 || !ir_match(ctx)

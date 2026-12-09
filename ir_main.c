@@ -397,6 +397,8 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 
 	/* Schedule */
 	if (opt_level > 0) {
+		ir_bce(ctx);
+
 		ir_find_loops(ctx);
 		if ((dump & IR_DUMP_AFTER_LOOP)
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_LOOP, dump_file, func_name)) {

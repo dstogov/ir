@@ -1,0 +1,29 @@
+--TEST--
+BCE: signed comparison does not eliminate an unsigned check
+--CODE--
+{
+	uintptr_t addr = 0x1000;
+	l_0 = START(l_99);
+	uintptr_t d_i = PARAM(l_0, "i", 1);
+	uintptr_t d_n = PARAM(l_0, "n", 2);
+	bool d_1 = LT(d_i, d_n);
+	l_1 = GUARD(l_0, d_1, addr);
+	bool d_2 = ULT(d_i, d_n);
+	l_2 = GUARD(l_1, d_2, addr);
+	l_99 = RETURN(l_2, d_i);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uintptr_t c_4 = 0x1000;
+	l_1 = START(l_8);
+	uintptr_t d_2 = PARAM(l_1, "i", 1);
+	uintptr_t d_3 = PARAM(l_1, "n", 2);
+	bool d_4 = GT(d_3, d_2);
+	l_5 = GUARD(l_1, d_4, c_4);
+	bool d_6 = UGT(d_3, d_2);
+	l_7 = GUARD(l_5, d_6, c_4);
+	l_8 = RETURN(l_7, d_2);
+}

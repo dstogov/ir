@@ -1,0 +1,27 @@
+--TEST--
+BCE: duplicate type check
+--CODE--
+{
+	uintptr_t addr = 0x1000;
+	int32_t c_5 = 5;
+	l_0 = START(l_99);
+	int32_t d_t = PARAM(l_0, "tag", 1);
+	bool d_1 = EQ(d_t, c_5);
+	l_1 = GUARD(l_0, d_1, addr);
+	bool d_2 = EQ(d_t, c_5);
+	l_2 = GUARD(l_1, d_2, addr);
+	l_99 = RETURN(l_2, d_t);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uintptr_t c_4 = 0x1000;
+	int32_t c_5 = 5;
+	l_1 = START(l_5);
+	int32_t d_2 = PARAM(l_1, "tag", 1);
+	bool d_3 = EQ(d_2, c_5);
+	l_4 = GUARD(l_1, d_3, c_4);
+	l_5 = RETURN(l_4, d_2);
+}

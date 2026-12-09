@@ -1,0 +1,32 @@
+--TEST--
+BCE: check dominated by IF false edge
+--CODE--
+{
+	uintptr_t addr = 0x1000;
+	l_1 = START(ret);
+	uintptr_t d_i = PARAM(l_1, "i", 1);
+	uintptr_t d_n = PARAM(l_1, "n", 2);
+	bool d_1 = ULT(d_i, d_n);
+	l_2 = IF(l_1, d_1);
+	l_3 = IF_TRUE(l_2);
+	ret1 = RETURN(l_3, d_n);
+	l_5 = IF_FALSE(l_2);
+	bool d_2 = UGE(d_i, d_n);
+	l_6 = GUARD(l_5, d_2, addr);
+	ret = RETURN(l_6, d_i, ret1);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_9);
+	uintptr_t d_2 = PARAM(l_1, "i", 1);
+	uintptr_t d_3 = PARAM(l_1, "n", 2);
+	bool d_4 = UGT(d_3, d_2);
+	l_5 = IF(l_1, d_4);
+	l_6 = IF_TRUE(l_5);
+	l_7 = RETURN(l_6, d_3);
+	l_8 = IF_FALSE(l_5);
+	l_9 = RETURN(l_8, d_2, l_7);
+}
