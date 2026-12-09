@@ -1,0 +1,18 @@
+--TEST--
+IF must not have two IF_TRUE successors
+--CODE--
+{
+	l_1 = START(l_5);
+	bool d_2 = PARAM(l_1, "a", 1);
+	l_3 = IF(l_1, d_2);
+	l_4 = IF_TRUE(l_3);
+	l_5 = RETURN(l_4, null, l_7);
+	l_6 = IF_TRUE(l_3);
+	l_7 = RETURN(l_6);
+}
+--EXPECT--
+ir_base[3].op (IF) successors must be IF_TRUE and IF_FALSE (IF_TRUE, IF_TRUE)
+ERROR: IR check failed
+ERROR: function compilation failed at line 10
+
+exit code = 2

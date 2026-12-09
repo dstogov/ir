@@ -991,6 +991,15 @@ bool ir_check(const ir_ctx *ctx)
 						if (use_list->count != 2) {
 							fprintf(stderr, "ir_base[%d].op (IF) must have 2 successors (%d)\n", i, use_list->count);
 							ok = 0;
+						} else {
+							ir_op succ1 = ctx->ir_base[ctx->use_edges[use_list->refs]].op;
+							ir_op succ2 = ctx->ir_base[ctx->use_edges[use_list->refs + 1]].op;
+
+							if (!((succ1 == IR_IF_TRUE && succ2 == IR_IF_FALSE) || (succ1 == IR_IF_FALSE && succ2 == IR_IF_TRUE))) {
+								fprintf(stderr, "ir_base[%d].op (IF) successors must be IF_TRUE and IF_FALSE (%s, %s)\n",
+									i, ir_op_name[succ1], ir_op_name[succ2]);
+								ok = 0;
+							}
 						}
 						break;
 					case IR_UNREACHABLE:
