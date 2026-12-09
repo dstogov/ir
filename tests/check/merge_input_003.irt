@@ -12,6 +12,7 @@ Reject a SWITCH used directly as a MERGE input
 	l_7 = RETURN(l_6, d_2);
 }
 --EXPECT--
+ir_base[3].op (SWITCH) successor ir_base[6] (MERGE) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT
 ir_base[6].ops[2] reference ir_base[3] (SWITCH) must be END or LOOP_END
 ERROR: IR check failed
 ERROR: function compilation failed at line 11
