@@ -1214,8 +1214,7 @@ IR_ALWAYS_INLINE void *ir_jit_compile(ir_ctx *ctx, int opt_level, size_t *size)
 #define IR_ERROR_ENCODE                          5
 #define IR_ERROR_TOO_LARGE                       6
 #define IR_ERROR_FUSION                          7
-#define IR_ERROR_LLVM_UNSUPPORTED_TYPE           8
-#define IR_ERROR_LLVM_UNSUPPORTED                9
+#define IR_ERROR_LLVM_UNSUPPORTED                8
 
 /* IR Memmory Allocation */
 #ifndef ir_mem_malloc

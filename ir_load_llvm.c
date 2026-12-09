@@ -110,7 +110,7 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 				fprintf(stderr, "Unsupported LLVM vector base type\n");
 				IR_ASSERT(0);
 				if (ctx) {
-					ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+					ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 				}
 				return IR_BAD_TYPE;
 			}
@@ -118,7 +118,7 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 				fprintf(stderr, "Unsupported LLVM vector length: %u\n", count);
 				IR_ASSERT(0);
 				if (ctx) {
-					ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+					ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 				}
 				return IR_BAD_TYPE;
 			}
@@ -132,7 +132,7 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 	IR_ASSERT(0);
 	LLVMDisposeMessage(str);
 	if (ctx) {
-		ctx->status = IR_ERROR_LLVM_UNSUPPORTED_TYPE;
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
 	}
 	return IR_BAD_TYPE;
 }
