@@ -14,6 +14,7 @@ IF_FALSE must follow an IF
 	l_9 = RETURN(l_8, d_2);
 }
 --EXPECT--
+ir_base[3].op (SWITCH) successor ir_base[6] (IF_FALSE) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT
 ir_base[6].ops[1] reference ir_base[3] (SWITCH) must be IF
 ERROR: IR check failed
 ERROR: function compilation failed at line 13

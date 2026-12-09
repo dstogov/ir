@@ -14,6 +14,7 @@ CASE_VAL and CASE_DEFAULT must follow a SWITCH
 	l_9 = RETURN(l_8, d_2);
 }
 --EXPECT--
+ir_base[3].op (IF) successors must be IF_TRUE and IF_FALSE (CASE_VAL, CASE_DEFAULT)
 ir_base[4].ops[1] reference ir_base[3] (IF) must be SWITCH
 ir_base[6].ops[1] reference ir_base[3] (IF) must be SWITCH
 ERROR: IR check failed

@@ -15,6 +15,7 @@ SWITCH successors must be CASE_VAL, CASE_RANGE or CASE_DEFAULT
 }
 --EXPECT--
 ir_base[3].op (SWITCH) successor ir_base[6] (IF_TRUE) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT
+ir_base[6].ops[1] reference ir_base[3] (SWITCH) must be IF
 ERROR: IR check failed
 ERROR: function compilation failed at line 13
 
