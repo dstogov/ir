@@ -1,5 +1,5 @@
 --TEST--
-LLVM available_externally function (e.g. a glibc extern inline): call the external one
+LLVM available_externally function (e.g. a C library's extern inline putchar): call the external one
 --ARGS--
 -O0 --run
 -O1 --run
@@ -7,14 +7,14 @@ LLVM available_externally function (e.g. a glibc extern inline): call the extern
 --EXT--
 .ll
 --CODE--
-@stdout = external global ptr
+; The body only uses printf(), which every C library has ("stdout" is a macro on macOS)
+@fmt = private constant [3 x i8] c"%c\00"
 
-declare i32 @putc(i32, ptr)
+declare i32 @printf(ptr, ...)
 
 define available_externally i32 @putchar(i32 %c) {
 entry:
-  %s = load ptr, ptr @stdout, align 8
-  %r = call i32 @putc(i32 %c, ptr %s)
+  %r = call i32 (ptr, ...) @printf(ptr @fmt, i32 %c)
   ret i32 %r
 }
 
