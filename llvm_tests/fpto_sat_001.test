@@ -1,0 +1,202 @@
+--TEST--
+LLVM llvm.fptosi.sat and llvm.fptoui.sat: NaN, infinities, out of range and in range
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [6 x i8] c"%lld\0A\00"
+@fmtu = private constant [6 x i8] c"%llu\0A\00"
+declare i32 @printf(ptr, ...)
+
+declare i8 @llvm.fptosi.sat.i8.f64(double)
+
+define i8 @sat_s8_double(double %x) noinline {
+  %r = call i8 @llvm.fptosi.sat.i8.f64(double %x)
+  ret i8 %r
+}
+
+declare i8 @llvm.fptoui.sat.i8.f64(double)
+
+define i8 @sat_u8_double(double %x) noinline {
+  %r = call i8 @llvm.fptoui.sat.i8.f64(double %x)
+  ret i8 %r
+}
+
+declare i16 @llvm.fptosi.sat.i16.f64(double)
+
+define i16 @sat_s16_double(double %x) noinline {
+  %r = call i16 @llvm.fptosi.sat.i16.f64(double %x)
+  ret i16 %r
+}
+
+declare i32 @llvm.fptosi.sat.i32.f32(float)
+
+define i32 @sat_s32_float(float %x) noinline {
+  %r = call i32 @llvm.fptosi.sat.i32.f32(float %x)
+  ret i32 %r
+}
+
+declare i32 @llvm.fptoui.sat.i32.f64(double)
+
+define i32 @sat_u32_double(double %x) noinline {
+  %r = call i32 @llvm.fptoui.sat.i32.f64(double %x)
+  ret i32 %r
+}
+
+declare i64 @llvm.fptosi.sat.i64.f64(double)
+
+define i64 @sat_s64_double(double %x) noinline {
+  %r = call i64 @llvm.fptosi.sat.i64.f64(double %x)
+  ret i64 %r
+}
+
+declare i64 @llvm.fptoui.sat.i64.f64(double)
+
+define i64 @sat_u64_double(double %x) noinline {
+  %r = call i64 @llvm.fptoui.sat.i64.f64(double %x)
+  ret i64 %r
+}
+
+define void @ps(i64 %x) noinline {
+  call i32 (ptr, ...) @printf(ptr @fmt, i64 %x)
+  ret void
+}
+
+define void @pu(i64 %x) noinline {
+  call i32 (ptr, ...) @printf(ptr @fmtu, i64 %x)
+  ret void
+}
+
+define i32 @main() {
+  %v0 = call i8 @sat_s8_double(double 0x7FF8000000000000)
+  %z0 = sext i8 %v0 to i64
+  call void @ps(i64 %z0)
+  %v1 = call i8 @sat_s8_double(double 0xFFF0000000000000)
+  %z1 = sext i8 %v1 to i64
+  call void @ps(i64 %z1)
+  %v2 = call i8 @sat_s8_double(double 0x7FF0000000000000)
+  %z2 = sext i8 %v2 to i64
+  call void @ps(i64 %z2)
+  %v3 = call i8 @sat_s8_double(double -129.7)
+  %z3 = sext i8 %v3 to i64
+  call void @ps(i64 %z3)
+  %v4 = call i8 @sat_s8_double(double -128.9)
+  %z4 = sext i8 %v4 to i64
+  call void @ps(i64 %z4)
+  %v5 = call i8 @sat_s8_double(double -1.5)
+  %z5 = sext i8 %v5 to i64
+  call void @ps(i64 %z5)
+  %v6 = call i8 @sat_s8_double(double 0.9)
+  %z6 = sext i8 %v6 to i64
+  call void @ps(i64 %z6)
+  %v7 = call i8 @sat_s8_double(double 127.9)
+  %z7 = sext i8 %v7 to i64
+  call void @ps(i64 %z7)
+  %v8 = call i8 @sat_s8_double(double 128.0)
+  %z8 = sext i8 %v8 to i64
+  call void @ps(i64 %z8)
+  %v9 = call i8 @sat_s8_double(double 300.0)
+  %z9 = sext i8 %v9 to i64
+  call void @ps(i64 %z9)
+  %v10 = call i8 @sat_u8_double(double 0x7FF8000000000000)
+  %z10 = zext i8 %v10 to i64
+  call void @pu(i64 %z10)
+  %v11 = call i8 @sat_u8_double(double -1.0)
+  %z11 = zext i8 %v11 to i64
+  call void @pu(i64 %z11)
+  %v12 = call i8 @sat_u8_double(double -0.5)
+  %z12 = zext i8 %v12 to i64
+  call void @pu(i64 %z12)
+  %v13 = call i8 @sat_u8_double(double 0.9)
+  %z13 = zext i8 %v13 to i64
+  call void @pu(i64 %z13)
+  %v14 = call i8 @sat_u8_double(double 255.9)
+  %z14 = zext i8 %v14 to i64
+  call void @pu(i64 %z14)
+  %v15 = call i8 @sat_u8_double(double 256.0)
+  %z15 = zext i8 %v15 to i64
+  call void @pu(i64 %z15)
+  %v16 = call i8 @sat_u8_double(double 0x7FF0000000000000)
+  %z16 = zext i8 %v16 to i64
+  call void @pu(i64 %z16)
+  %v17 = call i16 @sat_s16_double(double 40000.0)
+  %z17 = sext i16 %v17 to i64
+  call void @ps(i64 %z17)
+  %v18 = call i16 @sat_s16_double(double -40000.0)
+  %z18 = sext i16 %v18 to i64
+  call void @ps(i64 %z18)
+  %v19 = call i16 @sat_s16_double(double 1234.7)
+  %z19 = sext i16 %v19 to i64
+  call void @ps(i64 %z19)
+  %v20 = call i32 @sat_s32_float(float 3.000000e+09)
+  %z20 = sext i32 %v20 to i64
+  call void @ps(i64 %z20)
+  %v21 = call i32 @sat_s32_float(float -3.000000e+09)
+  %z21 = sext i32 %v21 to i64
+  call void @ps(i64 %z21)
+  %v22 = call i32 @sat_s32_float(float 0x7FF8000000000000)
+  %z22 = sext i32 %v22 to i64
+  call void @ps(i64 %z22)
+  %v23 = call i32 @sat_s32_float(float 100.5)
+  %z23 = sext i32 %v23 to i64
+  call void @ps(i64 %z23)
+  %v24 = call i32 @sat_u32_double(double 4294967295.5)
+  %z24 = zext i32 %v24 to i64
+  call void @pu(i64 %z24)
+  %v25 = call i32 @sat_u32_double(double 4294967296.0)
+  %z25 = zext i32 %v25 to i64
+  call void @pu(i64 %z25)
+  %v26 = call i32 @sat_u32_double(double 3.000000e+09)
+  %z26 = zext i32 %v26 to i64
+  call void @pu(i64 %z26)
+  %v27 = call i64 @sat_s64_double(double 1.000000e+19)
+  call void @ps(i64 %v27)
+  %v28 = call i64 @sat_s64_double(double -1.000000e+19)
+  call void @ps(i64 %v28)
+  %v29 = call i64 @sat_s64_double(double 123.9)
+  call void @ps(i64 %v29)
+  %v30 = call i64 @sat_u64_double(double 1.000000e+19)
+  call void @pu(i64 %v30)
+  %v31 = call i64 @sat_u64_double(double 2.000000e+19)
+  call void @pu(i64 %v31)
+  %v32 = call i64 @sat_u64_double(double -5.0)
+  call void @pu(i64 %v32)
+  ret i32 0
+}
+--EXPECT--
+0
+-128
+127
+-128
+-128
+-1
+0
+127
+127
+127
+0
+0
+0
+0
+255
+255
+255
+32767
+-32768
+1234
+2147483647
+-2147483648
+0
+100
+4294967295
+4294967295
+3000000000
+9223372036854775807
+-9223372036854775808
+123
+10000000000000000000
+18446744073709551615
+0

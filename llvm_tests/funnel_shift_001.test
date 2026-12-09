@@ -1,0 +1,157 @@
+--TEST--
+LLVM llvm.fshl and llvm.fshr with two different operands (i16, i32, i64)
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [6 x i8] c"%llx\0A\00"
+declare i32 @printf(ptr, ...)
+
+declare i16 @llvm.fshl.i16(i16, i16, i16)
+declare i16 @llvm.fshr.i16(i16, i16, i16)
+
+define i16 @fshl16(i16 %a, i16 %b, i16 %s) noinline {
+  %r = call i16 @llvm.fshl.i16(i16 %a, i16 %b, i16 %s)
+  ret i16 %r
+}
+
+define i16 @fshr16(i16 %a, i16 %b, i16 %s) noinline {
+  %r = call i16 @llvm.fshr.i16(i16 %a, i16 %b, i16 %s)
+  ret i16 %r
+}
+
+declare i32 @llvm.fshl.i32(i32, i32, i32)
+declare i32 @llvm.fshr.i32(i32, i32, i32)
+
+define i32 @fshl32(i32 %a, i32 %b, i32 %s) noinline {
+  %r = call i32 @llvm.fshl.i32(i32 %a, i32 %b, i32 %s)
+  ret i32 %r
+}
+
+define i32 @fshr32(i32 %a, i32 %b, i32 %s) noinline {
+  %r = call i32 @llvm.fshr.i32(i32 %a, i32 %b, i32 %s)
+  ret i32 %r
+}
+
+declare i64 @llvm.fshl.i64(i64, i64, i64)
+declare i64 @llvm.fshr.i64(i64, i64, i64)
+
+define i64 @fshl64(i64 %a, i64 %b, i64 %s) noinline {
+  %r = call i64 @llvm.fshl.i64(i64 %a, i64 %b, i64 %s)
+  ret i64 %r
+}
+
+define i64 @fshr64(i64 %a, i64 %b, i64 %s) noinline {
+  %r = call i64 @llvm.fshr.i64(i64 %a, i64 %b, i64 %s)
+  ret i64 %r
+}
+
+define i16 @fshl16_8(i16 %a, i16 %b) noinline {
+  %r = call i16 @llvm.fshl.i16(i16 %a, i16 %b, i16 8)
+  ret i16 %r
+}
+
+define void @p(i64 %x) noinline {
+  call i32 (ptr, ...) @printf(ptr @fmt, i64 %x)
+  ret void
+}
+
+define i32 @main() {
+  %v0 = call i16 @fshl16(i16 4660, i16 -21555, i16 0)
+  %z0 = zext i16 %v0 to i64
+  call void @p(i64 %z0)
+  %v1 = call i16 @fshl16(i16 4660, i16 -21555, i16 4)
+  %z1 = zext i16 %v1 to i64
+  call void @p(i64 %z1)
+  %v2 = call i16 @fshl16(i16 4660, i16 -21555, i16 8)
+  %z2 = zext i16 %v2 to i64
+  call void @p(i64 %z2)
+  %v3 = call i16 @fshl16(i16 4660, i16 -21555, i16 17)
+  %z3 = zext i16 %v3 to i64
+  call void @p(i64 %z3)
+  %v4 = call i16 @fshr16(i16 4660, i16 -21555, i16 0)
+  %z4 = zext i16 %v4 to i64
+  call void @p(i64 %z4)
+  %v5 = call i16 @fshr16(i16 4660, i16 -21555, i16 4)
+  %z5 = zext i16 %v5 to i64
+  call void @p(i64 %z5)
+  %v6 = call i16 @fshr16(i16 4660, i16 -21555, i16 8)
+  %z6 = zext i16 %v6 to i64
+  call void @p(i64 %z6)
+  %v7 = call i16 @fshr16(i16 4660, i16 -21555, i16 17)
+  %z7 = zext i16 %v7 to i64
+  call void @p(i64 %z7)
+  %v8 = call i32 @fshl32(i32 305419896, i32 -1698898192, i32 0)
+  %z8 = zext i32 %v8 to i64
+  call void @p(i64 %z8)
+  %v9 = call i32 @fshl32(i32 305419896, i32 -1698898192, i32 5)
+  %z9 = zext i32 %v9 to i64
+  call void @p(i64 %z9)
+  %v10 = call i32 @fshl32(i32 305419896, i32 -1698898192, i32 31)
+  %z10 = zext i32 %v10 to i64
+  call void @p(i64 %z10)
+  %v11 = call i32 @fshl32(i32 305419896, i32 -1698898192, i32 35)
+  %z11 = zext i32 %v11 to i64
+  call void @p(i64 %z11)
+  %v12 = call i32 @fshr32(i32 305419896, i32 -1698898192, i32 0)
+  %z12 = zext i32 %v12 to i64
+  call void @p(i64 %z12)
+  %v13 = call i32 @fshr32(i32 305419896, i32 -1698898192, i32 5)
+  %z13 = zext i32 %v13 to i64
+  call void @p(i64 %z13)
+  %v14 = call i32 @fshr32(i32 305419896, i32 -1698898192, i32 31)
+  %z14 = zext i32 %v14 to i64
+  call void @p(i64 %z14)
+  %v15 = call i32 @fshr32(i32 305419896, i32 -1698898192, i32 35)
+  %z15 = zext i32 %v15 to i64
+  call void @p(i64 %z15)
+  %v16 = call i64 @fshl64(i64 81985529216486895, i64 -81985529216486896, i64 0)
+  call void @p(i64 %v16)
+  %v17 = call i64 @fshl64(i64 81985529216486895, i64 -81985529216486896, i64 12)
+  call void @p(i64 %v17)
+  %v18 = call i64 @fshl64(i64 81985529216486895, i64 -81985529216486896, i64 63)
+  call void @p(i64 %v18)
+  %v19 = call i64 @fshl64(i64 81985529216486895, i64 -81985529216486896, i64 70)
+  call void @p(i64 %v19)
+  %v20 = call i64 @fshr64(i64 81985529216486895, i64 -81985529216486896, i64 0)
+  call void @p(i64 %v20)
+  %v21 = call i64 @fshr64(i64 81985529216486895, i64 -81985529216486896, i64 12)
+  call void @p(i64 %v21)
+  %v22 = call i64 @fshr64(i64 81985529216486895, i64 -81985529216486896, i64 63)
+  call void @p(i64 %v22)
+  %v23 = call i64 @fshr64(i64 81985529216486895, i64 -81985529216486896, i64 70)
+  call void @p(i64 %v23)
+  %c = call i16 @fshl16_8(i16 4660, i16 -21555)
+  %zc = zext i16 %c to i64
+  call void @p(i64 %zc)
+  ret i32 0
+}
+--EXPECT--
+1234
+234a
+34ab
+2469
+abcd
+4abc
+34ab
+55e6
+12345678
+468acf13
+4d5e6f78
+91a2b3c4
+9abcdef0
+c4d5e6f7
+2468acf1
+13579bde
+123456789abcdef
+3456789abcdeffed
+ff6e5d4c3b2a1908
+48d159e26af37bff
+fedcba9876543210
+deffedcba9876543
+2468acf13579bdf
+bffb72ea61d950c8
+34ab

@@ -1,0 +1,104 @@
+--TEST--
+LLVM llvm.bitreverse (i5, i8, i16, i32, i64)
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [6 x i8] c"%llx\0A\00"
+declare i32 @printf(ptr, ...)
+
+declare i5 @llvm.bitreverse.i5(i5)
+
+define i5 @rev5(i5 %x) noinline {
+  %r = call i5 @llvm.bitreverse.i5(i5 %x)
+  ret i5 %r
+}
+
+declare i8 @llvm.bitreverse.i8(i8)
+
+define i8 @rev8(i8 %x) noinline {
+  %r = call i8 @llvm.bitreverse.i8(i8 %x)
+  ret i8 %r
+}
+
+declare i16 @llvm.bitreverse.i16(i16)
+
+define i16 @rev16(i16 %x) noinline {
+  %r = call i16 @llvm.bitreverse.i16(i16 %x)
+  ret i16 %r
+}
+
+declare i32 @llvm.bitreverse.i32(i32)
+
+define i32 @rev32(i32 %x) noinline {
+  %r = call i32 @llvm.bitreverse.i32(i32 %x)
+  ret i32 %r
+}
+
+declare i64 @llvm.bitreverse.i64(i64)
+
+define i64 @rev64(i64 %x) noinline {
+  %r = call i64 @llvm.bitreverse.i64(i64 %x)
+  ret i64 %r
+}
+
+define i5 @rev5_trunc(i8 %x) noinline {
+  %t = trunc i8 %x to i5
+  %r = call i5 @llvm.bitreverse.i5(i5 %t)
+  ret i5 %r
+}
+
+define void @p(i64 %x) noinline {
+  call i32 (ptr, ...) @printf(ptr @fmt, i64 %x)
+  ret void
+}
+
+define i32 @main() {
+  %v0 = call i5 @rev5(i5 3)
+  %z0 = zext i5 %v0 to i64
+  call void @p(i64 %z0)
+  %v1 = call i5 @rev5(i5 -15)
+  %z1 = zext i5 %v1 to i64
+  call void @p(i64 %z1)
+  %v2 = call i8 @rev8(i8 1)
+  %z2 = zext i8 %v2 to i64
+  call void @p(i64 %z2)
+  %v3 = call i8 @rev8(i8 -76)
+  %z3 = zext i8 %v3 to i64
+  call void @p(i64 %z3)
+  %v4 = call i16 @rev16(i16 1)
+  %z4 = zext i16 %v4 to i64
+  call void @p(i64 %z4)
+  %v5 = call i16 @rev16(i16 4660)
+  %z5 = zext i16 %v5 to i64
+  call void @p(i64 %z5)
+  %v6 = call i32 @rev32(i32 1)
+  %z6 = zext i32 %v6 to i64
+  call void @p(i64 %z6)
+  %v7 = call i32 @rev32(i32 305419896)
+  %z7 = zext i32 %v7 to i64
+  call void @p(i64 %z7)
+  %v8 = call i64 @rev64(i64 1)
+  call void @p(i64 %v8)
+  %v9 = call i64 @rev64(i64 81985529216486895)
+  call void @p(i64 %v9)
+  %t = call i5 @rev5_trunc(i8 -29)
+  %zt = zext i5 %t to i64
+  call void @p(i64 %zt)
+  ret i32 0
+}
+--EXPECT--
+18
+11
+80
+2d
+8000
+2c48
+80000000
+1e6a2c48
+8000000000000000
+f7b3d591e6a2c480
+18

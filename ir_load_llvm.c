@@ -869,6 +869,27 @@ static void llvm2ir_IF_FALSE(ir_ctx *ctx, LLVMValueRef br, ir_ref ref)
 	}
 }
 
+/* An integer constant of "type" with the low bits of "u" */
+static ir_ref llvm2ir_int_const(ir_ctx *ctx, uint64_t u, ir_type type)
+{
+	uint32_t shift = (8 - ir_type_size[type]) * 8;
+	ir_val val;
+
+	if (IR_IS_TYPE_SIGNED(type)) {
+		val.i64 = (int64_t)(u << shift) >> shift;
+	} else {
+		val.u64 = (u << shift) >> shift;
+	}
+	return ir_const(ctx, val, type);
+}
+
+/* An LLVM integer type that fills its IR type (e.g. i16, but not i5) */
+static bool llvm2ir_is_full_int_type(ir_ctx *ctx, LLVMTypeRef type)
+{
+	return LLVMGetTypeKind(type) == LLVMIntegerTypeKind
+		&& LLVMGetIntTypeWidth(type) == ir_type_size[llvm2ir_type(ctx, type)] * 8;
+}
+
 static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype, uint32_t count, const char *name, size_t name_len)
 {
 	ir_type type;
@@ -1151,6 +1172,24 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		return ir_ROR(type,
 			llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type),
 			llvm2ir_op(ctx, LLVMGetOperand(insn, 2), type));
+	} else if ((STR_START(name, name_len, "llvm.fshl.") || STR_START(name, name_len, "llvm.fshr."))
+			&& count == 3
+			&& llvm2ir_is_full_int_type(ctx, LLVMGetReturnType(ftype))) {
+		/* fshl(a, b, s) = (a << s) | ((b >> 1) >> (bits - 1 - s)), fshr(a, b, s) = (b >> s) | ((a << 1) << (bits - 1 - s)),
+		 * with s taken modulo bits */
+		ir_ref a, b, shift, inv_shift, one;
+
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		a = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
+		b = llvm2ir_op(ctx, LLVMGetOperand(insn, 1), type);
+		shift = ir_AND(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 2), type), llvm2ir_int_const(ctx, ir_type_size[type] * 8 - 1, type));
+		inv_shift = ir_SUB(type, llvm2ir_int_const(ctx, ir_type_size[type] * 8 - 1, type), shift);
+		one = llvm2ir_int_const(ctx, 1, type);
+		if (STR_START(name, name_len, "llvm.fshl.")) {
+			return ir_OR(type, ir_SHL(type, a, shift), ir_SHR(type, ir_SHR(type, b, one), inv_shift));
+		} else {
+			return ir_OR(type, ir_SHR(type, b, shift), ir_SHL(type, ir_SHL(type, a, one), inv_shift));
+		}
 	} else if (STR_EQUAL(name, name_len, "llvm.va_start")
 			|| STR_START(name, name_len, "llvm.va_start.")) {
 		IR_ASSERT(count == 1);
@@ -1422,6 +1461,102 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_EQUAL(name, name_len, "llvm.bitreverse.i1")) {
 		IR_ASSERT(count == 1);
 		return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), IR_BOOL);
+	} else if (STR_START(name, name_len, "llvm.bitreverse.")
+			&& count == 1
+			&& LLVMGetTypeKind(LLVMGetReturnType(ftype)) == LLVMIntegerTypeKind) {
+		/* Swap adjacent bits, pairs and nibbles, then the bytes; an iN narrower than its IR type ends up in the high bits */
+		static const uint64_t masks[3] = {0x5555555555555555, 0x3333333333333333, 0x0f0f0f0f0f0f0f0f};
+		uint32_t bits = LLVMGetIntTypeWidth(LLVMGetReturnType(ftype));
+		ir_ref ref, mask, n;
+		int i;
+
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		ref = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
+		for (i = 0; i < 3; i++) {
+			mask = llvm2ir_int_const(ctx, masks[i], type);
+			n = llvm2ir_int_const(ctx, 1 << i, type);
+			ref = ir_OR(type, ir_AND(type, ir_SHR(type, ref, n), mask), ir_SHL(type, ir_AND(type, ref, mask), n));
+		}
+		if (ir_type_size[type] > 1) {
+			ref = ir_BSWAP(type, ref);
+		}
+		if (bits < ir_type_size[type] * 8) {
+			ref = ir_SHR(type, ref, llvm2ir_int_const(ctx, ir_type_size[type] * 8 - bits, type));
+		}
+		return ref;
+	} else if ((STR_START(name, name_len, "llvm.fptosi.sat.") || STR_START(name, name_len, "llvm.fptoui.sat."))
+			&& count == 1
+			&& LLVMGetTypeKind(LLVMGetReturnType(ftype)) == LLVMIntegerTypeKind) {
+		/* NaN gives 0, values out of range give the minimum or maximum, the rest are truncated */
+		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
+		bool is_signed = STR_START(name, name_len, "llvm.fptosi.sat.");
+		uint32_t bits = LLVMGetIntTypeWidth(LLVMGetReturnType(ftype));
+		ir_type fp_type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+		ir_ref x, lo, hi, in_range, min, max, zero;
+		ir_val val;
+		double limit;
+
+		IR_ASSERT(IR_IS_TYPE_FP(fp_type) && bits <= 64);
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		if (!is_signed) {
+			type = llvm2ir_unsigned_type(type);
+		}
+		x = llvm2ir_op(ctx, op0, fp_type);
+		limit = (double)(UINT64_C(1) << (bits - 1));
+		if (!is_signed) {
+			limit *= 2.0;
+		}
+		/* lo <= x < hi */
+		if (fp_type == IR_DOUBLE) {
+			val.d = is_signed ? -limit : 0.0;
+			lo = ir_const(ctx, val, fp_type);
+			val.d = limit;
+			hi = ir_const(ctx, val, fp_type);
+			val.d = 0.0;
+		} else {
+			val.u64 = 0;
+			val.f = is_signed ? (float)-limit : 0.0f;
+			lo = ir_const(ctx, val, fp_type);
+			val.f = (float)limit;
+			hi = ir_const(ctx, val, fp_type);
+			val.f = 0.0f;
+		}
+		zero = ir_const(ctx, val, fp_type);
+		in_range = ir_AND_B(ir_GE(x, lo), ir_LT(x, hi));
+		min = llvm2ir_int_const(ctx, is_signed ? (uint64_t)0 - (UINT64_C(1) << (bits - 1)) : 0, type);
+		max = llvm2ir_int_const(ctx, is_signed ? (UINT64_C(1) << (bits - 1)) - 1 : UINT64_MAX >> (64 - bits), type);
+		return ir_COND(type, in_range,
+			ir_FP2INT(type, ir_COND(fp_type, in_range, x, zero)),
+			ir_COND(type, ir_GE(x, hi), max,
+				ir_COND(type, ir_LT(x, lo), min, llvm2ir_int_const(ctx, 0, type))));
+	} else if ((STR_START(name, name_len, "llvm.ucmp.") || STR_START(name, name_len, "llvm.scmp."))
+			&& count == 2
+			&& llvm2ir_is_full_int_type(ctx, LLVMTypeOf(LLVMGetOperand(insn, 0)))
+			&& LLVMGetTypeKind(LLVMGetReturnType(ftype)) == LLVMIntegerTypeKind) {
+		/* (a > b) - (a < b) */
+		ir_type op_type = llvm2ir_type(ctx, LLVMTypeOf(LLVMGetOperand(insn, 0)));
+		ir_ref a = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), op_type);
+		ir_ref b = llvm2ir_op(ctx, LLVMGetOperand(insn, 1), op_type);
+		ir_ref gt, lt;
+
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		if (STR_START(name, name_len, "llvm.scmp.")) {
+			gt = ir_GT(a, b);
+			lt = ir_LT(a, b);
+		} else {
+			gt = ir_UGT(a, b);
+			lt = ir_ULT(a, b);
+		}
+		if (ir_type_size[type] == 1) {
+			gt = ir_BITCAST(type, gt);
+			lt = ir_BITCAST(type, lt);
+		} else {
+			gt = ir_ZEXT(type, gt);
+			lt = ir_ZEXT(type, lt);
+		}
+		return ir_SUB(type, gt, lt);
 	} else if (STR_START(name, name_len, "llvm.is.constant.")) {
 		// TODO:
 		return IR_FALSE;

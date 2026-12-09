@@ -1,0 +1,105 @@
+--TEST--
+LLVM llvm.ucmp and llvm.scmp
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [4 x i8] c"%d\0A\00"
+declare i32 @printf(ptr, ...)
+
+declare i8 @llvm.ucmp.i8.i32(i32, i32)
+
+define i8 @ucmp8_32(i32 %a, i32 %b) noinline {
+  %r = call i8 @llvm.ucmp.i8.i32(i32 %a, i32 %b)
+  ret i8 %r
+}
+
+declare i8 @llvm.scmp.i8.i32(i32, i32)
+
+define i8 @scmp8_32(i32 %a, i32 %b) noinline {
+  %r = call i8 @llvm.scmp.i8.i32(i32 %a, i32 %b)
+  ret i8 %r
+}
+
+declare i32 @llvm.ucmp.i32.i64(i64, i64)
+
+define i32 @ucmp32_64(i64 %a, i64 %b) noinline {
+  %r = call i32 @llvm.ucmp.i32.i64(i64 %a, i64 %b)
+  ret i32 %r
+}
+
+declare i32 @llvm.scmp.i32.i64(i64, i64)
+
+define i32 @scmp32_64(i64 %a, i64 %b) noinline {
+  %r = call i32 @llvm.scmp.i32.i64(i64 %a, i64 %b)
+  ret i32 %r
+}
+
+define void @p(i32 %x) noinline {
+  call i32 (ptr, ...) @printf(ptr @fmt, i32 %x)
+  ret void
+}
+
+define i32 @main() {
+  %v0 = call i8 @ucmp8_32(i32 1, i32 2)
+  %z0 = sext i8 %v0 to i32
+  call void @p(i32 %z0)
+  %v1 = call i8 @ucmp8_32(i32 2, i32 2)
+  %z1 = sext i8 %v1 to i32
+  call void @p(i32 %z1)
+  %v2 = call i8 @ucmp8_32(i32 3, i32 2)
+  %z2 = sext i8 %v2 to i32
+  call void @p(i32 %z2)
+  %v3 = call i8 @ucmp8_32(i32 -1, i32 1)
+  %z3 = sext i8 %v3 to i32
+  call void @p(i32 %z3)
+  %v4 = call i8 @scmp8_32(i32 1, i32 2)
+  %z4 = sext i8 %v4 to i32
+  call void @p(i32 %z4)
+  %v5 = call i8 @scmp8_32(i32 2, i32 2)
+  %z5 = sext i8 %v5 to i32
+  call void @p(i32 %z5)
+  %v6 = call i8 @scmp8_32(i32 3, i32 2)
+  %z6 = sext i8 %v6 to i32
+  call void @p(i32 %z6)
+  %v7 = call i8 @scmp8_32(i32 -1, i32 1)
+  %z7 = sext i8 %v7 to i32
+  call void @p(i32 %z7)
+  %v8 = call i32 @ucmp32_64(i64 1, i64 2)
+  call void @p(i32 %v8)
+  %v9 = call i32 @ucmp32_64(i64 2, i64 2)
+  call void @p(i32 %v9)
+  %v10 = call i32 @ucmp32_64(i64 3, i64 2)
+  call void @p(i32 %v10)
+  %v11 = call i32 @ucmp32_64(i64 -1, i64 1)
+  call void @p(i32 %v11)
+  %v12 = call i32 @scmp32_64(i64 1, i64 2)
+  call void @p(i32 %v12)
+  %v13 = call i32 @scmp32_64(i64 2, i64 2)
+  call void @p(i32 %v13)
+  %v14 = call i32 @scmp32_64(i64 3, i64 2)
+  call void @p(i32 %v14)
+  %v15 = call i32 @scmp32_64(i64 -1, i64 1)
+  call void @p(i32 %v15)
+  ret i32 0
+}
+--EXPECT--
+-1
+0
+1
+1
+-1
+0
+1
+-1
+-1
+0
+1
+1
+-1
+0
+1
+-1
