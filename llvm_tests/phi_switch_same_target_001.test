@@ -1,0 +1,36 @@
+--TEST--
+LLVM PHI after a switch with several cases to the same block
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [10 x i8] c"%d %d %d\0A\00"
+
+declare i32 @printf(ptr, ...)
+
+define i32 @f(i32 %x) noinline {
+entry:
+  switch i32 %x, label %other [
+    i32 1, label %join
+    i32 2, label %join
+    i32 3, label %join
+  ]
+other:
+  br label %join
+join:
+  %r = phi i32 [ 10, %entry ], [ 10, %entry ], [ 10, %entry ], [ 20, %other ]
+  ret i32 %r
+}
+
+define i32 @main() {
+  %a = call i32 @f(i32 1)
+  %b = call i32 @f(i32 3)
+  %c = call i32 @f(i32 5)
+  call i32 (ptr, ...) @printf(ptr @fmt, i32 %a, i32 %b, i32 %c)
+  ret i32 0
+}
+--EXPECT--
+10 10 20

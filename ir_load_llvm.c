@@ -2754,12 +2754,12 @@ next:
 			n = LLVMCountIncoming(insn);
 			for (j = 0; j < n; j++) {
 				LLVMBasicBlockRef bb = LLVMGetIncomingBlock(insn, j);
+				/* A SWITCH may reach the block through several edges from the same predecessor */
 				for (k = 0; k < count; k++) {
 					if (bbs[predecessor_edges[predecessors[i].refs + k]] == bb) {
 						LLVMValueRef op = LLVMGetIncomingValue(insn, j);
 						ref = llvm2ir_op(ctx, op, ctx->ir_base[phi].type);
 						ir_PHI_SET_OP(phi, k + 1, ref);
-						break;
 					}
 				}
 			}
