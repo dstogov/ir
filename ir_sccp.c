@@ -2252,6 +2252,11 @@ static bool ir_try_promote_induction_var_ext(ir_ctx *ctx, ir_ref ext_ref, ir_ref
 	ir_use_list *use_list;
 	ir_ref n, *p, use, ext_ref_2 = IR_UNUSED;
 
+	if (op == IR_ZEXT) {
+		// TODO: disable promotion only if induction variable may overflow or wrap-around ???
+		return 0;
+	}
+
 	/* Check if we may change the type of the induction variable */
 	use_list = &ctx->use_lists[phi_ref];
 	n = use_list->count;
