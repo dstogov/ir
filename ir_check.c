@@ -471,6 +471,7 @@ bool ir_check(const ir_ctx *ctx)
 	ir_check_ctx check_ctx;
 	ir_ref last_bb_start = IR_UNUSED;
 	ir_ref last_control = IR_UNUSED;
+	ir_ref last_non_phi = IR_UNUSED;
 
 	if (ctx->insns_count < 2 || ctx->ir_base[1].op != IR_START) {
 		fprintf(stderr, "ir_base[1].op invalid opcode (%d)\n",
@@ -688,7 +689,11 @@ bool ir_check(const ir_ctx *ctx)
 				}
 				last_bb_start = i;
 				last_control = i;
+				last_non_phi = IR_UNUSED;
 			} else if (flags & IR_OP_FLAG_CONTROL) {
+				if (!last_non_phi) {
+					last_non_phi = i;
+				}
 				if (!last_bb_start) {
 					fprintf(stderr, "ir_base[%d] instruction between basic blocks\n", i);
 					ok = 0;
@@ -727,9 +732,20 @@ bool ir_check(const ir_ctx *ctx)
 						fprintf(stderr, "ir_base[%d].op1 incorrect pinning (%d instead of %d)\n", i, insn->op1, last_bb_start);
 						ok = 0;
 					}
+				} else if (insn->op == IR_PHI && last_non_phi) {
+					fprintf(stderr, "ir_base[%d] PHI after other instruction %d of its block\n", i, last_non_phi);
+					ok = 0;
 				} else if ((ctx->flags2 & IR_LINEAR) && ctx->cfg_map[i] != ctx->cfg_map[last_bb_start]) {
 					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d instead of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
 					ok = 0;
+				}
+				if (!last_non_phi
+				 && insn->op != IR_PHI
+				 && insn->op != IR_PARAM
+				 && insn->op != IR_VAR
+				 && insn->op != IR_PI
+				 && insn->op != IR_NOP) {
+					last_non_phi = i;
 				}
 			}
 		}
