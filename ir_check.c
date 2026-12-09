@@ -472,6 +472,7 @@ bool ir_check(const ir_ctx *ctx)
 	ir_check_ctx check_ctx;
 	ir_ref last_bb_start = IR_UNUSED;
 	ir_ref last_control = IR_UNUSED;
+	ir_ref last_flags_insn = IR_UNUSED;
 
 	if (ctx->insns_count < 2 || ctx->ir_base[1].op != IR_START) {
 		fprintf(stderr, "ir_base[1].op invalid opcode (%d)\n",
@@ -732,6 +733,14 @@ bool ir_check(const ir_ctx *ctx)
 					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d instead of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
 					ok = 0;
 				}
+			}
+			/* OVERFLOW reads the flags, so it must follow its ADD/SUB/MUL_OV */
+			if (insn->op == IR_OVERFLOW && insn->op1 != last_flags_insn) {
+				fprintf(stderr, "ir_base[%d] OVERFLOW must directly follow its operand (%d)\n", i, insn->op1);
+				ok = 0;
+			}
+			if (insn->op != IR_NOP && !ir_keeps_overflow_flags(ctx, i, last_flags_insn)) {
+				last_flags_insn = i;
 			}
 		}
 
