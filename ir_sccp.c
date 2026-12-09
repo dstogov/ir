@@ -376,6 +376,22 @@ meet_const:
 	}
 }
 
+static void ir_sccp_add_phi_inputs(const ir_ctx *ctx, ir_sccp_val *_values, ir_bitqueue *worklist, ir_ref i, const ir_insn *insn)
+{
+	ir_ref n, input;
+	const ir_ref *merge_input, *p;
+
+	n = insn->inputs_count;
+	p = insn->ops + 2;
+	merge_input = ctx->ir_base[insn->op1].ops + 1;
+	for (; --n > 0; p++, merge_input++) {
+		input = *p;
+		if (IR_IS_REACHABLE(*merge_input) && IR_IS_TOP(input)) {
+			ir_sccp_add_input(ctx, _values, worklist, input);
+		}
+	}
+}
+
 static bool ir_sccp_analyze_phi(const ir_ctx *ctx, ir_sccp_val *_values, ir_bitqueue *worklist, ir_ref i, const ir_insn *insn)
 {
 	ir_ref j, n, input;
@@ -524,6 +540,15 @@ next:
 	return ir_sccp_meet_const(ctx, _values, worklist, i, new_const);
 
 make_bottom:
+	/* the remaining feasible PHI inputs have to be analyzed as well */
+	p++;
+	merge_input++;
+	for (; --n > 0; p++, merge_input++) {
+		input = *p;
+		if (IR_IS_REACHABLE(*merge_input) && IR_IS_TOP(input)) {
+			ir_sccp_add_input(ctx, _values, worklist, input);
+		}
+	}
 	IR_MAKE_BOTTOM_EX(i);
 	return 1;
 }
@@ -728,10 +753,16 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 				} else {
 					continue;
 				}
-				if (ctx->flags2 & IR_MEM2SSA_VARS) {
-					/* MEM2SSA puts new PHI at the bottom, but we like to process them now */
-					use_list = &ctx->use_lists[i];
-					n = use_list->count;
+
+				use_list = &ctx->use_lists[i];
+				n = use_list->count;
+				if (n == 1) {
+					/* No PHI(s) only the next control */
+					use = ctx->use_edges[use_list->refs];
+					if (_values[use].op != IR_BOTTOM) {
+						ir_bitqueue_add(worklist, use);
+					}
+				} else {
 					for (p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
 						use = *p;
 						if (_values[use].op != IR_BOTTOM) {
@@ -745,10 +776,16 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 							} else {
 								ir_bitqueue_add(worklist, use);
 							}
+						} else {
+							if (ctx->ir_base[use].op == IR_PHI) {
+								if (ctx->use_lists[use].count != 0) {
+									ir_sccp_add_phi_inputs(ctx, _values, worklist, use, &ctx->ir_base[use]);
+								}
+							}
 						}
 					}
-					continue;
 				}
+				continue;
 			} else {
 				IR_ASSERT(insn->op == IR_START || IR_IS_REACHABLE(insn->op1));
 				IR_MAKE_BOTTOM(i);
@@ -2215,6 +2252,11 @@ static bool ir_try_promote_induction_var_ext(ir_ctx *ctx, ir_ref ext_ref, ir_ref
 	ir_use_list *use_list;
 	ir_ref n, *p, use, ext_ref_2 = IR_UNUSED;
 
+	if (op == IR_ZEXT) {
+		// TODO: disable promotion only if induction variable may overflow or wrap-around ???
+		return 0;
+	}
+
 	/* Check if we may change the type of the induction variable */
 	use_list = &ctx->use_lists[phi_ref];
 	n = use_list->count;
@@ -2677,7 +2719,7 @@ static bool ir_try_remove_empty_diamond(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 			MAKE_NOP(end);   CLEAR_USES(end_ref);
 		}
 
-		MAKE_NOP(insn);   CLEAR_USES(ref);
+		ir_sccp_make_nop(ctx, ref);
 
 		if (ctx->ir_base[next->op1].op == IR_BEGIN || ctx->ir_base[next->op1].op == IR_MERGE) {
 			ir_bitqueue_add(ctx->iter_worklist, next->op1);
@@ -3686,7 +3728,7 @@ static ir_ref ir_iter_optimize_condition(ir_ctx *ctx, ir_ref control, ir_ref con
 {
 	ir_insn *condition_insn = &ctx->ir_base[condition];
 
-	while (((condition_insn->op == IR_BITCAST && IR_IS_TYPE_SCALAR(ctx->ir_base[condition_insn->op1].type))
+	while (((condition_insn->op == IR_BITCAST && IR_IS_TYPE_INT(ctx->ir_base[condition_insn->op1].type))
 	  || condition_insn->op == IR_ZEXT
 	  || condition_insn->op == IR_SEXT)
 	 && ctx->use_lists[condition].count == 1) {
@@ -3833,7 +3875,7 @@ static ir_ref ir_iter_optimize_condition(ir_ctx *ctx, ir_ref control, ir_ref con
 		}
 	}
 
-	while (((condition_insn->op == IR_BITCAST && IR_IS_TYPE_SCALAR(ctx->ir_base[condition_insn->op1].type))
+	while (((condition_insn->op == IR_BITCAST && IR_IS_TYPE_INT(ctx->ir_base[condition_insn->op1].type))
 	  || condition_insn->op == IR_ZEXT
 	  || condition_insn->op == IR_SEXT)
 	 && ctx->use_lists[condition].count == 1) {
@@ -4043,7 +4085,8 @@ void ir_iter_opt(ir_ctx *ctx, ir_bitqueue *worklist)
 						}
 						goto folding;
 					case IR_TRUNC:
-						if (ir_may_promote_trunc(ctx, insn->type, insn->op1)) {
+						/* narrowing to bool would turn arithmetic into invalid bool arithmetic */
+						if (insn->type != IR_BOOL && ir_may_promote_trunc(ctx, insn->type, insn->op1)) {
 							ir_ref ref = ir_promote_i2i(ctx, insn->type, insn->op1, i);
 							insn = &ctx->ir_base[i];
 							insn->op1 = ref;

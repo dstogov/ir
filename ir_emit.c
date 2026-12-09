@@ -353,6 +353,7 @@ static void* ir_sym_addr(ir_ctx *ctx, const ir_insn *addr_insn)
 {
 	void *addr;
 
+	IR_ASSERT(addr_insn->op == IR_SYM || addr_insn->op == IR_FUNC);
 	if (ctx->loader && ctx->loader->resolve_sym_name) {
 		addr = ctx->loader->resolve_sym_name(ctx->loader, ctx, addr_insn->val.name, IR_RESOLVE_SYM_SILENT);
 	} else {
@@ -367,6 +368,7 @@ static void* ir_sym_val(ir_ctx *ctx, const ir_insn *addr_insn)
 {
 	void *addr;
 
+	IR_ASSERT(addr_insn->op == IR_SYM || addr_insn->op == IR_FUNC);
 	if (ctx->loader && ctx->loader->resolve_sym_name) {
 		addr = ctx->loader->resolve_sym_name(ctx->loader, ctx, addr_insn->val.name, addr_insn->op == IR_FUNC ? IR_RESOLVE_SYM_ADD_THUNK : 0);
 	} else {

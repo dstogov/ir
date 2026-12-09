@@ -1,0 +1,51 @@
+--TEST--
+SCCP: PHI evaluates its inputs after the ones that make it BOTTOM
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @f(int32_t, uintptr_t, uintptr_t): uintptr_t;
+func @f(int32_t, uintptr_t, uintptr_t): uintptr_t
+{
+	uintptr_t str = "abc";
+	uintptr_t c_1 = 1;
+	int32_t i_1 = 1;
+	int32_t i_2 = 2;
+	l_1 = START(l_ret);
+	int32_t k = PARAM(l_1, "k", 1);
+	uintptr_t p = PARAM(l_1, "p", 2);
+	uintptr_t q = PARAM(l_1, "q", 3);
+	uintptr_t a = ADD(str, c_1);
+	bool c1 = EQ(k, i_1);
+	l_if1 = IF(l_1, c1);
+	l_t1 = IF_TRUE(l_if1);
+	l_e1 = END(l_t1);
+	l_f1 = IF_FALSE(l_if1);
+	bool c2 = EQ(k, i_2);
+	l_if2 = IF(l_f1, c2);
+	l_t2 = IF_TRUE(l_if2);
+	l_e2 = END(l_t2);
+	l_f2 = IF_FALSE(l_if2);
+	l_e3 = END(l_f2);
+	l_m = MERGE/3(l_e1, l_e2, l_e3);
+	uintptr_t v = PHI/3(l_m, p, q, a);
+	l_ret = RETURN(l_m, v);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%s %s %s\n";
+	uintptr_t ff = func @f(int32_t, uintptr_t, uintptr_t): uintptr_t;
+	uintptr_t sp = "p";
+	uintptr_t sq = "q";
+	int32_t z = 0;
+	int32_t i_1 = 1;
+	int32_t i_2 = 2;
+	int32_t i_3 = 3;
+	l_0 = START(l_end);
+	uintptr_t r1, l_c1 = CALL/3(l_0, ff, i_1, sp, sq);
+	uintptr_t r2, l_c2 = CALL/3(l_c1, ff, i_2, sp, sq);
+	uintptr_t r3, l_c3 = CALL/3(l_c2, ff, i_3, sp, sq);
+	l_p = CALL/4(l_c3, fp, fmt, r1, r2, r3);
+	l_end = RETURN(l_p, z);
+}
+--EXPECT--
+p q bc

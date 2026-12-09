@@ -198,8 +198,6 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_ADD:
 		case IR_SUB:
 		case IR_MUL:
-		case IR_DIV:
-		case IR_MOD:
 		case IR_OR:
 		case IR_AND:
 		case IR_XOR:
@@ -210,6 +208,9 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			// ???
 			if (!ir_check_types_compatible(input_type, type)) return "the same type as result";
 			return NULL;
+		case IR_DIV:
+		case IR_MOD:
+			/* signedness comes from the result type, so mixing addr with intptr_t operands is ambiguous */
 		case IR_ADD_OV:
 		case IR_SUB_OV:
 		case IR_MUL_OV:
@@ -378,12 +379,6 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				}
 			}
 			return NULL;
-		case IR_CALL:
-		case IR_TAILCALL:
-			if (j != 2) {
-				return NULL;
-			}
-			IR_FALLTHROUGH;
 		case IR_PROTO:
 		case IR_ARGVAL:
 		case IR_BLOCK_END:
@@ -433,8 +428,12 @@ static bool ir_check_input(const ir_ctx *ctx, ir_ref i, const ir_insn *insn, int
 	const char *expected = ir_check_input_type(ctx, insn, j, input);
 
 	if (expected) {
-		fprintf(stderr, "ir_base[%d].ops[%d] (%d) must be %s (instruction %s)\n",
+		fprintf(stderr, "ir_base[%d].ops[%d] (%d) must be %s (instruction %s, operand type ",
 			i, j, input, expected, ir_op_name[insn->op]);
+		ir_print_type_cname(ctx->ir_base[input].type, stderr);
+		fprintf(stderr, ", result type ");
+		ir_print_type_cname(insn->type, stderr);
+		fprintf(stderr, ")\n");
 		return 0;
 	}
 	return 1;
@@ -517,10 +516,20 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						break;
+					case IR_FP2INT:
+						if (insn->type == IR_ADDR) {
+							fprintf(stderr, "ir_base[%d].type must not be uintptr_t (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+							break;
+						} else if (insn->type == IR_BOOL) {
+							fprintf(stderr, "ir_base[%d].type must not be bool (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+							break;
+						}
+						IR_FALLTHROUGH;
 					case IR_SEXT:
 					case IR_ZEXT:
 					case IR_TRUNC:
-					case IR_FP2INT:
 						if (!IR_IS_TYPE_INT(insn->type)
 						 && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type)))) {
 							fprintf(stderr, "ir_base[%d].type must be integer or vector (instruction %s)\n", i, ir_op_name[insn->op]);
@@ -544,10 +553,22 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						break;
+					case IR_ADD:
+					case IR_SUB:
+					case IR_MUL:
+					case IR_DIV:
+					case IR_NEG:
+					case IR_ABS:
+						/* only logical operations keep a bool at 0 or 1 */
+						if (insn->type == IR_BOOL) {
+							fprintf(stderr, "ir_base[%d].type must not be bool (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+						}
+						break;
 					case IR_ADD_OV:
 					case IR_SUB_OV:
 					case IR_MUL_OV:
-						if (!IR_IS_TYPE_INT(insn->type)) {
+						if (!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						}
@@ -567,10 +588,17 @@ bool ir_check(const ir_ctx *ctx)
 					case IR_OR:
 					case IR_AND:
 					case IR_XOR:
+						if (!IR_IS_TYPE_INT(insn->type)
+						 && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type)))) {
+							fprintf(stderr, "ir_base[%d].type must be integer or vector (instruction %s)\n", i, ir_op_name[insn->op]);
+							ok = 0;
+						}
+						break;
+					case IR_MOD:
 					case IR_SHL:
 					case IR_SHR:
 					case IR_SAR:
-						if (!IR_IS_TYPE_INT(insn->type)
+						if ((!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL)
 						 && (!IR_IS_TYPE_VECTOR(insn->type) || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(insn->type)))) {
 							fprintf(stderr, "ir_base[%d].type must be integer or vector (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
@@ -578,7 +606,7 @@ bool ir_check(const ir_ctx *ctx)
 						break;
 					case IR_ROL:
 					case IR_ROR:
-						if (!IR_IS_TYPE_INT(insn->type)) {
+						if (!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						}
@@ -595,7 +623,7 @@ bool ir_check(const ir_ctx *ctx)
 					case IR_CTPOP:
 					case IR_CTLZ:
 					case IR_CTTZ:
-						if (!IR_IS_TYPE_INT(insn->type)) {
+						if (!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
 						} else if (ir_type_size[insn->type] > sizeof(void*)) {
@@ -727,6 +755,17 @@ bool ir_check(const ir_ctx *ctx)
 						continue;
 					}
 					use_insn = &ctx->ir_base[use];
+					if (use_insn->op == IR_VAR
+					 && (j != 2
+					  || (insn->op != IR_VLOAD
+					   && insn->op != IR_VLOAD_v
+					   && insn->op != IR_VSTORE
+					   && insn->op != IR_VSTORE_v))
+					 && (j != 1 || insn->op != IR_VADDR)) {
+						fprintf(stderr, "ir_base[%d].ops[%d] (%d) %s must not use VAR\n", i, j, use, ir_op_name[insn->op]);
+						ok = 0;
+						continue;
+					}
 					switch (IR_OPND_KIND(flags, j)) {
 						case IR_OPND_DATA:
 							if (!(ir_op_flags[use_insn->op] & IR_OP_FLAG_DATA)) {
@@ -757,6 +796,11 @@ bool ir_check(const ir_ctx *ctx)
 							if (flags & IR_OP_FLAG_BB_START) {
 								if (!(ir_op_flags[use_insn->op] & IR_OP_FLAG_BB_END)) {
 									fprintf(stderr, "ir_base[%d].ops[%d] reference (%d) must be BB_END\n", i, j, use);
+									ok = 0;
+								} else if ((insn->op == IR_MERGE || insn->op == IR_LOOP_BEGIN)
+										&& use_insn->op != IR_END
+										&& use_insn->op != IR_LOOP_END) {
+									fprintf(stderr, "ir_base[%d].ops[%d] reference ir_base[%d] (%s) must be END or LOOP_END\n", i, j, use, ir_op_name[use_insn->op]);
 									ok = 0;
 								}
 							} else {
@@ -864,6 +908,16 @@ bool ir_check(const ir_ctx *ctx)
 					fprintf(stderr, "ir_base[%d].type incompatible return type\n", i);
 					ok = 0;
 				}
+				IR_FALLTHROUGH;
+			case IR_CALL:
+				if (ctx->ir_base[insn->op2].type != IR_ADDR
+				 || (IR_IS_CONST_REF(insn->op2)
+				  && ctx->ir_base[insn->op2].op != IR_FUNC
+				  && ctx->ir_base[insn->op2].op != IR_FUNC_ADDR
+				  && ctx->ir_base[insn->op2].op != IR_ADDR)) {
+					fprintf(stderr, "ir_base[%d].op2 (%d) target of %s must be a function or an address\n", i, insn->op2, ir_op_name[insn->op]);
+					ok = 0;
+				}
 				break;
 			case IR_PARAM:
 				if (i > 2 && ctx->ir_base[i - 1].op != IR_PARAM) {
@@ -871,6 +925,9 @@ bool ir_check(const ir_ctx *ctx)
 					ok = 0;
 				} else if (insn->op3 != i - 1) {
 					fprintf(stderr, "ir_base[%d].op3 PARAM number (%d) doesn't match its position\n", i, insn->op3);
+					ok = 0;
+				} else if (insn->op1 != 1) {
+					fprintf(stderr, "ir_base[%d].op1 reference (%d) must be START\n", i, insn->op1);
 					ok = 0;
 				}
 				break;

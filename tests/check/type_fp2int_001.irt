@@ -1,0 +1,15 @@
+--TEST--
+FP2INT result type must not be uintptr_t
+--CODE--
+{
+	l_1 = START(l_4);
+	double d_2 = PARAM(l_1, "x", 1);
+	uintptr_t d_3 = FP2INT(d_2);
+	l_4 = RETURN(l_1, d_3);
+}
+--EXPECT--
+ir_base[3].type must not be uintptr_t (instruction FP2INT)
+ERROR: IR check failed
+ERROR: function compilation failed at line 7
+
+exit code = 2

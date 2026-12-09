@@ -1,0 +1,54 @@
+--TEST--
+MIN/MAX of double with 0.0 and of float with a constant operand
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @fd(double, int32_t): double;
+func @fd(double, int32_t): double
+{
+	double z = 0.0;
+	int32_t zero = 0;
+	l_1 = START(l_E);
+	double x = PARAM(l_1, "x", 1);
+	int32_t k = PARAM(l_1, "k", 2);
+	double mn = MIN(x, z);
+	double mx = MAX(x, z);
+	bool c = NE(k, zero);
+	double r = COND(c, mx, mn);
+	l_E = RETURN(l_1, r);
+}
+func @ff(float, int32_t): float;
+func @ff(float, int32_t): float
+{
+	float c1 = 1.5;
+	int32_t zero = 0;
+	l_1 = START(l_E);
+	float y = PARAM(l_1, "y", 1);
+	int32_t k = PARAM(l_1, "k", 2);
+	float mn = MIN(y, c1);
+	float mx = MAX(c1, y);
+	bool c = NE(k, zero);
+	float r = COND(c, mx, mn);
+	l_E = RETURN(l_1, r);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%g %g %g %g\n";
+	uintptr_t fd = func @fd(double, int32_t): double;
+	uintptr_t ff = func @ff(float, int32_t): float;
+	int32_t z = 0;
+	int32_t one = 1;
+	double a = -3.0;
+	float b = 2.5;
+	l_0 = START(l_end);
+	double r1, c1 = CALL/2(l_0, fd, a, z);
+	double r2, c2 = CALL/2(c1, fd, a, one);
+	float r3, c3 = CALL/2(c2, ff, b, z);
+	float r4, c4 = CALL/2(c3, ff, b, one);
+	double d3 = FP2FP(r3);
+	double d4 = FP2FP(r4);
+	p = CALL/5(c4, fp, fmt, r1, r2, d3, d4);
+	l_end = RETURN(p, z);
+}
+--EXPECT--
+-3 0 1.5 2.5

@@ -1976,6 +1976,18 @@ void ir_hashtab_key_sort(ir_hashtab *tab)
 	} while (--i);
 }
 
+/*
+ * Fibonacci (multiplicative) hashing, see Knuth, TAOCP Vol. 3, 6.4:
+ * multiply by 2^64/phi (0x9e3779b97f4a7c15, the 64-bit golden ratio) and keep
+ * the high 32 bits of the product, which are well mixed; the table uses their
+ * low bits. Addresses are aligned and often allocated at a fixed stride, so
+ * their low bits alone are a poor hash.
+ */
+IR_ALWAYS_INLINE uint32_t ir_addrtab_hash(uint64_t key)
+{
+	return (uint32_t)((key * 0x9e3779b97f4a7c15ULL) >> 32);
+}
+
 static void ir_addrtab_resize(ir_hashtab *tab)
 {
 	uint32_t old_hash_size = (uint32_t)(-(int32_t)tab->mask);
@@ -1998,7 +2010,7 @@ static void ir_addrtab_resize(ir_hashtab *tab)
 	pos = 0;
 	p = (ir_addrtab_bucket*)tab->data;
 	do {
-		uint32_t key = (uint32_t)p->key | tab->mask;
+		uint32_t key = ir_addrtab_hash(p->key) | tab->mask;
 		p->next = ((uint32_t*)tab->data)[(int32_t)key];
 		((uint32_t*)tab->data)[(int32_t)key] = pos;
 		pos += sizeof(ir_addrtab_bucket);
@@ -2030,7 +2042,7 @@ void ir_addrtab_free(ir_hashtab *tab)
 ir_ref ir_addrtab_find(const ir_hashtab *tab, uint64_t key)
 {
 	const char *data = (const char*)tab->data;
-	uint32_t pos = ((uint32_t*)data)[(int32_t)(key | tab->mask)];
+	uint32_t pos = ((uint32_t*)data)[(int32_t)(ir_addrtab_hash(key) | tab->mask)];
 	ir_addrtab_bucket *p;
 
 	while (pos != IR_INVALID_IDX) {
@@ -2046,7 +2058,8 @@ ir_ref ir_addrtab_find(const ir_hashtab *tab, uint64_t key)
 void ir_addrtab_set(ir_hashtab *tab, uint64_t key, ir_ref val)
 {
 	char *data = (char*)tab->data;
-	uint32_t pos = ((uint32_t*)data)[(int32_t)(key | tab->mask)];
+	uint32_t hash = ir_addrtab_hash(key) | tab->mask;
+	uint32_t pos = ((uint32_t*)data)[(int32_t)hash];
 	ir_addrtab_bucket *p;
 
 	while (pos != IR_INVALID_IDX) {
@@ -2061,6 +2074,7 @@ void ir_addrtab_set(ir_hashtab *tab, uint64_t key, ir_ref val)
 	if (UNEXPECTED(tab->count >= tab->size)) {
 		ir_addrtab_resize(tab);
 		data = tab->data;
+		hash = ir_addrtab_hash(key) | tab->mask;
 	}
 
 	pos = tab->pos;
@@ -2069,9 +2083,8 @@ void ir_addrtab_set(ir_hashtab *tab, uint64_t key, ir_ref val)
 	p = (ir_addrtab_bucket*)(data + pos);
 	p->key = key;
 	p->val = val;
-	key |= tab->mask;
-	p->next = ((uint32_t*)data)[(int32_t)key];
-	((uint32_t*)data)[(int32_t)key] = pos;
+	p->next = ((uint32_t*)data)[(int32_t)hash];
+	((uint32_t*)data)[(int32_t)hash] = pos;
 }
 
 /* Memory API */

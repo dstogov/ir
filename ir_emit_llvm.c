@@ -1402,6 +1402,11 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 				fprintf(f, ", ");
 			}
 			ir_emit_llvm_type_name(insn->type, f);
+			if (ctx->value_params
+			 && ctx->value_params[insn->op3 - 1].align) {
+				fprintf(f, " byval({[%d x i8]}) align %d ",
+					ctx->value_params[insn->op3 - 1].size, ctx->value_params[insn->op3 - 1].align);
+			}
 			fprintf(f, " %%d%d", use);
 		}
 	}

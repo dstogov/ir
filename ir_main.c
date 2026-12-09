@@ -147,6 +147,7 @@ static void help(const char *cmd)
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
+		"  --jit-buffer-size=N        - size of reserved JIT code buffer (default 4MB)\n"
 		"  --dump-size                - dump generated code size\n"
 		"  --dump-time                - dump compilation and execution time\n"
 		"  --target                   - print JIT target\n"
@@ -1173,6 +1174,37 @@ static bool ir_loader_func_process(ir_loader *loader, ir_ctx *ctx, const char *n
 	return 1;
 }
 
+size_t ir_parse_size(const char *str)
+{
+	size_t size = 0;
+
+	while (*str >= '0' && *str <= '9') {
+		size = size * 10 + (*str - '0');
+		str++;
+	}
+	if (*str == 'K') {
+		size *= 1024;
+		str++;
+	} else if (*str == 'M') {
+		size *= 1024 * 1024;
+		str++;
+	} else if (*str == 'G') {
+		size *= 1024 * 1024 * 1024;
+		str++;
+	} else if (!*str) {
+		return size;
+	} else {
+		return 0;
+	}
+	if (*str == 'B') {
+		str++;
+	}
+	if (*str) {
+		return 0;
+	}
+	return size;
+}
+
 #ifdef FUZZ_LIBFUZZER
 int _fuzz_main(int argc, char **argv)
 #else
@@ -1214,6 +1246,7 @@ int main(int argc, char **argv)
 	ir_main_loader loader;
 	int ret = 0;
 	double start;
+	size_t jit_buffer_size = 4 * 1024 * 1024;
 
 	ir_consistency_check();
 
@@ -1325,6 +1358,19 @@ int main(int argc, char **argv)
 			dump_time = 1;
 		} else if (strcmp(argv[i], "-S") == 0) {
 			dump |= IR_DUMP_ASM;
+		} else if (strncmp(argv[i], "--jit-buffer-size=", strlen("--jit-buffer-size=")) == 0) {
+			size_t size = ir_parse_size(argv[i] + strlen("--jit-buffer-size="));
+			if (!size) {
+				fprintf(stderr, "ERROR: size specified by \"--jit-buffer-size\" is incorrect\n");
+				return 1;
+			} else if (size < 4096) {
+				fprintf(stderr, "ERROR: size specified by \"--jit-buffer-size\" is too small (should be at least 4K)\n");
+				return 1;
+			} else if (size % 4096 != 0) {
+				fprintf(stderr, "ERROR: size specified by \"--jit-buffer-size\" should be 4K aligned\n");
+				return 1;
+			}
+			jit_buffer_size = size;
 		} else if (strcmp(argv[i], "--run") == 0) {
 			dump |= IR_RUN;
 			if (i + 1 < argc) {
@@ -1592,8 +1638,7 @@ int main(int argc, char **argv)
 	}
 
 	if (dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
-		/* Preallocate 2MB JIT code buffer. It may be necessary to generate veneers and thunks. */
-		size_t size = 2 * 1024 * 1024;
+		size_t size = jit_buffer_size;
 		void *entry;
 
 		loader.code_buffer.start = ir_mem_mmap(size);

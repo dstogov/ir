@@ -1,0 +1,50 @@
+--TEST--
+IF on the bits of a floating-point value keeps the BITCAST
+--CODE--
+func test_d(double): int32_t
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 2;
+	l_1 = START(l_4);
+	double x = PARAM(l_1, "x", 1);
+	int64_t b = BITCAST(x);
+	l_2 = IF(l_1, b);
+	l_3 = IF_TRUE(l_2);
+	l_4 = RETURN(l_3, c_1);
+	l_5 = IF_FALSE(l_2);
+	l_6 = RETURN(l_5, c_2, l_4);
+}
+func test_f(float): int32_t
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 2;
+	l_1 = START(l_4);
+	float x = PARAM(l_1, "x", 1);
+	int32_t b = BITCAST(x);
+	l_2 = IF(l_1, b);
+	l_3 = IF_TRUE(l_2);
+	l_4 = RETURN(l_3, c_1);
+	l_5 = IF_FALSE(l_2);
+	l_6 = RETURN(l_5, c_2, l_4);
+}
+func main(): int32_t
+{
+	uintptr_t c_d = func test_d(double): int32_t;
+	uintptr_t c_f = func test_f(float): int32_t;
+	uintptr_t c_p = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_s = "%d %d %d %d\n";
+	double c_dmz = -0.0;
+	double c_dz = 0.0;
+	float c_fmz = -0.0;
+	float c_fz = 0.0;
+	int32_t c_0 = 0;
+	l_1 = START(l_7);
+	int32_t r1, l_2 = CALL/1(l_1, c_d, c_dmz);
+	int32_t r2, l_3 = CALL/1(l_2, c_d, c_dz);
+	int32_t r3, l_4 = CALL/1(l_3, c_f, c_fmz);
+	int32_t r4, l_5 = CALL/1(l_4, c_f, c_fz);
+	int32_t d, l_6 = CALL/5(l_5, c_p, c_s, r1, r2, r3, r4);
+	l_7 = RETURN(l_6, c_0);
+}
+--EXPECT--
+1 2 1 2

@@ -829,7 +829,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 || 		default:
 ||			IR_ASSERT(0);
 ||		case 2:
-|			op Rw(op1), op2
+|			op Rw(op1), (op2 & 0xffff)
 || 			break;
 ||		case 4:
 |			op Rd(op1), op2
@@ -869,7 +869,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 || 		default:
 ||			IR_ASSERT(0);
 ||		case 2:
-|			op Rw(op1), op2, op3
+|			op Rw(op1), op2, (op3 & 0xffff)
 || 			break;
 ||		case 4:
 |			op Rd(op1), op2, op3
@@ -1799,7 +1799,8 @@ const char *ir_rule_name[IR_LAST_RULE] = {
 
 static bool ir_may_fuse_addr(ir_ctx *ctx, const ir_insn *addr_insn)
 {
-	if (addr_insn->op == IR_LABEL) {
+	if (addr_insn->op == IR_LABEL || addr_insn->op == IR_STR) {
+		// TODO: Labels might be encoed as "[=>label + offset]" ???
 		return 0;
 	} else if (IR_IS_SYM_CONST(addr_insn->op)) {
 		void *addr = ir_sym_addr(ctx, addr_insn);
@@ -2053,10 +2054,12 @@ op2_const:
 			constraints->tmp_regs[0] = IR_TMP_REG(3, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 			n = 1;
 			if (IR_IS_CONST_REF(insn->op1)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op1, 1, n, constraints);
+				constraints->tmp_regs[n] = IR_TMP_REG(1, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
 			}
 			if (IR_IS_CONST_REF(insn->op2)) {
-				n = ir_add_const_tmp_reg(ctx, insn->op2, 2, n, constraints);
+				constraints->tmp_regs[n] = IR_TMP_REG(2, insn->type, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
+				n++;
 			}
 			break;
 		case IR_VSTORE_INT:
@@ -4062,12 +4065,12 @@ binop_vector:
 						ir_insn *op1_insn = &ctx->ir_base[insn->op1];
 
 						if (insn->op == IR_ADD
-						 && IR_IS_SYM_CONST(op1_insn->op)
+						 && (op1_insn->op == IR_SYM || op1_insn->op == IR_FUNC)
 						 && !IR_IS_SYM_CONST(op2_insn->op)
 						 && IR_IS_SIGNED_32BIT((intptr_t)ir_sym_val(ctx, op1_insn) + (intptr_t)op2_insn->val.i64)) {
 							return IR_LEA_SYM_O;
 						} else if (insn->op == IR_ADD
-						 && IR_IS_SYM_CONST(op2_insn->op)
+						 && (op2_insn->op == IR_SYM || op2_insn->op == IR_FUNC)
 						 && !IR_IS_SYM_CONST(op1_insn->op)
 						 && IR_IS_SIGNED_32BIT((intptr_t)ir_sym_val(ctx, op2_insn) + (intptr_t)op1_insn->val.i64)) {
 							return IR_LEA_O_SYM;
@@ -7461,7 +7464,7 @@ static void ir_emit_imul3(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			default:
 				IR_ASSERT(0);
 			case 2:
-				|	imul Rw(def_reg), Rw(op1_reg), val
+				|	imul Rw(def_reg), Rw(op1_reg), (val & 0xffff)
 				break;
 			case 4:
 				|	imul Rd(def_reg), Rd(op1_reg), val
@@ -10303,7 +10306,7 @@ static void ir_emit_cond_test_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			|	ASM_REG_REG_OP2 cmove, type, def_reg, op3_reg
 		}
 	} else {
-		|	jne >2
+		|	je >2
 		|1:
 
 		if (op2_reg != IR_REG_NONE) {
@@ -10412,7 +10415,7 @@ static void ir_emit_cond_test_bit(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			|	ASM_REG_REG_OP2 cmovnc, type, def_reg, op3_reg
 		}
 	} else {
-		|	jc >2
+		|	jnc >2
 		|1:
 
 		if (op2_reg != IR_REG_NONE) {
@@ -12474,10 +12477,7 @@ static void ir_emit_store_int(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 		}
 	}
 
-	if (IR_IS_CONST_REF(insn->op3)) {
-		ir_emit_store_mem_int_const(ctx, type, mem, insn->op3, op3_reg, 0);
-	} else {
-		IR_ASSERT(op3_reg != IR_REG_NONE);
+	if (op3_reg != IR_REG_NONE) {
 #if IR_X86_I64
 		if (type == IR_I64 || type == IR_U64) {
 			ir_reg op3_reg_hi;
@@ -12503,6 +12503,9 @@ static void ir_emit_store_int(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 			ir_emit_load(ctx, type, op3_reg, insn->op3);
 		}
 		ir_emit_store_mem_int(ctx, type, mem, op3_reg);
+	} else {
+		IR_ASSERT(IR_IS_CONST_REF(insn->op3));
+		ir_emit_store_mem_int_const(ctx, type, mem, insn->op3, IR_REG_NONE, 0);
 	}
 }
 
