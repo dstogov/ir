@@ -802,6 +802,14 @@ bool ir_check(const ir_ctx *ctx)
 										&& use_insn->op != IR_LOOP_END) {
 									fprintf(stderr, "ir_base[%d].ops[%d] reference ir_base[%d] (%s) must be END or LOOP_END\n", i, j, use, ir_op_name[use_insn->op]);
 									ok = 0;
+								} else if ((insn->op == IR_IF_TRUE || insn->op == IR_IF_FALSE)
+										&& use_insn->op != IR_IF) {
+									fprintf(stderr, "ir_base[%d].ops[%d] reference ir_base[%d] (%s) must be IF\n", i, j, use, ir_op_name[use_insn->op]);
+									ok = 0;
+								} else if ((insn->op == IR_CASE_VAL || insn->op == IR_CASE_RANGE || insn->op == IR_CASE_DEFAULT)
+										&& use_insn->op != IR_SWITCH) {
+									fprintf(stderr, "ir_base[%d].ops[%d] reference ir_base[%d] (%s) must be SWITCH\n", i, j, use, ir_op_name[use_insn->op]);
+									ok = 0;
 								}
 							} else {
 								if (ir_op_flags[use_insn->op] & IR_OP_FLAG_BB_END) {
