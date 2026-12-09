@@ -978,14 +978,21 @@ bool ir_check(const ir_ctx *ctx)
 							fprintf(stderr, "ir_base[%d].op (SWITCH) must have at least 1 successor (%d)\n", i, use_list->count);
 							ok = 0;
 						}
+						count = 0;
 						for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
 							ir_op succ = ctx->ir_base[*p].op;
 
-							if (succ != IR_CASE_VAL && succ != IR_CASE_RANGE && succ != IR_CASE_DEFAULT) {
+							if (succ == IR_CASE_DEFAULT) {
+								count++;
+							} else if (succ != IR_CASE_VAL && succ != IR_CASE_RANGE) {
 								fprintf(stderr, "ir_base[%d].op (SWITCH) successor ir_base[%d] (%s) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT\n",
 									i, *p, ir_op_name[succ]);
 								ok = 0;
 							}
+						}
+						if (count > 1) {
+							fprintf(stderr, "ir_base[%d].op (SWITCH) must have at most 1 CASE_DEFAULT (%d)\n", i, count);
+							ok = 0;
 						}
 						break;
 					case IR_IF:
