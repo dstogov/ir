@@ -379,12 +379,6 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				}
 			}
 			return NULL;
-		case IR_CALL:
-		case IR_TAILCALL:
-			if (j != 2) {
-				return NULL;
-			}
-			IR_FALLTHROUGH;
 		case IR_PROTO:
 		case IR_ARGVAL:
 		case IR_BLOCK_END:
@@ -901,6 +895,16 @@ bool ir_check(const ir_ctx *ctx)
 			case IR_TAILCALL:
 				if (ctx->ret_type != insn->type) {
 					fprintf(stderr, "ir_base[%d].type incompatible return type\n", i);
+					ok = 0;
+				}
+				IR_FALLTHROUGH;
+			case IR_CALL:
+				if (ctx->ir_base[insn->op2].type != IR_ADDR
+				 || (IR_IS_CONST_REF(insn->op2)
+				  && ctx->ir_base[insn->op2].op != IR_FUNC
+				  && ctx->ir_base[insn->op2].op != IR_FUNC_ADDR
+				  && ctx->ir_base[insn->op2].op != IR_ADDR)) {
+					fprintf(stderr, "ir_base[%d].op2 (%d) target of %s must be a function or an address\n", i, insn->op2, ir_op_name[insn->op]);
 					ok = 0;
 				}
 				break;
