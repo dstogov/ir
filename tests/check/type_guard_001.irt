@@ -1,0 +1,18 @@
+--TEST--
+GUARD condition must be integer
+--ARGS--
+--no-abort-on-error --verify-ir -O0 -fsyntax-only
+--CODE--
+{
+	uintptr_t c_1 = 0x1000;
+	l_1 = START(l_4);
+	float f_2 = PARAM(l_1, "a", 1);
+	l_3 = GUARD_NOT(l_1, f_2, c_1);
+	l_4 = RETURN(l_3);
+}
+--EXPECT--
+ir_base[3].ops[2] (2) must be an integer (instruction GUARD_NOT, operand type float, result type void)
+ERROR: IR check failed
+ERROR: function compilation failed at line 8
+
+exit code = 2
