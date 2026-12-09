@@ -1,0 +1,169 @@
+--TEST--
+LLVM vectors of i1: extract, insert, logic, shuffle, trunc, phi and parameters
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+; a lane of a mask is 0 or -1
+define i1 @extract(<4 x float> %a, <4 x float> %b) {
+  %c = fcmp olt <4 x float> %a, %b
+  %e = extractelement <4 x i1> %c, i32 2
+  ret i1 %e
+}
+
+define <4 x i32> @insert(<4 x i32> %a, <4 x i32> %b, i1 %v) {
+  %c = icmp eq <4 x i32> %a, %b
+  %i = insertelement <4 x i1> %c, i1 %v, i32 1
+  %r = sext <4 x i1> %i to <4 x i32>
+  ret <4 x i32> %r
+}
+
+define <4 x i32> @not_shuffle(<4 x i32> %a, <4 x i32> %b) {
+  %c = icmp sgt <4 x i32> %a, %b
+  %n = xor <4 x i1> %c, <i1 true, i1 true, i1 true, i1 true>
+  %s = shufflevector <4 x i1> %n, <4 x i1> poison, <4 x i32> <i32 3, i32 2, i32 1, i32 0>
+  %r = sext <4 x i1> %s to <4 x i32>
+  ret <4 x i32> %r
+}
+
+; truncation to i1 keeps the lowest bit
+define <4 x i32> @trunc_mask(<4 x i32> %a) {
+  %m = trunc <4 x i32> %a to <4 x i1>
+  %r = zext <4 x i1> %m to <4 x i32>
+  ret <4 x i32> %r
+}
+
+; a PHI or a parameter of masks has int8_t lanes
+define <4 x float> @phi(<4 x float> %a, <4 x float> %b, i1 %f) {
+entry:
+  br i1 %f, label %t, label %e
+t:
+  %c1 = fcmp olt <4 x float> %a, %b
+  br label %j
+e:
+  %c2 = fcmp ogt <4 x float> %a, %b
+  br label %j
+j:
+  %m = phi <4 x i1> [ %c1, %t ], [ %c2, %e ]
+  %r = select <4 x i1> %m, <4 x float> %a, <4 x float> %b
+  ret <4 x float> %r
+}
+
+define <4 x i32> @param(<4 x i1> %m, <4 x i32> %x, <4 x i32> %y) {
+  %r = select <4 x i1> %m, <4 x i32> %x, <4 x i32> %y
+  ret <4 x i32> %r
+}
+--EXPECT--
+func extract(<float*4>, <float*4>): bool;
+func insert(<int32_t*4>, <int32_t*4>, bool): <int32_t*4>;
+func not_shuffle(<int32_t*4>, <int32_t*4>): <int32_t*4>;
+func trunc_mask(<int32_t*4>): <int32_t*4>;
+func phi(<float*4>, <float*4>, bool): <float*4>;
+func param(<int8_t*4>, <int32_t*4>, <int32_t*4>): <int32_t*4>;
+func extract(<float*4>, <float*4>): bool
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 2;
+	int32_t c_5 = 0;
+	l_1 = START(l_7);
+	<float*4> d_2 = PARAM(l_1, "a", 1);
+	<float*4> d_3 = PARAM(l_1, "b", 2);
+	<int32_t*4> d_4 = LT(d_2, d_3);
+	int32_t d_5 = EXTRACT(d_4, c_4);
+	bool d_6 = NE(d_5, c_5);
+	l_7 = RETURN(l_1, d_6);
+}
+func insert(<int32_t*4>, <int32_t*4>, bool): <int32_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 1;
+	l_1 = START(l_9);
+	<int32_t*4> d_2 = PARAM(l_1, "a", 1);
+	<int32_t*4> d_3 = PARAM(l_1, "b", 2);
+	bool d_4 = PARAM(l_1, "v", 3);
+	<int32_t*4> d_5 = EQ(d_2, d_3);
+	int32_t d_6 = ZEXT(d_4);
+	int32_t d_7 = NEG(d_6);
+	<int32_t*4> d_8 = REPLACE(d_5, c_4, d_7);
+	l_9 = RETURN(l_1, d_8);
+}
+func not_shuffle(<int32_t*4>, <int32_t*4>): <int32_t*4>
+{
+	<int8_t*4> c_7 = {3, 2, 1, 0};
+	<int32_t*4> c_5 = {-1, -1, -1, -1};
+	bool c_3 = 1;
+	bool c_2 = 0;
+	uintptr_t c_1 = 0;
+	l_1 = START(l_7);
+	<int32_t*4> d_2 = PARAM(l_1, "a", 1);
+	<int32_t*4> d_3 = PARAM(l_1, "b", 2);
+	<int32_t*4> d_4 = GT(d_2, d_3);
+	<int32_t*4> d_5 = XOR(d_4, c_5);
+	<int32_t*4> d_6 = SHUFFLE(d_5, d_5, c_7);
+	l_7 = RETURN(l_1, d_6);
+}
+func trunc_mask(<int32_t*4>): <int32_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 1;
+	int32_t c_5 = 0;
+	l_1 = START(l_8);
+	<int32_t*4> d_2 = PARAM(l_1, "a", 1);
+	<int32_t*4> d_3 = SPLAT(c_4);
+	<int32_t*4> d_4 = AND(d_2, d_3);
+	<int32_t*4> d_5 = SPLAT(c_5);
+	<int32_t*4> d_6 = NE(d_4, d_5);
+	<int32_t*4> d_7 = NEG(d_6);
+	l_8 = RETURN(l_1, d_7);
+}
+func phi(<float*4>, <float*4>, bool): <float*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_23);
+	<float*4> d_2 = PARAM(l_1, "a", 1);
+	<float*4> d_3 = PARAM(l_1, "b", 2);
+	bool d_4 = PARAM(l_1, "f", 3);
+	l_5 = IF(l_1, d_4);
+	l_6 = IF_TRUE(l_5);
+	<int32_t*4> d_7 = LT(d_2, d_3);
+	<int8_t*4> d_8 = TRUNC(d_7);
+	l_9 = END(l_6);
+	l_10 = IF_FALSE(l_5);
+	<int32_t*4> d_11 = GT(d_2, d_3);
+	<int8_t*4> d_12 = TRUNC(d_11);
+	l_13 = END(l_10);
+	l_14 = MERGE(l_9, l_13);
+	<int8_t*4> d_15 = PHI(l_14, d_8, d_12);
+	<int32_t*4> d_16 = SEXT(d_15);
+	<int32_t*4> d_17 = BITCAST(d_2);
+	<int32_t*4> d_18 = BITCAST(d_3);
+	<int32_t*4> d_19 = XOR(d_17, d_18);
+	<int32_t*4> d_20 = AND(d_19, d_16);
+	<int32_t*4> d_21 = XOR(d_18, d_20);
+	<float*4> d_22 = BITCAST(d_21);
+	l_23 = RETURN(l_14, d_22);
+}
+func param(<int8_t*4>, <int32_t*4>, <int32_t*4>): <int32_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_9);
+	<int8_t*4> d_2 = PARAM(l_1, "m", 1);
+	<int32_t*4> d_3 = PARAM(l_1, "x", 2);
+	<int32_t*4> d_4 = PARAM(l_1, "y", 3);
+	<int32_t*4> d_5 = SEXT(d_2);
+	<int32_t*4> d_6 = XOR(d_3, d_4);
+	<int32_t*4> d_7 = AND(d_6, d_5);
+	<int32_t*4> d_8 = XOR(d_4, d_7);
+	l_9 = RETURN(l_1, d_8);
+}

@@ -1,0 +1,146 @@
+--TEST--
+LLVM vector icmp and fcmp
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+; the result of a comparison has the lane size of its operands
+define <4 x i32> @icmp_sgt(<4 x i32> %a, <4 x i32> %b) {
+  %c = icmp sgt <4 x i32> %a, %b
+  %r = sext <4 x i1> %c to <4 x i32>
+  ret <4 x i32> %r
+}
+
+define <16 x i8> @icmp_ult(<16 x i8> %a, <16 x i8> %b) {
+  %c = icmp ult <16 x i8> %a, %b
+  %r = zext <16 x i1> %c to <16 x i8>
+  ret <16 x i8> %r
+}
+
+define <4 x i32> @fcmp_olt(<4 x float> %a, <4 x float> %b) {
+  %c = fcmp olt <4 x float> %a, %b
+  %r = sext <4 x i1> %c to <4 x i32>
+  ret <4 x i32> %r
+}
+
+; UEQ(a, b) = UNORDERED(a, b) | EQ(a, b)
+define <2 x i64> @fcmp_ueq(<2 x double> %a, <2 x double> %b) {
+  %c = fcmp ueq <2 x double> %a, %b
+  %r = sext <2 x i1> %c to <2 x i64>
+  ret <2 x i64> %r
+}
+
+; ONE(a, b) = ORDERED(a, b) & NE(a, b)
+define <2 x i32> @fcmp_one(<2 x float> %a, <2 x float> %b) {
+  %c = fcmp one <2 x float> %a, %b
+  %r = sext <2 x i1> %c to <2 x i32>
+  ret <2 x i32> %r
+}
+
+; a constant mask has int8_t lanes
+define <4 x i32> @fcmp_true(<4 x float> %a, <4 x float> %b) {
+  %c = fcmp true <4 x float> %a, %b
+  %r = sext <4 x i1> %c to <4 x i32>
+  ret <4 x i32> %r
+}
+
+; a mask used with another lane size
+define <4 x i8> @icmp_eq_narrow(<4 x i32> %a, <4 x i32> %b) {
+  %c = icmp eq <4 x i32> %a, %b
+  %r = sext <4 x i1> %c to <4 x i8>
+  ret <4 x i8> %r
+}
+--EXPECT--
+func icmp_sgt(<int32_t*4>, <int32_t*4>): <int32_t*4>;
+func icmp_ult(<int8_t*16>, <int8_t*16>): <int8_t*16>;
+func fcmp_olt(<float*4>, <float*4>): <int32_t*4>;
+func fcmp_ueq(<double*2>, <double*2>): <int64_t*2>;
+func fcmp_one(<float*2>, <float*2>): <int32_t*2>;
+func fcmp_true(<float*4>, <float*4>): <int32_t*4>;
+func icmp_eq_narrow(<int32_t*4>, <int32_t*4>): <int8_t*4>;
+func icmp_sgt(<int32_t*4>, <int32_t*4>): <int32_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_5);
+	<int32_t*4> d_2 = PARAM(l_1, "a", 1);
+	<int32_t*4> d_3 = PARAM(l_1, "b", 2);
+	<int32_t*4> d_4 = GT(d_2, d_3);
+	l_5 = RETURN(l_1, d_4);
+}
+func icmp_ult(<int8_t*16>, <int8_t*16>): <int8_t*16>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_6);
+	<int8_t*16> d_2 = PARAM(l_1, "a", 1);
+	<int8_t*16> d_3 = PARAM(l_1, "b", 2);
+	<int8_t*16> d_4 = ULT(d_2, d_3);
+	<int8_t*16> d_5 = NEG(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func fcmp_olt(<float*4>, <float*4>): <int32_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_5);
+	<float*4> d_2 = PARAM(l_1, "a", 1);
+	<float*4> d_3 = PARAM(l_1, "b", 2);
+	<int32_t*4> d_4 = LT(d_2, d_3);
+	l_5 = RETURN(l_1, d_4);
+}
+func fcmp_ueq(<double*2>, <double*2>): <int64_t*2>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_7);
+	<double*2> d_2 = PARAM(l_1, "a", 1);
+	<double*2> d_3 = PARAM(l_1, "b", 2);
+	<int64_t*2> d_4 = EQ(d_2, d_3);
+	<int64_t*2> d_5 = UNORDERED(d_2, d_3);
+	<int64_t*2> d_6 = OR(d_5, d_4);
+	l_7 = RETURN(l_1, d_6);
+}
+func fcmp_one(<float*2>, <float*2>): <int32_t*2>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_7);
+	<float*2> d_2 = PARAM(l_1, "a", 1);
+	<float*2> d_3 = PARAM(l_1, "b", 2);
+	<int32_t*2> d_4 = NE(d_2, d_3);
+	<int32_t*2> d_5 = ORDERED(d_2, d_3);
+	<int32_t*2> d_6 = AND(d_5, d_4);
+	l_7 = RETURN(l_1, d_6);
+}
+func fcmp_true(<float*4>, <float*4>): <int32_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int8_t c_4 = -1;
+	l_1 = START(l_6);
+	<float*4> d_2 = PARAM(l_1, "a", 1);
+	<float*4> d_3 = PARAM(l_1, "b", 2);
+	<int8_t*4> d_4 = SPLAT(c_4);
+	<int32_t*4> d_5 = SEXT(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+func icmp_eq_narrow(<int32_t*4>, <int32_t*4>): <int8_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_6);
+	<int32_t*4> d_2 = PARAM(l_1, "a", 1);
+	<int32_t*4> d_3 = PARAM(l_1, "b", 2);
+	<int32_t*4> d_4 = EQ(d_2, d_3);
+	<int8_t*4> d_5 = TRUNC(d_4);
+	l_6 = RETURN(l_1, d_5);
+}

@@ -1,0 +1,138 @@
+--TEST--
+LLVM select with a vector of i1
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+; select(mask, a, b) = b ^ ((a ^ b) & mask)
+define <4 x float> @select_fcmp(<4 x float> %a, <4 x float> %b, <4 x float> %x, <4 x float> %y) {
+  %c = fcmp olt <4 x float> %a, %b
+  %r = select <4 x i1> %c, <4 x float> %x, <4 x float> %y
+  ret <4 x float> %r
+}
+
+; the AND of two masks keeps their lane size
+define <4 x float> @select_and(<4 x float> %a, <4 x float> %b, <4 x float> %x, <4 x float> %y) {
+  %c1 = fcmp olt <4 x float> %a, %b
+  %c2 = fcmp ogt <4 x float> %x, %y
+  %c = and <4 x i1> %c1, %c2
+  %r = select <4 x i1> %c, <4 x float> %x, <4 x float> %y
+  ret <4 x float> %r
+}
+
+; a mask with narrower lanes is widened
+define <4 x i32> @select_sext(<4 x i8> %a, <4 x i8> %b, <4 x i32> %x, <4 x i32> %y) {
+  %c = icmp slt <4 x i8> %a, %b
+  %r = select <4 x i1> %c, <4 x i32> %x, <4 x i32> %y
+  ret <4 x i32> %r
+}
+
+; a mask with wider lanes is narrowed
+define <4 x i8> @select_trunc(<4 x i32> %a, <4 x i32> %b, <4 x i8> %x, <4 x i8> %y) {
+  %c = icmp slt <4 x i32> %a, %b
+  %r = select <4 x i1> %c, <4 x i8> %x, <4 x i8> %y
+  ret <4 x i8> %r
+}
+
+define <2 x double> @select_const(<2 x double> %x, <2 x double> %y) {
+  %r = select <2 x i1> <i1 true, i1 false>, <2 x double> %x, <2 x double> %y
+  ret <2 x double> %r
+}
+--EXPECT--
+func select_fcmp(<float*4>, <float*4>, <float*4>, <float*4>): <float*4>;
+func select_and(<float*4>, <float*4>, <float*4>, <float*4>): <float*4>;
+func select_sext(<int8_t*4>, <int8_t*4>, <int32_t*4>, <int32_t*4>): <int32_t*4>;
+func select_trunc(<int32_t*4>, <int32_t*4>, <int8_t*4>, <int8_t*4>): <int8_t*4>;
+func select_const(<double*2>, <double*2>): <double*2>;
+func select_fcmp(<float*4>, <float*4>, <float*4>, <float*4>): <float*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_13);
+	<float*4> d_2 = PARAM(l_1, "a", 1);
+	<float*4> d_3 = PARAM(l_1, "b", 2);
+	<float*4> d_4 = PARAM(l_1, "x", 3);
+	<float*4> d_5 = PARAM(l_1, "y", 4);
+	<int32_t*4> d_6 = LT(d_2, d_3);
+	<int32_t*4> d_7 = BITCAST(d_4);
+	<int32_t*4> d_8 = BITCAST(d_5);
+	<int32_t*4> d_9 = XOR(d_7, d_8);
+	<int32_t*4> d_10 = AND(d_9, d_6);
+	<int32_t*4> d_11 = XOR(d_8, d_10);
+	<float*4> d_12 = BITCAST(d_11);
+	l_13 = RETURN(l_1, d_12);
+}
+func select_and(<float*4>, <float*4>, <float*4>, <float*4>): <float*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_15);
+	<float*4> d_2 = PARAM(l_1, "a", 1);
+	<float*4> d_3 = PARAM(l_1, "b", 2);
+	<float*4> d_4 = PARAM(l_1, "x", 3);
+	<float*4> d_5 = PARAM(l_1, "y", 4);
+	<int32_t*4> d_6 = LT(d_2, d_3);
+	<int32_t*4> d_7 = GT(d_4, d_5);
+	<int32_t*4> d_8 = AND(d_6, d_7);
+	<int32_t*4> d_9 = BITCAST(d_4);
+	<int32_t*4> d_10 = BITCAST(d_5);
+	<int32_t*4> d_11 = XOR(d_9, d_10);
+	<int32_t*4> d_12 = AND(d_11, d_8);
+	<int32_t*4> d_13 = XOR(d_10, d_12);
+	<float*4> d_14 = BITCAST(d_13);
+	l_15 = RETURN(l_1, d_14);
+}
+func select_sext(<int8_t*4>, <int8_t*4>, <int32_t*4>, <int32_t*4>): <int32_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_11);
+	<int8_t*4> d_2 = PARAM(l_1, "a", 1);
+	<int8_t*4> d_3 = PARAM(l_1, "b", 2);
+	<int32_t*4> d_4 = PARAM(l_1, "x", 3);
+	<int32_t*4> d_5 = PARAM(l_1, "y", 4);
+	<int8_t*4> d_6 = LT(d_2, d_3);
+	<int32_t*4> d_7 = SEXT(d_6);
+	<int32_t*4> d_8 = XOR(d_4, d_5);
+	<int32_t*4> d_9 = AND(d_8, d_7);
+	<int32_t*4> d_10 = XOR(d_5, d_9);
+	l_11 = RETURN(l_1, d_10);
+}
+func select_trunc(<int32_t*4>, <int32_t*4>, <int8_t*4>, <int8_t*4>): <int8_t*4>
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_11);
+	<int32_t*4> d_2 = PARAM(l_1, "a", 1);
+	<int32_t*4> d_3 = PARAM(l_1, "b", 2);
+	<int8_t*4> d_4 = PARAM(l_1, "x", 3);
+	<int8_t*4> d_5 = PARAM(l_1, "y", 4);
+	<int32_t*4> d_6 = LT(d_2, d_3);
+	<int8_t*4> d_7 = TRUNC(d_6);
+	<int8_t*4> d_8 = XOR(d_4, d_5);
+	<int8_t*4> d_9 = AND(d_8, d_7);
+	<int8_t*4> d_10 = XOR(d_5, d_9);
+	l_11 = RETURN(l_1, d_10);
+}
+func select_const(<double*2>, <double*2>): <double*2>
+{
+	<int64_t*2> c_5 = {-1, 0};
+	bool c_3 = 1;
+	bool c_2 = 0;
+	uintptr_t c_1 = 0;
+	l_1 = START(l_10);
+	<double*2> d_2 = PARAM(l_1, "x", 1);
+	<double*2> d_3 = PARAM(l_1, "y", 2);
+	<int64_t*2> d_4 = BITCAST(d_2);
+	<int64_t*2> d_5 = BITCAST(d_3);
+	<int64_t*2> d_6 = XOR(d_4, d_5);
+	<int64_t*2> d_7 = AND(d_6, c_5);
+	<int64_t*2> d_8 = XOR(d_5, d_7);
+	<double*2> d_9 = BITCAST(d_8);
+	l_10 = RETURN(l_1, d_9);
+}

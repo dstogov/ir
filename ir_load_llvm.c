@@ -122,6 +122,13 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 				}
 				return IR_BAD_TYPE;
 			}
+			if (element_type == IR_BOOL) {
+				/* A vector of i1 (a mask) is a vector of integers with each lane 0 or -1,
+				 * as IR vector comparisons return. A mask keeps the lane size of the comparison
+				 * it comes from (see llvm2ir_mask_type()); this type, with int8_t lanes,
+				 * is for masks that don't come from one, such as parameters and PHIs. */
+				element_type = IR_I8;
+			}
 			return ir_make_vector_type(element_type, count);
 		default:
 			break;
@@ -163,6 +170,104 @@ static ir_type llvm2ir_signed_type(ir_type type)
 		type = type + (IR_I8 - IR_U8);
 	}
 	return type;
+}
+
+static bool llvm2ir_is_mask_type(LLVMTypeRef type)
+{
+	return LLVMGetTypeKind(type) == LLVMVectorTypeKind
+		&& LLVMGetTypeKind(LLVMGetElementType(type)) == LLVMIntegerTypeKind
+		&& LLVMGetIntTypeWidth(LLVMGetElementType(type)) == 1;
+}
+
+/* IR vector comparisons return a vector of integers of the operands' lane size, with each lane 0 or -1 */
+static ir_type llvm2ir_vector_cmp_type(ir_type type)
+{
+	ir_type base;
+
+	switch (ir_type_size[IR_VECTOR_BASE_TYPE(type)]) {
+		case 1: base = IR_I8;  break;
+		case 2: base = IR_I16; break;
+		case 4: base = IR_I32; break;
+		default:
+			IR_ASSERT(ir_type_size[IR_VECTOR_BASE_TYPE(type)] == 8);
+			base = IR_I64;
+			break;
+	}
+	return IR_MAKE_VECTOR_TYPE(base, IR_VECTOR_LENGTH(type));
+}
+
+/* Converts a mask to a vector of integers of another lane size, with each lane 0 or -1 */
+static ir_ref llvm2ir_mask_cast(ir_ctx *ctx, ir_ref ref, ir_type type)
+{
+	ir_type src_type = ctx->ir_base[ref].type;
+
+	IR_ASSERT(IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_SIGNED(IR_VECTOR_BASE_TYPE(type)));
+	IR_ASSERT(IR_VECTOR_LENGTH(src_type) == IR_VECTOR_LENGTH(type));
+	if (src_type == type) {
+		return ref;
+	}
+	if (!IR_IS_CONST_REF(ref) && ctx->ir_base[ref].op == IR_TRUNC) {
+		/* a mask narrowed from a wider one: convert the wider one */
+		ref = ctx->ir_base[ref].op1;
+		src_type = ctx->ir_base[ref].type;
+	}
+	if (ir_type_size[IR_VECTOR_BASE_TYPE(src_type)] < ir_type_size[IR_VECTOR_BASE_TYPE(type)]) {
+		ref = ir_fold1(ctx, IR_OPT(IR_SEXT, type), ref);
+	} else if (ir_type_size[IR_VECTOR_BASE_TYPE(src_type)] > ir_type_size[IR_VECTOR_BASE_TYPE(type)]) {
+		ref = ir_fold1(ctx, IR_OPT(IR_TRUNC, type), ref);
+	}
+	return ref;
+}
+
+/* The type of the IR value of an instruction or argument that is already loaded, or else IR_VOID */
+static ir_type llvm2ir_loaded_type(ir_ctx *ctx, LLVMValueRef op)
+{
+	LLVMValueKind kind = LLVMGetValueKind(op);
+
+	if (kind == LLVMInstructionValueKind || kind == LLVMArgumentValueKind) {
+		ir_ref ref = ir_addrtab_find(ctx->binding, (uintptr_t)op);
+
+		if (ref != (ir_ref)IR_INVALID_VAL) {
+			return ctx->ir_base[ref].type;
+		}
+	}
+	return IR_VOID;
+}
+
+/* The type for the IR value of an instruction on masks: the type of its first operand that is already
+ * loaded (op1 may be NULL), so a mask keeps the lane size of the comparison it comes from, or else int8_t lanes */
+static ir_type llvm2ir_mask_type(ir_ctx *ctx, LLVMValueRef op0, LLVMValueRef op1)
+{
+	ir_type type = llvm2ir_loaded_type(ctx, op0);
+
+	if (type == IR_VOID && op1) {
+		type = llvm2ir_loaded_type(ctx, op1);
+	}
+	if (type == IR_VOID) {
+		type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	}
+	return type;
+}
+
+/* A PHI of masks has int8_t lanes (see llvm2ir_type()). A mask that a PHI uses is converted to them
+ * in the block where it is defined, as its conversion can't be added to the PHI's predecessors later. */
+static void llvm2ir_mask_phi_input(ir_ctx *ctx, LLVMValueRef insn)
+{
+	ir_ref ref = ir_addrtab_find(ctx->binding, (uintptr_t)insn);
+	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(insn));
+	LLVMUseRef use;
+
+	IR_ASSERT(ref != (ir_ref)IR_INVALID_VAL);
+	if (ctx->ir_base[ref].type == type) {
+		return;
+	}
+	for (use = LLVMGetFirstUse(insn); use; use = LLVMGetNextUse(use)) {
+		if (LLVMIsAPHINode(LLVMGetUser(use))) {
+			/* other uses of a wider mask take it from before the TRUNC (see llvm2ir_mask_cast()) */
+			ir_addrtab_set(ctx->binding, (uintptr_t)insn, llvm2ir_mask_cast(ctx, ref, type));
+			return;
+		}
+	}
 }
 
 static const char *llvm2ir_sym_name(char *buf, const char *name, size_t name_len)
@@ -336,6 +441,10 @@ static ir_ref llvm2ir_op(ir_ctx *ctx, LLVMValueRef op, ir_type type)
 
 	switch (kind) {
 		case LLVMConstantIntValueKind:
+			if (IR_IS_TYPE_VECTOR(type)) {
+				/* a splat, which newer LLVM versions represent as a scalar constant of vector type */
+				return llvm2ir_const_vector(ctx, op, type);
+			}
 			IR_ASSERT(IR_IS_TYPE_INT(type));
 			if (IR_IS_TYPE_SIGNED(type)) {
 				val.i64 = LLVMConstIntGetSExtValue(op);
@@ -344,7 +453,10 @@ static ir_ref llvm2ir_op(ir_ctx *ctx, LLVMValueRef op, ir_type type)
 			}
 			return ir_const(ctx, val, type);
 		case LLVMConstantFPValueKind:
-			if (type == IR_DOUBLE) {
+			if (IR_IS_TYPE_VECTOR(type)) {
+				/* a splat, which newer LLVM versions represent as a scalar constant of vector type */
+				return llvm2ir_const_vector(ctx, op, type);
+			} else if (type == IR_DOUBLE) {
 				val.d = LLVMConstRealGetDouble(op, &lose);
 			} else {
 				val.f = (float)LLVMConstRealGetDouble(op, &lose);
@@ -366,7 +478,11 @@ static ir_ref llvm2ir_op(ir_ctx *ctx, LLVMValueRef op, ir_type type)
 			if (ctx->ir_base[ref].op == IR_VAR) {
 				return ir_VADDR(ref);
 			} else if (ctx->ir_base[ref].type != type) {
-				ref = llvm2ir_auto_cast(ctx, ref, ctx->ir_base[ref].type, type);
+				if (llvm2ir_is_mask_type(LLVMTypeOf(op))) {
+					ref = llvm2ir_mask_cast(ctx, ref, type);
+				} else {
+					ref = llvm2ir_auto_cast(ctx, ref, ctx->ir_base[ref].type, type);
+				}
 			}
 			return ref;
 		case LLVMGlobalVariableValueKind:
@@ -493,7 +609,15 @@ static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef exp
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	ir_ref ref;
 
-	if (type == IR_BOOL) {
+	if (llvm2ir_is_mask_type(LLVMTypeOf(expr))) {
+		/* Mask lanes are 0 or -1. i1 arithmetic wraps modulo 2: ADD and SUB are XOR, MUL is AND */
+		type = llvm2ir_mask_type(ctx, LLVMGetOperand(expr, 0), LLVMGetOperand(expr, 1));
+		if (opcode == LLVMAdd || opcode == LLVMSub) {
+			op = IR_XOR;
+		} else if (opcode == LLVMMul) {
+			op = IR_AND;
+		}
+	} else if (type == IR_BOOL) {
 		switch (op) {
 			case IR_AND:
 			case IR_OR:
@@ -555,7 +679,34 @@ static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpco
 
 	src_type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	dst_type = llvm2ir_type(ctx, LLVMTypeOf(expr));
-	if (IR_IS_TYPE_VECTOR(src_type) || IR_IS_TYPE_VECTOR(dst_type)) {
+	if (llvm2ir_is_mask_type(LLVMTypeOf(op0)) && (op == IR_SEXT || op == IR_ZEXT)) {
+		/* mask lanes are 0 or -1 */
+		ref = llvm2ir_op(ctx, op0, dst_type);
+		if (op == IR_ZEXT) {
+			ref = ir_fold1(ctx, IR_OPT(IR_NEG, dst_type), ref);
+		}
+		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
+		return ref;
+	} else if (llvm2ir_is_mask_type(LLVMTypeOf(expr)) && op == IR_TRUNC) {
+		/* Truncation to i1 keeps the lowest bit: NE(AND(x, 1), 0) */
+		ir_type base = IR_VECTOR_BASE_TYPE(src_type);
+		ir_val val;
+
+		ref = llvm2ir_op(ctx, op0, src_type);
+		val.u64 = 1;
+		ref = ir_fold2(ctx, IR_OPT(IR_AND, src_type), ref,
+			ir_fold1(ctx, IR_OPT(IR_SPLAT, src_type), ir_const(ctx, val, base)));
+		val.u64 = 0;
+		ref = ir_fold2(ctx, IR_OPT(IR_NE, llvm2ir_vector_cmp_type(src_type)), ref,
+			ir_fold1(ctx, IR_OPT(IR_SPLAT, src_type), ir_const(ctx, val, base)));
+		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
+		return ref;
+	} else if (llvm2ir_is_mask_type(LLVMTypeOf(op0)) || llvm2ir_is_mask_type(LLVMTypeOf(expr))) {
+		fprintf(stderr, "Unsupported LLVM conversion of a vector of i1\n");
+		IR_ASSERT(0);
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
+		return 0;
+	} else if (IR_IS_TYPE_VECTOR(src_type) || IR_IS_TYPE_VECTOR(dst_type)) {
 		/* pass */
 	} else if (op == IR_TRUNC && dst_type == IR_BOOL && !llvm2ir_trunc_has_nuw(expr)) {
 		/* Truncation to i1 keeps the lowest bit (2 becomes false), but TRUNC or BITCAST to BOOL would keep the whole byte */
@@ -607,16 +758,11 @@ static ir_ref llvm2ir_icmp_op(ir_ctx *ctx, LLVMValueRef expr)
 {
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
-	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	ir_type type = llvm2ir_is_mask_type(LLVMTypeOf(op0)) ?
+		llvm2ir_mask_type(ctx, op0, op1) : llvm2ir_type(ctx, LLVMTypeOf(op0));
+	ir_type res_type = IR_IS_TYPE_VECTOR(type) ? llvm2ir_vector_cmp_type(type) : IR_BOOL;
 	ir_ref ref;
 	ir_op op;
-
-	if (IR_IS_TYPE_VECTOR(type)) {
-		fprintf(stderr, "Unsupported LLVM vector comparison\n");
-		IR_ASSERT(0);
-		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
-		return 0;
-	}
 
 	switch (LLVMGetICmpPredicate(expr)) {
 		case LLVMIntEQ:  op = IR_EQ;  break;
@@ -631,7 +777,7 @@ static ir_ref llvm2ir_icmp_op(ir_ctx *ctx, LLVMValueRef expr)
 		case LLVMIntSLE: op = IR_LE;  break;
 		default: IR_ASSERT(0); return 0;
 	}
-	ref = ir_fold2(ctx, IR_OPT(op, IR_BOOL), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
+	ref = ir_fold2(ctx, IR_OPT(op, res_type), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
 }
@@ -641,16 +787,10 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	ir_type res_type = IR_IS_TYPE_VECTOR(type) ? llvm2ir_vector_cmp_type(type) : IR_BOOL;
 	ir_ref ref;
 	ir_op op;
 	LLVMRealPredicate predicate = LLVMGetFCmpPredicate(expr);
-
-	if (IR_IS_TYPE_VECTOR(type)) {
-		fprintf(stderr, "Unsupported LLVM vector comparison\n");
-		IR_ASSERT(0);
-		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
-		return 0;
-	}
 
 	/* IR EQ is ordered and IR NE is unordered, so neither matches UEQ or ONE:
 	 * UEQ(a, b) = UNORDERED(a, b) | EQ(a, b), ONE(a, b) = ORDERED(a, b) & NE(a, b) */
@@ -658,10 +798,10 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 		ir_ref left = llvm2ir_op(ctx, op0, type);
 		ir_ref right = llvm2ir_op(ctx, op1, type);
 		ir_ref comparison = ir_fold2(ctx,
-			IR_OPT(predicate == LLVMRealUEQ ? IR_EQ : IR_NE, IR_BOOL), left, right);
+			IR_OPT(predicate == LLVMRealUEQ ? IR_EQ : IR_NE, res_type), left, right);
 		ir_ref order = ir_fold2(ctx,
-			IR_OPT(predicate == LLVMRealUEQ ? IR_UNORDERED : IR_ORDERED, IR_BOOL), left, right);
-		ref = ir_fold2(ctx, IR_OPT(predicate == LLVMRealUEQ ? IR_OR : IR_AND, IR_BOOL),
+			IR_OPT(predicate == LLVMRealUEQ ? IR_UNORDERED : IR_ORDERED, res_type), left, right);
+		ref = ir_fold2(ctx, IR_OPT(predicate == LLVMRealUEQ ? IR_OR : IR_AND, res_type),
 			order, comparison);
 		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 		return ref;
@@ -681,12 +821,21 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 		case LLVMRealORD: op = IR_ORDERED;   break;
 		case LLVMRealPredicateFalse:
 		case LLVMRealPredicateTrue:
-			ref = predicate == LLVMRealPredicateTrue ? IR_TRUE : IR_FALSE;
+			if (IR_IS_TYPE_VECTOR(type)) {
+				/* a constant mask, with int8_t lanes like other masks that don't come from a comparison */
+				ir_val val;
+
+				val.i64 = predicate == LLVMRealPredicateTrue ? -1 : 0;
+				ref = ir_fold1(ctx, IR_OPT(IR_SPLAT, IR_MAKE_VECTOR_TYPE(IR_I8, IR_VECTOR_LENGTH(type))),
+					ir_const(ctx, val, IR_I8));
+			} else {
+				ref = predicate == LLVMRealPredicateTrue ? IR_TRUE : IR_FALSE;
+			}
 			ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 			return ref;
 		default: IR_ASSERT(0); return 0;
 	}
-	ref = ir_fold2(ctx, IR_OPT(op, IR_BOOL), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
+	ref = ir_fold2(ctx, IR_OPT(op, res_type), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
 }
@@ -696,10 +845,30 @@ static ir_ref llvm2ir_cond_op(ir_ctx *ctx, LLVMValueRef expr)
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
 	LLVMValueRef op2 = LLVMGetOperand(expr, 2);
-	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
+	ir_type type = llvm2ir_is_mask_type(LLVMTypeOf(expr)) ?
+		llvm2ir_mask_type(ctx, op1, op2) : llvm2ir_type(ctx, LLVMTypeOf(expr));
 	ir_ref ref;
 
-	ref = ir_fold3(ctx, IR_OPT(IR_COND, type), llvm2ir_op(ctx, op0, IR_BOOL), llvm2ir_op(ctx, op1, type), llvm2ir_op(ctx, op2, type));
+	if (llvm2ir_is_mask_type(LLVMTypeOf(op0))) {
+		/* Select of each lane: b ^ ((a ^ b) & mask), on integers of the lane size */
+		ir_type int_type = IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(type)) ? llvm2ir_vector_cmp_type(type) : type;
+		ir_ref mask = llvm2ir_op(ctx, op0, int_type);
+		ir_ref a = llvm2ir_op(ctx, op1, type);
+		ir_ref b = llvm2ir_op(ctx, op2, type);
+
+		if (int_type != type) {
+			a = ir_fold1(ctx, IR_OPT(IR_BITCAST, int_type), a);
+			b = ir_fold1(ctx, IR_OPT(IR_BITCAST, int_type), b);
+		}
+		ref = ir_fold2(ctx, IR_OPT(IR_XOR, int_type), a, b);
+		ref = ir_fold2(ctx, IR_OPT(IR_AND, int_type), ref, mask);
+		ref = ir_fold2(ctx, IR_OPT(IR_XOR, int_type), b, ref);
+		if (int_type != type) {
+			ref = ir_fold1(ctx, IR_OPT(IR_BITCAST, type), ref);
+		}
+	} else {
+		ref = ir_fold3(ctx, IR_OPT(IR_COND, type), llvm2ir_op(ctx, op0, IR_BOOL), llvm2ir_op(ctx, op1, type), llvm2ir_op(ctx, op2, type));
+	}
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
 }
@@ -749,6 +918,14 @@ static void llvm2ir_load(ir_ctx *ctx, LLVMValueRef insn)
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(insn));
 	ir_ref ref;
 
+	if (llvm2ir_is_mask_type(LLVMTypeOf(insn))) {
+		/* in memory, a vector of i1 has one bit per lane */
+		fprintf(stderr, "Unsupported LLVM load of a vector of i1\n");
+		IR_ASSERT(0);
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
+		return;
+	}
+
 	if (LLVMGetValueKind(op0) == LLVMInstructionValueKind) {
 		ref = ir_addrtab_find(ctx->binding, (uintptr_t)op0);
 		if (ctx->ir_base[ref].op == IR_VAR) {
@@ -784,6 +961,14 @@ static void llvm2ir_store(ir_ctx *ctx, LLVMValueRef insn)
 	LLVMValueRef op1 = LLVMGetOperand(insn, 1);
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	ir_ref ref, val;
+
+	if (llvm2ir_is_mask_type(LLVMTypeOf(op0))) {
+		/* in memory, a vector of i1 has one bit per lane */
+		fprintf(stderr, "Unsupported LLVM store of a vector of i1\n");
+		IR_ASSERT(0);
+		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
+		return;
+	}
 
 	val = llvm2ir_op(ctx, op0, type);
 	if (LLVMGetValueKind(op1) == LLVMInstructionValueKind) {
@@ -1820,7 +2005,22 @@ static void llvm2ir_vector_extract(ir_ctx *ctx, LLVMValueRef expr)
 
 	IR_ASSERT(LLVMGetNumOperands(expr) == 2);
 
-	ref = ir_fold2(ctx, IR_OPT(IR_EXTRACT, type), llvm2ir_op(ctx, op0, type0), llvm2ir_op(ctx, op1, type1));
+	if (type == IR_BOOL) {
+		/* A lane of a mask is 0 or -1 */
+		ir_ref vec;
+		ir_type lane_type;
+		ir_val val;
+
+		type0 = llvm2ir_mask_type(ctx, op0, NULL);
+		vec = llvm2ir_op(ctx, op0, type0);
+		lane_type = IR_VECTOR_BASE_TYPE(type0);
+
+		ref = ir_fold2(ctx, IR_OPT(IR_EXTRACT, lane_type), vec, llvm2ir_op(ctx, op1, type1));
+		val.u64 = 0;
+		ref = ir_fold2(ctx, IR_OPT(IR_NE, IR_BOOL), ref, ir_const(ctx, val, lane_type));
+	} else {
+		ref = ir_fold2(ctx, IR_OPT(IR_EXTRACT, type), llvm2ir_op(ctx, op0, type0), llvm2ir_op(ctx, op1, type1));
+	}
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 }
 
@@ -1832,12 +2032,20 @@ static void llvm2ir_vector_insert(ir_ctx *ctx, LLVMValueRef expr)
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	ir_type type1 = llvm2ir_type(ctx, LLVMTypeOf(op1));
 	ir_type type2 = llvm2ir_type(ctx, LLVMTypeOf(op2));
-	ir_ref ref;
+	ir_ref ref, val;
 
 	IR_ASSERT(LLVMGetNumOperands(expr) == 3);
 
+	val = llvm2ir_op(ctx, op1, type1);
+	if (type1 == IR_BOOL) {
+		/* A lane of a mask is 0 or -1 */
+		type = llvm2ir_mask_type(ctx, op0, NULL);
+		type1 = IR_VECTOR_BASE_TYPE(type);
+		val = ir_fold1(ctx, IR_OPT(ir_type_size[type1] == 1 ? IR_BITCAST : IR_ZEXT, type1), val);
+		val = ir_fold1(ctx, IR_OPT(IR_NEG, type1), val);
+	}
 	ref = ir_fold3(ctx, IR_OPT(IR_REPLACE, type), llvm2ir_op(ctx, op0, type),
-		llvm2ir_op(ctx, op2, type2), llvm2ir_op(ctx, op1, type1));
+		llvm2ir_op(ctx, op2, type2), val);
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 }
 
@@ -1845,25 +2053,30 @@ static void llvm2ir_vector_shuffle(ir_ctx *ctx, LLVMValueRef expr)
 {
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	LLVMValueRef op0, op1;
-	ir_type type0, type1;
+	ir_type type0;
 	uint32_t i, n;
 	ir_ref ref, ref0, ref1, ref2;
 	int8_t *ptr;
 
 	IR_ASSERT(LLVMGetNumOperands(expr) == 2);
 	op0 = LLVMGetOperand(expr, 0);
-	type0 = llvm2ir_type(ctx, LLVMTypeOf(op0));
-	ref0 = llvm2ir_op(ctx, op0, type0);
 	op1 = LLVMGetOperand(expr, 1);
+	n = LLVMGetNumMaskElements(expr);
+	if (llvm2ir_is_mask_type(LLVMTypeOf(expr)) && n <= LLVMGetVectorSize(LLVMTypeOf(op0))) {
+		/* The result has the lanes of the operands (a longer one has int8_t lanes, so it isn't wider) */
+		type0 = llvm2ir_mask_type(ctx, op0, op1);
+		type = IR_MAKE_VECTOR_TYPE(IR_VECTOR_BASE_TYPE(type0), n);
+	} else {
+		type0 = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	}
+	ref0 = llvm2ir_op(ctx, op0, type0);
 	if (op0 == op1 || LLVMGetValueKind(op1) == LLVMPoisonValueValueKind) {
-		type1 = type0;
 		ref1 = ref0;
 	} else {
-		type1 = llvm2ir_type(ctx, LLVMTypeOf(op1));
-		ref1 = llvm2ir_op(ctx, op1, type1);
+		/* both operands have the same type */
+		ref1 = llvm2ir_op(ctx, op1, type0);
 	}
 
-	n = LLVMGetNumMaskElements(expr);
 	ref2 = ir_const_vector(ctx, IR_MAKE_VECTOR_TYPE(IR_I8, n));
 	ptr = ir_long_const_ptr(ctx, ref2);
 	for (i = 0; i < n; i++) {
@@ -2764,6 +2977,9 @@ next:
 			if (ctx->status) {
 				/* Stop at the first unsupported type or instruction, later ones may use its result */
 				break;
+			}
+			if (opcode != LLVMPHI && llvm2ir_is_mask_type(LLVMTypeOf(insn))) {
+				llvm2ir_mask_phi_input(ctx, insn);
 			}
 		}
 		if (ctx->status) {
