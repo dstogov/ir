@@ -11,6 +11,7 @@ Reject an IF used directly as a MERGE input
 	l_7 = RETURN(l_6, d_2);
 }
 --EXPECT--
+ir_base[3].op (IF) successors must be IF_TRUE and IF_FALSE (IF_TRUE, MERGE)
 ir_base[6].ops[2] reference ir_base[3] (IF) must be END or LOOP_END
 ERROR: IR check failed
 ERROR: function compilation failed at line 10
