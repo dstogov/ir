@@ -140,7 +140,11 @@ $(OBJS_COMMON) $(OBJS_IR): $(BUILD_DIR)/$(notdir %.o): $(SRC_DIR)/$(notdir %.c)
 $(BUILD_DIR)/tester: $(SRC_DIR)/tools/tester.c
 	$(CC) $(BUILD_CFLAGS) -o $@ $<
 
-test: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
+$(BUILD_DIR)/call_target_oob: $(SRC_DIR)/tests/check/call_target_oob.c $(BUILD_DIR)/libir.a
+	$(CC) $(CFLAGS) -I$(SRC_DIR) -o $@ $< $(BUILD_DIR)/libir.a $(LDFLAGS) -lcapstone
+
+test: $(BUILD_DIR)/ir $(BUILD_DIR)/tester $(BUILD_DIR)/call_target_oob
+	$(BUILD_DIR)/call_target_oob
 	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" \
 		--test-extension ".irt" --code-extension ".ir" $(TESTS)
 
@@ -154,7 +158,8 @@ test-llvm:
 	$(error test-llvm requires HAVE_LLVM=yes)
 endif
 
-test-ci: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
+test-ci: $(BUILD_DIR)/ir $(BUILD_DIR)/tester $(BUILD_DIR)/call_target_oob
+	$(BUILD_DIR)/call_target_oob
 	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" \
 		--test-extension ".irt" --code-extension ".ir" --show-diff $(TESTS)
 
@@ -162,7 +167,7 @@ clean:
 	rm -rf $(BUILD_DIR)/ir $(BUILD_DIR)/libir.a $(BUILD_DIR)/*.o \
 	$(BUILD_DIR)/minilua $(BUILD_DIR)/ir_emit_$(DASM_ARCH).h \
 	$(BUILD_DIR)/ir_fold_hash.h $(BUILD_DIR)/gen_ir_fold_hash \
-	$(BUILD_DIR)/tester
+	$(BUILD_DIR)/tester $(BUILD_DIR)/call_target_oob
 	find $(SRC_DIR)/tests -type f -name '*.diff' -delete
 	find $(SRC_DIR)/tests -type f -name '*.out' -delete
 	find $(SRC_DIR)/tests -type f -name '*.exp' -delete

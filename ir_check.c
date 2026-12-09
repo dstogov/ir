@@ -910,13 +910,24 @@ bool ir_check(const ir_ctx *ctx)
 				}
 				IR_FALLTHROUGH;
 			case IR_CALL:
-				if (ctx->ir_base[insn->op2].type != IR_ADDR
-				 || (IR_IS_CONST_REF(insn->op2)
-				  && ctx->ir_base[insn->op2].op != IR_FUNC
-				  && ctx->ir_base[insn->op2].op != IR_FUNC_ADDR
-				  && ctx->ir_base[insn->op2].op != IR_ADDR)) {
-					fprintf(stderr, "ir_base[%d].op2 (%d) target of %s must be a function or an address\n", i, insn->op2, ir_op_name[insn->op]);
-					ok = 0;
+				{
+					ir_ref target = insn->op2;
+					bool in_range = ir_input_edges_count(ctx, insn) >= 2
+						&& target != IR_UNUSED
+						&& (IR_IS_CONST_REF(target)
+							? -target < ctx->consts_count
+							: target < ctx->insns_count);
+					ir_insn *targ = in_range ? &ctx->ir_base[target] : NULL;
+
+					if (!in_range
+					 || targ->type != IR_ADDR
+					 || (IR_IS_CONST_REF(target)
+					  && targ->op != IR_FUNC
+					  && targ->op != IR_FUNC_ADDR
+					  && targ->op != IR_ADDR)) {
+						fprintf(stderr, "ir_base[%d].op2 (%d) target of %s must be a function or an address\n", i, target, ir_op_name[insn->op]);
+						ok = 0;
+					}
 				}
 				break;
 			case IR_PARAM:
