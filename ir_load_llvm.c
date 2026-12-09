@@ -491,7 +491,14 @@ static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef exp
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	ir_ref ref;
 
-	if (opcode == LLVMUDiv || opcode == LLVMURem) {
+	if (type == IR_BOOL) {
+		/* i1 arithmetic wraps modulo 2: ADD and SUB are XOR, MUL is AND */
+		if (opcode == LLVMAdd || opcode == LLVMSub) {
+			op = IR_XOR;
+		} else if (opcode == LLVMMul) {
+			op = IR_AND;
+		}
+	} else if (opcode == LLVMUDiv || opcode == LLVMURem) {
 		type = llvm2ir_unsigned_type(type);
 	} else if (opcode == LLVMSDiv || opcode == LLVMSRem) {
 		type = llvm2ir_signed_type(type);
@@ -499,6 +506,16 @@ static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef exp
 	ref = llvm2ir_binary_expr(ctx, op, type, expr);
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
+}
+
+/* "trunc nuw" guarantees that the dropped bits are zero */
+static bool llvm2ir_trunc_has_nuw(LLVMValueRef expr)
+{
+#if LLVM_VERSION_MAJOR >= 19
+	return LLVMIsAInstruction(expr) && LLVMGetNUW(expr);
+#else
+	return 0;
+#endif
 }
 
 static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpcode opcode)
@@ -511,6 +528,17 @@ static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpco
 	dst_type = llvm2ir_type(ctx, LLVMTypeOf(expr));
 	if (IR_IS_TYPE_VECTOR(src_type) || IR_IS_TYPE_VECTOR(dst_type)) {
 		/* pass */
+	} else if (op == IR_TRUNC && dst_type == IR_BOOL && !llvm2ir_trunc_has_nuw(expr)) {
+		/* Truncation to i1 keeps the lowest bit (2 becomes false), but TRUNC or BITCAST to BOOL would keep the whole byte */
+		ir_val val;
+
+		ref = llvm2ir_op(ctx, op0, src_type);
+		val.u64 = 1;
+		ref = ir_fold2(ctx, IR_OPT(IR_AND, src_type), ref, ir_const(ctx, val, src_type));
+		val.u64 = 0;
+		ref = ir_fold2(ctx, IR_OPT(IR_NE, IR_BOOL), ref, ir_const(ctx, val, src_type));
+		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
+		return ref;
 	} else if (op == IR_ZEXT) {
 		if (src_type == IR_BOOL && (dst_type == IR_I8 || dst_type == IR_U8)) {
 			op = IR_BITCAST;
