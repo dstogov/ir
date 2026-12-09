@@ -1,0 +1,66 @@
+--TEST--
+LLVM trunc to i1 keeps only the lowest bit
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [28 x i8] c"%d %d %d %d %d %d %d %d %d\0A\00"
+
+declare i32 @printf(ptr, ...)
+
+define i1 @t8(i8 %x) noinline {
+  %b = trunc i8 %x to i1
+  ret i1 %b
+}
+
+define i1 @t32(i32 %x) noinline {
+  %b = trunc i32 %x to i1
+  ret i1 %b
+}
+
+define i1 @t64(i64 %x) noinline {
+  %b = trunc i64 %x to i1
+  ret i1 %b
+}
+
+; "trunc nuw": the dropped bits are zero
+define i1 @t8nuw(i8 %x) noinline {
+  %b = trunc nuw i8 %x to i1
+  ret i1 %b
+}
+
+; a legitimate bool consumer of the result
+define i32 @br8(i8 %x) noinline {
+  %b = trunc i8 %x to i1
+  br i1 %b, label %t, label %f
+t:
+  ret i32 7
+f:
+  ret i32 9
+}
+
+define i32 @main() {
+  %a = call i1 @t8(i8 2)
+  %b = call i1 @t8(i8 3)
+  %c = call i1 @t32(i32 256)
+  %d = call i1 @t32(i32 -1)
+  %e = call i1 @t64(i64 4294967296)
+  %f = call i1 @t8nuw(i8 1)
+  %g = call i32 @br8(i8 4)
+  %h = call i32 @br8(i8 5)
+  %k = trunc i32 6 to i1
+  %za = zext i1 %a to i32
+  %zb = zext i1 %b to i32
+  %zc = zext i1 %c to i32
+  %zd = zext i1 %d to i32
+  %ze = zext i1 %e to i32
+  %zf = zext i1 %f to i32
+  %zk = zext i1 %k to i32
+  call i32 (ptr, ...) @printf(ptr @fmt, i32 %za, i32 %zb, i32 %zc, i32 %zd, i32 %ze, i32 %zf, i32 %g, i32 %h, i32 %zk)
+  ret i32 0
+}
+--EXPECT--
+0 1 0 1 0 1 9 7 0

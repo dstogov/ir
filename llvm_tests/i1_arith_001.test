@@ -1,0 +1,93 @@
+--TEST--
+LLVM add, sub and mul of i1 wrap modulo 2
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [13 x i8] c"%d %d %d %d\0A\00"
+
+declare i32 @printf(ptr, ...)
+
+define i1 @add(i1 %a, i1 %b) noinline {
+  %r = add i1 %a, %b
+  ret i1 %r
+}
+
+define i1 @sub(i1 %a, i1 %b) noinline {
+  %r = sub i1 %a, %b
+  ret i1 %r
+}
+
+define i1 @mul(i1 %a, i1 %b) noinline {
+  %r = mul i1 %a, %b
+  ret i1 %r
+}
+
+; a constant operand
+define i1 @add_true(i1 %a) noinline {
+  %r = add i1 %a, true
+  ret i1 %r
+}
+
+; a legitimate bool consumer of the result
+define i32 @br_add(i1 %a, i1 %b) noinline {
+  %r = add i1 %a, %b
+  br i1 %r, label %t, label %f
+t:
+  ret i32 7
+f:
+  ret i32 9
+}
+
+; wider arithmetic is unchanged
+define i8 @add8(i8 %a, i8 %b) noinline {
+  %r = add i8 %a, %b
+  ret i8 %r
+}
+
+define void @print4(ptr %f, i1 %x0, i1 %x1, i1 %x2, i1 %x3) noinline {
+  %z0 = zext i1 %x0 to i32
+  %z1 = zext i1 %x1 to i32
+  %z2 = zext i1 %x2 to i32
+  %z3 = zext i1 %x3 to i32
+  call i32 (ptr, ...) @printf(ptr %f, i32 %z0, i32 %z1, i32 %z2, i32 %z3)
+  ret void
+}
+
+define i32 @main() {
+  %a0 = call i1 @add(i1 false, i1 false)
+  %a1 = call i1 @add(i1 false, i1 true)
+  %a2 = call i1 @add(i1 true, i1 false)
+  %a3 = call i1 @add(i1 true, i1 true)
+  call void @print4(ptr @fmt, i1 %a0, i1 %a1, i1 %a2, i1 %a3)
+  %s0 = call i1 @sub(i1 false, i1 false)
+  %s1 = call i1 @sub(i1 false, i1 true)
+  %s2 = call i1 @sub(i1 true, i1 false)
+  %s3 = call i1 @sub(i1 true, i1 true)
+  call void @print4(ptr @fmt, i1 %s0, i1 %s1, i1 %s2, i1 %s3)
+  %m0 = call i1 @mul(i1 false, i1 false)
+  %m1 = call i1 @mul(i1 false, i1 true)
+  %m2 = call i1 @mul(i1 true, i1 false)
+  %m3 = call i1 @mul(i1 true, i1 true)
+  call void @print4(ptr @fmt, i1 %m0, i1 %m1, i1 %m2, i1 %m3)
+  %t0 = call i1 @add_true(i1 false)
+  %t1 = call i1 @add_true(i1 true)
+  %c0 = add i1 true, true
+  %c1 = mul i1 true, true
+  call void @print4(ptr @fmt, i1 %t0, i1 %t1, i1 %c0, i1 %c1)
+  %b0 = call i32 @br_add(i1 true, i1 true)
+  %b1 = call i32 @br_add(i1 true, i1 false)
+  %w = call i8 @add8(i8 200, i8 100)
+  %zw = zext i8 %w to i32
+  call i32 (ptr, ...) @printf(ptr @fmt, i32 %b0, i32 %b1, i32 %zw, i32 0)
+  ret i32 0
+}
+--EXPECT--
+0 1 1 0
+0 1 1 0
+0 0 0 1
+1 0 0 1
+9 7 44 0
