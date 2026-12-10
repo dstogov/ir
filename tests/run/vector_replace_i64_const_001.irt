@@ -1,0 +1,27 @@
+--TEST--
+Vector REPLACE of a 64-bit lane with a constant at a variable index
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+extern func atoi(uintptr_t): int32_t;
+func main(void): int32_t
+{
+	<int64_t*2> c_vq = {1000, 2000};
+	int64_t c_q = -9999;
+	uint32_t c_0 = 0;
+	uint32_t c_1 = 1;
+	uintptr_t c_s1 = "1";
+	uintptr_t c_fmt = "%lld %lld\n";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	uintptr_t c_printf = func printf(uintptr_t, ...): int32_t;
+	int32_t c_ret = 0;
+	l_1 = START(l_4);
+	int32_t i, l_2 = CALL/1(l_1, c_atoi, c_s1);
+	uint32_t idx = BITCAST(i);
+	<int64_t*2> v = REPLACE(c_vq, idx, c_q);
+	int64_t e0 = EXTRACT(v, c_0);
+	int64_t e1 = EXTRACT(v, c_1);
+	int32_t r, l_3 = CALL/3(l_2, c_printf, c_fmt, e0, e1);
+	l_4 = RETURN(l_3, c_ret);
+}
+--EXPECT--
+1000 -9999
