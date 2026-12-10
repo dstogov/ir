@@ -472,7 +472,6 @@ bool ir_check(const ir_ctx *ctx)
 	ir_check_ctx check_ctx;
 	ir_ref last_bb_start = IR_UNUSED;
 	ir_ref last_control = IR_UNUSED;
-	ir_ref last_flags_insn = IR_UNUSED;
 
 	if (ctx->insns_count < 2 || ctx->ir_base[1].op != IR_START) {
 		fprintf(stderr, "ir_base[1].op invalid opcode (%d)\n",
@@ -734,14 +733,6 @@ bool ir_check(const ir_ctx *ctx)
 					ok = 0;
 				}
 			}
-			/* OVERFLOW reads the flags, so it must follow its ADD/SUB/MUL_OV */
-			if (insn->op == IR_OVERFLOW && insn->op1 != last_flags_insn) {
-				fprintf(stderr, "ir_base[%d] OVERFLOW must directly follow its operand (%d)\n", i, insn->op1);
-				ok = 0;
-			}
-			if (insn->op != IR_NOP && !ir_keeps_overflow_flags(ctx, i, last_flags_insn)) {
-				last_flags_insn = i;
-			}
 		}
 
 		n = ir_input_edges_count(ctx, insn);
@@ -962,6 +953,20 @@ bool ir_check(const ir_ctx *ctx)
 					ok = 0;
 				} else if (insn->op1 != 1) {
 					fprintf(stderr, "ir_base[%d].op1 reference (%d) must be START\n", i, insn->op1);
+					ok = 0;
+				}
+				break;
+			case IR_OVERFLOW:
+				if (insn->op1 <= -ctx->consts_count || insn->op1 >= ctx->insns_count) {
+					/* invalid operand (already reported) */
+					break;
+				}
+				/* OVERFLOW reads the CPU flags set by its operand */
+				if (insn->op1 != i - 1
+				 && (ctx->ir_base[insn->op1].op == IR_ADD_OV
+				  || ctx->ir_base[insn->op1].op == IR_SUB_OV
+				  || ctx->ir_base[insn->op1].op == IR_MUL_OV)) {
+					fprintf(stderr, "ir_base[%d] OVERFLOW must directly follow its operand (%d)\n", i, insn->op1);
 					ok = 0;
 				}
 				break;

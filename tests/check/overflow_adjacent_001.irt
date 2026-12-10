@@ -1,5 +1,5 @@
 --TEST--
-OVERFLOW must directly follow its ADD/SUB/MUL_OV in linear IR
+OVERFLOW must directly follow its ADD/SUB/MUL_OV
 --ARGS--
 --no-abort-on-error --verify-ir -O0 -fsyntax-only
 --CODE--
