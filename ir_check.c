@@ -958,7 +958,6 @@ bool ir_check(const ir_ctx *ctx)
 				break;
 			case IR_OVERFLOW:
 				if (insn->op1 <= -ctx->consts_count || insn->op1 >= ctx->insns_count) {
-					/* invalid operand (already reported) */
 					break;
 				}
 				/* OVERFLOW reads the CPU flags set by its operand */
