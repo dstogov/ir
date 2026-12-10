@@ -1,0 +1,18 @@
+--TEST--
+Memory instruction must have a control successor at -O0
+--CODE--
+{
+	uintptr_t c_1 = 16;
+	l_1 = START(l_5);
+	uintptr_t d_2 = PARAM(l_1, "p", 1);
+	int32_t d_3, l_3 = LOAD(l_1, d_2);
+	uintptr_t d_4, l_4 = ALLOCA(l_3, c_1);
+	l_5 = RETURN(l_3, d_3);
+}
+--EXPECT--
+ir_base[3].op (LOAD) must have 1 successor (2)
+ir_base[4].op (ALLOCA) must have 1 successor (0)
+ERROR: IR check failed
+ERROR: function compilation failed at line 9
+
+exit code = 2

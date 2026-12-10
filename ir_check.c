@@ -1065,6 +1065,28 @@ bool ir_check(const ir_ctx *ctx)
 						}
 						break;
 				}
+			} else if (flags & IR_OP_FLAG_MEM) {
+				ir_ref *first = &ctx->use_edges[use_list->refs];
+				ir_ref *q;
+
+				count = 0;
+				n = use_list->count;
+				for (p = first; n > 0; p++, n--) {
+					use = *p;
+					if ((ir_op_flags[ctx->ir_base[use].op] & IR_OP_FLAG_CONTROL)
+					 && ctx->ir_base[use].op1 == i) {
+						/* a successor that also uses the result as data is listed more than once */
+						for (q = first; q < p && *q != use; q++);
+						if (q == p) {
+							count++;
+						}
+					}
+				}
+				if (count != 1) {
+					fprintf(stderr, "ir_base[%d].op (%s) must have 1 successor (%d)\n",
+						i, ir_op_name[insn->op], count);
+					ok = 0;
+				}
 			}
 		}
 		n = ir_insn_inputs_to_len(n);
