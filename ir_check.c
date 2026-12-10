@@ -409,12 +409,12 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			return IR_IS_TYPE_INT(input_type) ? NULL : "an integer";
 		case IR_CASE_VAL:
 		case IR_CASE_RANGE:
-			if (ctx->ir_base[insn->op1].op == IR_SWITCH) {
-				ir_type cond_type = ctx->ir_base[ctx->ir_base[insn->op1].op2].type;
-
-				if (input_type != cond_type) return "the same type as SWITCH condition";
-			} else {
-				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+			if (!IR_IS_CONST_REF(input) || !IR_IS_TYPE_INT(ctx->ir_base[input].op)) {
+				return "an integer constant";
+			}
+			if (ctx->ir_base[insn->op1].op == IR_SWITCH
+			 && input_type != ctx->ir_base[ctx->ir_base[insn->op1].op2].type) {
+				return "the same type as SWITCH condition";
 			}
 			return NULL;
 		case IR_VADDR:
