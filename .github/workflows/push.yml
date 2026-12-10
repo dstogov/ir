@@ -8,6 +8,9 @@ on:
       - "**"
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   Linux_x86_64:
     name: 'Linux x86_64'
@@ -81,9 +84,9 @@ jobs:
           cd ..
           rm -rf capstone-4.0.2 capstone.tar.gz
       - name: make
-        run: make TARGET=x86 BUILD=debug all
+        run: make -j$(nproc) TARGET=x86 BUILD=debug all
       - name: test
-        run: make TARGET=x86 BUILD=debug test-ci
+        run: make TARGET=x86 BUILD=debug TEST_JOBS=$(nproc) test-ci
   Linux_aarch64:
     name: 'Linux aarch64'
     runs-on: ubuntu-22.04-arm
@@ -153,13 +156,13 @@ jobs:
             install
       - name: make
         run: |
-          make TARGET=aarch64 BUILD=debug \
+          make -j$(sysctl -n hw.ncpu) TARGET=aarch64 BUILD=debug \
             CFLAGS="-fsanitize=address,undefined -I${CAPSTONE_PREFIX}/include" \
             LDFLAGS="-lm -ldl -L${CAPSTONE_PREFIX}/lib" \
             all
       - name: test
         run: |
-          make TARGET=aarch64 BUILD=debug \
+          make TARGET=aarch64 BUILD=debug TEST_JOBS=$(sysctl -n hw.ncpu) \
             CFLAGS="-fsanitize=address,undefined -I${CAPSTONE_PREFIX}/include" \
             LDFLAGS="-lm -ldl -L${CAPSTONE_PREFIX}/lib" \
             test-ci
@@ -173,9 +176,9 @@ jobs:
       - name: brew
         run: brew install capstone
       - name: make
-        run: make BUILD=debug all
+        run: make -j$(sysctl -n hw.ncpu) BUILD=debug all
       - name: test
-        run: make BUILD=debug test-ci
+        run: make BUILD=debug TEST_JOBS=$(sysctl -n hw.ncpu) test-ci
 
   Windows:
     env:

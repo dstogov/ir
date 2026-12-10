@@ -112,8 +112,9 @@ $(BUILD_DIR)\ir_ra_fast.obj: $(SRC_DIR)\ir_$(DASM_ARCH).h
 $(BUILD_DIR)\ir_emit.obj: $(SRC_DIR)\ir_$(DASM_ARCH).h $(BUILD_DIR)\ir_emit_$(DASM_ARCH).h
 $(BUILD_DIR)\ir_disasm.obj: capstone
 
-{$(SRC_DIR)}.c{$(BUILD_DIR)}.obj:
-	"$(CC)" $(CFLAGS) /Fo$@ /c $<
+# Batch mode passes all outdated sources to one cl call, which /MP compiles in parallel
+{$(SRC_DIR)}.c{$(BUILD_DIR)}.obj::
+	"$(CC)" $(CFLAGS) /MP /Fo$(BUILD_DIR)\ /c $<
 
 {$(EXAMPLES_SRC_DIR)}.c{$(EXAMPLES_BUILD_DIR)}.exe:
 	"$(CC)" $(CFLAGS) /Fo$*.obj /c $<
