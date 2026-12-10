@@ -494,11 +494,37 @@ static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef exp
 	ir_ref ref;
 
 	if (type == IR_BOOL) {
-		/* i1 arithmetic wraps modulo 2: ADD and SUB are XOR, MUL is AND */
-		if (opcode == LLVMAdd || opcode == LLVMSub) {
-			op = IR_XOR;
-		} else if (opcode == LLVMMul) {
-			op = IR_AND;
+		switch (op) {
+			case IR_AND:
+			case IR_OR:
+			case IR_XOR:
+				break;
+			case IR_ADD:
+			case IR_SUB:
+				/* i1 arithmetic wraps modulo 2: ADD and SUB are XOR, MUL is AND */
+				op = IR_XOR;
+				break;
+			case IR_MUL:
+				op = IR_AND;
+				break;
+			case IR_DIV:
+				ref = llvm2ir_op(ctx, LLVMGetOperand(expr, 0), type);
+				goto exit;
+			case IR_MOD:
+				ref = IR_FALSE;
+				goto exit;
+			case IR_SHL:
+			case IR_SHR:
+			case IR_SAR:
+				ref = ir_fold2(ctx, IR_OPT(IR_AND, type),
+					llvm2ir_op(ctx, LLVMGetOperand(expr, 0), type),
+					ir_fold1(ctx, IR_OPT(IR_NOT, type), llvm2ir_op(ctx, LLVMGetOperand(expr, 1), type)));
+				goto exit;
+			default:
+				fprintf(stderr, "Unsupported LLVM i1 arithmetic\n");
+				IR_ASSERT(0);
+				ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
+				break;
 		}
 	} else if (opcode == LLVMUDiv || opcode == LLVMURem) {
 		type = llvm2ir_unsigned_type(type);
@@ -506,6 +532,7 @@ static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef exp
 		type = llvm2ir_signed_type(type);
 	}
 	ref = llvm2ir_binary_expr(ctx, op, type, expr);
+exit:
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
 }
@@ -1140,6 +1167,9 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		// TODO: support for the second argument
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
+		if (type == IR_BOOL) {
+			return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
+		}
 		return ir_ABS(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.fabs.")) {
 		IR_ASSERT(count == 1);
@@ -1188,18 +1218,27 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
 		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
+		if (type == IR_BOOL) {
+			return llvm2ir_op(ctx, op0, type);
+		}
 		return ir_CTPOP(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.ctlz.")) {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
 		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 		// TODO: support for the second argument
+		if (type == IR_BOOL) {
+			return ir_fold1(ctx, IR_OPT(IR_NOT, type), llvm2ir_op(ctx, op0, type));
+		}
 		return ir_CTLZ(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.cttz.")) {
 		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
 		ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 
 		// TODO: support for the second argument
+		if (type == IR_BOOL) {
+			return ir_fold1(ctx, IR_OPT(IR_NOT, type), llvm2ir_op(ctx, op0, type));
+		}
 		return ir_CTTZ(type, llvm2ir_op(ctx, op0, type));
 	} else if (STR_START(name, name_len, "llvm.memset.")) {
 		IR_ASSERT(count == 3 || count == 4);
