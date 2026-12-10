@@ -1,0 +1,51 @@
+--TEST--
+Schedule PHIs before a VAR listed ahead of them
+--ARGS--
+-O2 --save
+--CODE--
+{
+	int32_t c_0 = 0;
+	int32_t c_1 = 1;
+	uintptr_t f = func printf(uintptr_t, ...): int32_t;
+	l_1 = START(l_14);
+	int32_t d_2 = PARAM(l_1, "n", 1);
+	l_3 = END(l_1);
+	l_4 = LOOP_BEGIN(l_3, l_12);
+	int32_t v = VAR(l_4, "v");
+	int32_t d_5 = PHI(l_4, c_0, d_6);
+	uintptr_t a = VADDR(v);
+	int32_t d_6 = ADD(d_5, c_1);
+	l_7 = VSTORE(l_4, v, d_6);
+	int32_t r, l_8 = CALL/1(l_7, f, a);
+	bool d_9 = LT(d_6, d_2);
+	l_10 = IF(l_8, d_9);
+	l_11 = IF_TRUE(l_10);
+	l_12 = LOOP_END(l_11);
+	l_13 = IF_FALSE(l_10);
+	l_14 = RETURN(l_13, d_6);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 0;
+	int32_t c_5 = 1;
+	uintptr_t c_6 = func printf(uintptr_t, ...): int32_t;
+	l_1 = START(l_16);
+	int32_t d_2 = PARAM(l_1, "n", 1);
+	l_3 = END(l_1);
+	l_4 = LOOP_BEGIN(l_3, l_14);
+	int32_t d_5 = PHI(l_4, c_4, d_8);
+	int32_t d_6 = VAR(l_4, "v");
+	uintptr_t d_7 = VADDR(d_6);
+	int32_t d_8 = ADD(d_5, c_5);
+	l_9 = VSTORE(l_4, d_6, d_8);
+	int32_t d_10, l_10 = CALL/1(l_9, c_6, d_7);
+	bool d_11 = LT(d_8, d_2);
+	l_12 = IF(l_10, d_11);
+	l_13 = IF_TRUE(l_12);
+	l_14 = LOOP_END(l_13);
+	l_15 = IF_FALSE(l_12);
+	l_16 = RETURN(l_15, d_8);
+}
