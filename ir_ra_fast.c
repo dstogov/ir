@@ -45,6 +45,7 @@ typedef struct {
 	ir_regset allocated;
 	ir_regset clobbered_args;
 	ir_regset clobbered[IR_SUB_REFS_COUNT];
+	ir_reg    scratch_set; /* the scratch register set (of a call) that the current instruction clobbers */
 	struct {
 		ir_ref def;
 		ir_ref root;
@@ -152,6 +153,7 @@ static void _add_scratch(ir_reg_alloc_fast_data *data, ir_reg reg, int8_t start,
 	}
 	IR_ASSERT(start >= 0 && end <= IR_SUB_REFS_COUNT);
 	if (reg >= IR_REG_NUM) {
+		data->scratch_set = reg;
 		data->used = IR_REGSET_UNION(data->used, ir_scratch_regset[reg - IR_REG_NUM]);
 		for (j = start; j < end; j++) {
 			data->clobbered[j] = IR_REGSET_UNION(data->clobbered[j], ir_scratch_regset[reg - IR_REG_NUM]);
@@ -955,6 +957,7 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 			for (j = 0; j < IR_SUB_REFS_COUNT; j++) {
 				data.clobbered[j] = IR_REGSET_EMPTY;
 			}
+			data.scratch_set = IR_REG_NONE;
 
 			/* Get infirmation about target constraints */
 			def_flags = ir_get_target_constraints(ctx, i, &constraints);
@@ -1247,6 +1250,18 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 						_evict_reg(ctx, &data, reg);
 					} IR_REGSET_FOREACH_END();
 				}
+			}
+
+			/* a scratch set may clobber more registers for some types (V8-V15 for wide vectors on AArch64) */
+			if (data.scratch_set != IR_REG_NONE && data.allocated != IR_REGSET_EMPTY) {
+				ir_regset scratch = ir_scratch_regset[data.scratch_set - IR_REG_NUM];
+				ir_regset regs = IR_REGSET_DIFFERENCE(data.allocated, scratch);
+
+				IR_REGSET_FOREACH(regs, reg) {
+					if (IR_REGSET_IN(IR_SCRATCH_REGSET_FOR_TYPE(scratch, ctx->ir_base[data.state[reg].def].type), reg)) {
+						_evict_reg(ctx, &data, reg);
+					}
+				} IR_REGSET_FOREACH_END();
 			}
 
 			/* allocate temporary registers */

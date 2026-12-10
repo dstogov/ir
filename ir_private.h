@@ -1463,6 +1463,15 @@ typedef uint32_t ir_regset;
 #define IR_REGSET_DIFFERENCE(set1, set2) \
 	((set1) & ~(set2))
 
+/* The registers that a scratch register set (of a call) clobbers for a value of the given type */
+#ifdef IR_REGSET_SCRATCH_WIDE_VECTOR
+# define IR_SCRATCH_REGSET_FOR_TYPE(regset, type) \
+	((IR_IS_TYPE_VECTOR(type) && IR_VECTOR_SIZE(type) > 8) ? \
+		IR_REGSET_UNION(regset, IR_REGSET_SCRATCH_WIDE_VECTOR) : (regset))
+#else
+# define IR_SCRATCH_REGSET_FOR_TYPE(regset, type) (regset)
+#endif
+
 #if IR_REGSET_64BIT
 # define IR_REGSET_FIRST(set) ((ir_reg)ir_ntzl(set))
 # define ir_REGSET_LAST(set)  ((ir_reg)(ir_nlzl(set)(set)^63))

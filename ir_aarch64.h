@@ -120,6 +120,10 @@ enum _ir_reg {
 #define IR_REGSET_FP \
 	IR_REGSET_DIFFERENCE(IR_REGSET_INTERVAL(IR_REG_FP_FIRST, IR_REG_FP_LAST), IR_REGSET_FIXED)
 
+/* Calls preserve only the low 64 bits of V8-V15 (D8-D15), so they clobber the rest of a wider vector */
+#define IR_REGSET_SCRATCH_WIDE_VECTOR \
+	IR_REGSET_INTERVAL(IR_REG_V8, IR_REG_V15)
+
 #define IR_REG_IP0 IR_REG_X16
 #define IR_REG_IP1 IR_REG_X17
 #define IR_REG_PR  IR_REG_X18
