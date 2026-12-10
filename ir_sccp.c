@@ -1623,7 +1623,8 @@ restart:
 	}
 }
 
-static bool ir_may_promote_d2f(const ir_ctx *ctx, ir_ref ref)
+/* Float arithmetic matches double arithmetic rounded to float only if each result is rounded right away */
+static bool ir_may_promote_d2f_ex(const ir_ctx *ctx, ir_ref ref, bool rounded)
 {
 	const ir_insn *insn = &ctx->ir_base[ref];
 
@@ -1639,21 +1640,30 @@ static bool ir_may_promote_d2f(const ir_ctx *ctx, ir_ref ref)
 			case IR_NEG:
 			case IR_ABS:
 				return ctx->use_lists[ref].count == 1 &&
-					ir_may_promote_d2f(ctx, insn->op1);
+					ir_may_promote_d2f_ex(ctx, insn->op1, rounded);
 			case IR_ADD:
 			case IR_SUB:
 			case IR_MUL:
 			case IR_DIV:
+				return rounded &&
+					ctx->use_lists[ref].count == 1 &&
+					ir_may_promote_d2f_ex(ctx, insn->op1, 0) &&
+					ir_may_promote_d2f_ex(ctx, insn->op2, 0);
 			case IR_MIN:
 			case IR_MAX:
 				return ctx->use_lists[ref].count == 1 &&
-					ir_may_promote_d2f(ctx, insn->op1) &&
-					ir_may_promote_d2f(ctx, insn->op2);
+					ir_may_promote_d2f_ex(ctx, insn->op1, 0) &&
+					ir_may_promote_d2f_ex(ctx, insn->op2, 0);
 			default:
 				break;
 		}
 	}
 	return 0;
+}
+
+static bool ir_may_promote_d2f(const ir_ctx *ctx, ir_ref ref)
+{
+	return ir_may_promote_d2f_ex(ctx, ref, 1);
 }
 
 static bool ir_may_promote_f2d(const ir_ctx *ctx, ir_ref ref)
