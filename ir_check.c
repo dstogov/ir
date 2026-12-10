@@ -409,9 +409,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			return IR_IS_TYPE_INT(input_type) ? NULL : "an integer";
 		case IR_CASE_VAL:
 		case IR_CASE_RANGE:
-			if (!IR_IS_CONST_REF(input)
-			 || IR_IS_SYM_CONST(ctx->ir_base[input].op)
-			 || !IR_IS_TYPE_INT(input_type)) {
+			if (!IR_IS_CONST_REF(input) || !IR_IS_TYPE_INT(ctx->ir_base[input].op)) {
 				return "an integer constant";
 			}
 			if (ctx->ir_base[insn->op1].op == IR_SWITCH

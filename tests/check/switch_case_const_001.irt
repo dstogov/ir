@@ -5,7 +5,8 @@ CASE_VAL and CASE_RANGE values must be integer constants
 	uintptr_t c_1 = 1;
 	uintptr_t c_2 = func printf(uintptr_t, ...): int32_t;
 	double c_3 = 1.5;
-	l_1 = START(l_16);
+	uintptr_t c_4 = func *0x1234(uintptr_t): int32_t;
+	l_1 = START(l_18);
 	uintptr_t d_2 = PARAM(l_1, "x", 1);
 	uintptr_t d_3 = PARAM(l_1, "y", 2);
 	l_4 = SWITCH(l_1, d_2);
@@ -17,17 +18,20 @@ CASE_VAL and CASE_RANGE values must be integer constants
 	l_10 = END(l_9);
 	l_11 = CASE_VAL(l_4, c_3);
 	l_12 = END(l_11);
-	l_13 = CASE_DEFAULT(l_4);
+	l_13 = CASE_VAL(l_4, c_4);
 	l_14 = END(l_13);
-	l_15 = MERGE/5(l_6, l_8, l_10, l_12, l_14);
-	l_16 = RETURN(l_15, d_2);
+	l_15 = CASE_DEFAULT(l_4);
+	l_16 = END(l_15);
+	l_17 = MERGE/6(l_6, l_8, l_10, l_12, l_14, l_16);
+	l_18 = RETURN(l_17, d_2);
 }
 --EXPECT--
 ir_base[5].ops[2] (3) must be an integer constant (instruction CASE_VAL, operand type uintptr_t, result type void)
 ir_base[7].ops[3] (3) must be an integer constant (instruction CASE_RANGE, operand type uintptr_t, result type void)
 ir_base[9].ops[2] (-5) must be an integer constant (instruction CASE_VAL, operand type uintptr_t, result type void)
 ir_base[11].ops[2] (-6) must be an integer constant (instruction CASE_VAL, operand type double, result type void)
+ir_base[13].ops[2] (-7) must be an integer constant (instruction CASE_VAL, operand type uintptr_t, result type void)
 ERROR: IR check failed
-ERROR: function compilation failed at line 22
+ERROR: function compilation failed at line 25
 
 exit code = 2
