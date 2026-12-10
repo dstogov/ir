@@ -961,6 +961,7 @@ bool ir_check(const ir_ctx *ctx)
 		if (ctx->use_lists) {
 			ir_use_list *use_list = &ctx->use_lists[i];
 			ir_ref count, n = use_list->count;
+			ir_hashtab case_vals;
 
 			for (p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
 				use = *p;
@@ -979,17 +980,28 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						count = 0;
+						ir_hashtab_init(&case_vals, IR_MAX(use_list->count, 1));
 						for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
 							ir_op succ = ctx->ir_base[*p].op;
 
-							if (succ == IR_CASE_DEFAULT) {
+							if (succ == IR_CASE_VAL) {
+								/* equal constants share the same reference */
+								ir_ref val = ctx->ir_base[*p].op2;
+
+								if (!ir_hashtab_add(&case_vals, val, *p)) {
+									fprintf(stderr, "ir_base[%d].op (SWITCH) successors ir_base[%d] and ir_base[%d] must have different CASE_VAL values\n",
+										i, ir_hashtab_find(&case_vals, val), *p);
+									ok = 0;
+								}
+							} else if (succ == IR_CASE_DEFAULT) {
 								count++;
-							} else if (succ != IR_CASE_VAL && succ != IR_CASE_RANGE) {
+							} else if (succ != IR_CASE_RANGE) {
 								fprintf(stderr, "ir_base[%d].op (SWITCH) successor ir_base[%d] (%s) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT\n",
 									i, *p, ir_op_name[succ]);
 								ok = 0;
 							}
 						}
+						ir_hashtab_free(&case_vals);
 						if (count > 1) {
 							fprintf(stderr, "ir_base[%d].op (SWITCH) must have at most 1 CASE_DEFAULT (%d)\n", i, count);
 							ok = 0;
