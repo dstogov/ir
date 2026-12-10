@@ -1,0 +1,20 @@
+--TEST--
+NOT result must not be a vector of floating-point numbers
+--CODE--
+{
+	l_1 = START(l_7);
+	<float*4> d_2 = PARAM(l_1, "x", 1);
+	<double*2> d_3 = PARAM(l_1, "y", 2);
+	<int32_t*4> d_4 = PARAM(l_1, "z", 3);
+	<float*4> d_5 = NOT(d_2);
+	<double*2> d_6 = NOT(d_3);
+	<int32_t*4> d_7 = NOT(d_4);
+	l_7 = RETURN(l_1, d_7);
+}
+--EXPECT--
+ir_base[5].type must be bool, integer or vector (instruction NOT)
+ir_base[6].type must be bool, integer or vector (instruction NOT)
+ERROR: IR check failed
+ERROR: function compilation failed at line 11
+
+exit code = 2
