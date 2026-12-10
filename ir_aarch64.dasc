@@ -1758,12 +1758,8 @@ binop_fp:
 					return IR_OVERFLOW_AND_BRANCH;
 				}
 			}
-			if (IR_IS_TYPE_INT(ctx->ir_base[insn->op2].type)) {
-				return IR_IF_INT;
-			} else {
-				IR_ASSERT(0 && "NIY IR_IF_FP");
-				break;
-			}
+			IR_ASSERT(IR_IS_TYPE_INT(ctx->ir_base[insn->op2].type));
+			return IR_IF_INT;
 		case IR_GUARD:
 		case IR_GUARD_NOT:
 			if (!IR_IS_CONST_REF(insn->op2) && (ctx->use_lists[insn->op2].count == 1 || all_usages_are_fusable(ctx, insn->op2))) {

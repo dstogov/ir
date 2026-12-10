@@ -5238,7 +5238,8 @@ store_int:
 				    }
 				}
 			}
-			if (IR_IS_TYPE_INT(ctx->ir_base[insn->op2].type)) {
+			IR_ASSERT(IR_IS_TYPE_INT(ctx->ir_base[insn->op2].type));
+			if (1) {
 #if IR_X86_I64
 				if (ctx->ir_base[insn->op2].type == IR_I64 || ctx->ir_base[insn->op2].type == IR_U64) {
 					ir_match_fuse_load(ctx, insn->op2, ref);
@@ -5311,9 +5312,6 @@ store_int:
 				}
 				ir_match_fuse_load(ctx, insn->op2, ref);
 				return IR_IF_INT;
-			} else {
-				IR_ASSERT(0 && "NIY IR_IF_FP");
-				break;
 			}
 		case IR_COND:
 			if (!IR_IS_CONST_REF(insn->op1) && (ctx->use_lists[insn->op1].count == 1 || all_usages_are_fusable(ctx, insn->op1))) {
