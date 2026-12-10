@@ -737,7 +737,8 @@ bool ir_check(const ir_ctx *ctx)
 					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d instead of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
 					ok = 0;
 				}
-				if (insn->op != IR_PHI) {
+				/* VAR emits no code */
+				if (insn->op != IR_PHI && insn->op != IR_VAR) {
 					last_non_phi = i;
 				}
 			}
