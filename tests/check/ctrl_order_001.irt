@@ -11,6 +11,8 @@ Control chain must not split without IF
 	l_5 = RETURN(l_4);
 }
 --EXPECT--
+ir_base[4].op (STORE) must have 1 successor (2)
+ir_base[5].op (CALL) must have 1 successor (0)
 ir_base[6].op1 incorrect control order (4 instead of 5)
 ERROR: IR check failed
 ERROR: function compilation failed at line 10
