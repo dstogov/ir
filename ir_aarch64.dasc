@@ -8445,16 +8445,20 @@ static void ir_emit_vector_binop(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					IR_ASSERT(0);
 				}
 			} else {
+				/* unordered or greater: not (op2 >= op1) */
 				if (element_type == IR_DOUBLE) {
-					/* fcmgt Rv(def_reg-IR_REG_FP_FIRST).2d, Rv(op1_reg-IR_REG_FP_FIRST).2d, Rv(op2_reg-IR_REG_FP_FIRST).2d */
-					code = 0x2ea0e400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
-						((op2_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (1<<22);
+					/* fcmge Rv(def_reg-IR_REG_FP_FIRST).2d, Rv(op2_reg-IR_REG_FP_FIRST).2d, Rv(op1_reg-IR_REG_FP_FIRST).2d */
+					code = 0x2e20e400 | (def_reg-IR_REG_FP_FIRST) | ((op2_reg-IR_REG_FP_FIRST) << 5) |
+						((op1_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (1<<22);
 				} else {
 					IR_ASSERT(element_type == IR_FLOAT);
-					/* fcmgt Rv(def_reg-IR_REG_FP_FIRST).4s, Rv(op1_reg-IR_REG_FP_FIRST).4s, Rv(op2_reg-IR_REG_FP_FIRST).4s */
-					code = 0x02ea0e400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
-						((op2_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (0<<22);
+					/* fcmge Rv(def_reg-IR_REG_FP_FIRST).4s, Rv(op2_reg-IR_REG_FP_FIRST).4s, Rv(op1_reg-IR_REG_FP_FIRST).4s */
+					code = 0x2e20e400 | (def_reg-IR_REG_FP_FIRST) | ((op2_reg-IR_REG_FP_FIRST) << 5) |
+						((op1_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (0<<22);
 				}
+				|	.long code
+				/* not Rv(def_reg-IR_REG_FP_FIRST).16b, Rv(def_reg-IR_REG_FP_FIRST).16b */
+				code = 0x2e205800 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) | (1<<30);
 			}
 			break;
 		case IR_ULE:
@@ -8482,16 +8486,48 @@ static void ir_emit_vector_binop(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					IR_ASSERT(0);
 				}
 			} else {
+				/* unordered or greater or equal: not (op2 > op1) */
 				if (element_type == IR_DOUBLE) {
-					/* fcmge Rv(def_reg-IR_REG_FP_FIRST).2d, Rv(op1_reg-IR_REG_FP_FIRST).2d, Rv(op2_reg-IR_REG_FP_FIRST).2d */
-					code = 0x2e20e400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
-						((op2_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (1<<22);
+					/* fcmgt Rv(def_reg-IR_REG_FP_FIRST).2d, Rv(op2_reg-IR_REG_FP_FIRST).2d, Rv(op1_reg-IR_REG_FP_FIRST).2d */
+					code = 0x2ea0e400 | (def_reg-IR_REG_FP_FIRST) | ((op2_reg-IR_REG_FP_FIRST) << 5) |
+						((op1_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (1<<22);
 				} else {
 					IR_ASSERT(element_type == IR_FLOAT);
-					/* fcmge Rv(def_reg-IR_REG_FP_FIRST).4s, Rv(op1_reg-IR_REG_FP_FIRST).4s, Rv(op2_reg-IR_REG_FP_FIRST).4s */
-					code = 0x2e20e400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
-						((op2_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (0<<22);
+					/* fcmgt Rv(def_reg-IR_REG_FP_FIRST).4s, Rv(op2_reg-IR_REG_FP_FIRST).4s, Rv(op1_reg-IR_REG_FP_FIRST).4s */
+					code = 0x2ea0e400 | (def_reg-IR_REG_FP_FIRST) | ((op2_reg-IR_REG_FP_FIRST) << 5) |
+						((op1_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (0<<22);
 				}
+				|	.long code
+				/* not Rv(def_reg-IR_REG_FP_FIRST).16b, Rv(def_reg-IR_REG_FP_FIRST).16b */
+				code = 0x2e205800 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) | (1<<30);
+			}
+			break;
+		case IR_ORDERED:
+		case IR_UNORDERED:
+			/* FMAX gives NaN if either operand is NaN: ORDERED(a, b) = FCMEQ(FMAX(a, b), FMAX(a, b)) */
+			IR_ASSERT(IR_IS_TYPE_FP(element_type));
+			if (element_type == IR_DOUBLE) {
+				/* fmax Rv(def_reg-IR_REG_FP_FIRST).2d, Rv(op1_reg-IR_REG_FP_FIRST).2d, Rv(op2_reg-IR_REG_FP_FIRST).2d */
+				code = 0x0e20f400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
+					((op2_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (1<<22);
+				|	.long code
+				/* fcmeq Rv(def_reg-IR_REG_FP_FIRST).2d, Rv(def_reg-IR_REG_FP_FIRST).2d, Rv(def_reg-IR_REG_FP_FIRST).2d */
+				code = 0x0e20e400 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) |
+					((def_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (1<<22);
+			} else {
+				IR_ASSERT(element_type == IR_FLOAT);
+				/* fmax Rv(def_reg-IR_REG_FP_FIRST).4s, Rv(op1_reg-IR_REG_FP_FIRST).4s, Rv(op2_reg-IR_REG_FP_FIRST).4s */
+				code = 0x0e20f400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
+					((op2_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (0<<22);
+				|	.long code
+				/* fcmeq Rv(def_reg-IR_REG_FP_FIRST).4s, Rv(def_reg-IR_REG_FP_FIRST).4s, Rv(def_reg-IR_REG_FP_FIRST).4s */
+				code = 0x0e20e400 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) |
+					((def_reg-IR_REG_FP_FIRST) << 16) | (1<<30) | (0<<22);
+			}
+			if (insn->op == IR_UNORDERED) {
+				|	.long code
+				/* not Rv(def_reg-IR_REG_FP_FIRST).16b, Rv(def_reg-IR_REG_FP_FIRST).16b */
+				code = 0x2e205800 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) | (1<<30);
 			}
 			break;
 		case IR_SHL:
