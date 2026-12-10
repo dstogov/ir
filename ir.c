@@ -514,6 +514,7 @@ void ir_init(ir_ctx *ctx, uint32_t flags, ir_ref consts_limit, ir_ref insns_limi
 	ctx->const_hash = ctx->_const_hash;
 	ctx->const_hash_mask = IR_CONST_HASH_SIZE - 1;
 	ctx->fold_cse_limit = IR_UNUSED + 1;
+	ctx->alias_limit = IR_UNUSED + 1;
 	ctx->flags = flags;
 
 	ctx->spill_base = -1;
@@ -2483,11 +2484,11 @@ ir_ref ir_find_aliasing_load(const ir_ctx *ctx, ir_ref ref, ir_type type, ir_ref
 	return ir_find_aliasing_load_i(ctx, ref, type, addr, (addr > 0 && addr < ref) ? addr : 1);
 }
 
-IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vload_i(const ir_ctx *ctx, ir_ref ref, ir_type type, ir_ref var)
+IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vload_i(const ir_ctx *ctx, ir_ref ref, ir_type type, ir_ref var, ir_ref limit)
 {
 	const ir_insn *insn;
 
-	while (ref > var) {
+	while (ref > limit) {
 		insn = &ctx->ir_base[ref];
 		if (insn->op == IR_VLOAD || insn->op == IR_VLOAD_v) {
 			if (insn->op2 == var) {
@@ -2548,7 +2549,7 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vload_i(const ir_ctx *ctx, ir_ref ref, 
 
 ir_ref ir_find_aliasing_vload(const ir_ctx *ctx, ir_ref ref, ir_type type, ir_ref var)
 {
-	return ir_find_aliasing_vload_i(ctx, ref, type, var);
+	return ir_find_aliasing_vload_i(ctx, ref, type, var, var);
 }
 
 IR_ALWAYS_INLINE ir_ref ir_find_aliasing_store_i(ir_ctx *ctx, ir_ref ref, ir_ref addr, ir_ref val, ir_ref limit)
@@ -2657,9 +2658,8 @@ ir_ref ir_find_aliasing_store(ir_ctx *ctx, ir_ref ref, ir_ref addr, ir_ref val)
 	return ir_find_aliasing_store_i(ctx, ref, addr, val, (addr > 0 && addr < ref) ? addr : 1);
 }
 
-IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vstore_i(ir_ctx *ctx, ir_ref ref, ir_ref var, ir_ref val)
+IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vstore_i(ir_ctx *ctx, ir_ref ref, ir_ref var, ir_ref val, ir_ref limit)
 {
-	ir_ref limit = var;
 	ir_ref next = IR_UNUSED;
 	ir_insn *insn;
 	bool guarded = 0;
@@ -2747,7 +2747,7 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vstore_i(ir_ctx *ctx, ir_ref ref, ir_re
 
 ir_ref ir_find_aliasing_vstore(ir_ctx *ctx, ir_ref ref, ir_ref var, ir_ref val)
 {
-	return ir_find_aliasing_vstore_i(ctx, ref, var, val);
+	return ir_find_aliasing_vstore_i(ctx, ref, var, val, var);
 }
 
 /* IR Construction API */
@@ -3597,7 +3597,7 @@ ir_ref _ir_VLOAD(ir_ctx *ctx, ir_type type, ir_ref var)
 
 	IR_ASSERT(ctx->control);
 	if (EXPECTED(ctx->flags & IR_OPT_FOLDING)) {
-		ref = ir_find_aliasing_vload_i(ctx, ctx->control, type, var);
+		ref = ir_find_aliasing_vload_i(ctx, ctx->control, type, var, IR_MAX(var, ctx->alias_limit));
 		if (ref) {
 			const ir_insn *insn = &ctx->ir_base[ref];
 
@@ -3617,7 +3617,7 @@ void _ir_VSTORE(ir_ctx *ctx, ir_ref var, ir_ref val)
 {
 	IR_ASSERT(ctx->control);
 	if (EXPECTED(ctx->flags & IR_OPT_FOLDING)) {
-		if (ir_find_aliasing_vstore_i(ctx, ctx->control, var, val)) {
+		if (ir_find_aliasing_vstore_i(ctx, ctx->control, var, val, IR_MAX(var, ctx->alias_limit))) {
 			/* dead STORE */
 			return;
 		}
@@ -3664,7 +3664,7 @@ ir_ref _ir_LOAD(ir_ctx *ctx, ir_type type, ir_ref addr)
 		if (ctx->ir_base[addr].op == IR_VADDR) {
 			return _ir_VLOAD(ctx, type, ctx->ir_base[addr].op1);
 		}
-		ref = ir_find_aliasing_load_i(ctx, ctx->control, type, addr, (addr > 0) ? addr : 1);
+		ref = ir_find_aliasing_load_i(ctx, ctx->control, type, addr, IR_MAX(addr, ctx->alias_limit));
 		if (ref) {
 			const ir_insn *insn = &ctx->ir_base[ref];
 
@@ -3688,7 +3688,7 @@ void _ir_STORE(ir_ctx *ctx, ir_ref addr, ir_ref val)
 			_ir_VSTORE(ctx, ctx->ir_base[addr].op1, val);
 			return;
 		}
-		if (ir_find_aliasing_store_i(ctx, ctx->control, addr, val, (addr > 0) ? addr : 1)) {
+		if (ir_find_aliasing_store_i(ctx, ctx->control, addr, val, IR_MAX(addr, ctx->alias_limit))) {
 			/* dead STORE */
 			return;
 		}

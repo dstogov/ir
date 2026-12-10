@@ -1,0 +1,23 @@
+--TEST--
+Loader alias analysis must not follow a control cycle when folding is disabled
+--ARGS--
+--no-abort-on-error --verify-ir -O1 --save
+--CODE--
+func f(uintptr_t): int32_t
+{
+	int32_t c_1 = 1;
+	l_1 = START(l_5);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	l_2 = STORE_v(l_3, a, c_1);
+	l_3 = STORE_v(l_2, p, c_1);
+	uintptr_t a = ADD(p, p);
+	int32_t x, l_4 = LOAD(l_3, p);
+	l_5 = RETURN(l_4, x);
+}
+--EXPECT--
+func f(uintptr_t): int32_t
+ir_base[1].op (START) must have 1 successor (0)
+ERROR: IR check failed
+ERROR: function compilation failed for 'f' at line 12
+
+exit code = 2
