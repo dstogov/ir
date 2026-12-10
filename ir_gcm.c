@@ -1159,7 +1159,7 @@ IR_ALWAYS_INLINE void ir_schedule_phi(const ir_ctx *ctx, ir_ref ref, ir_ref n, i
 }
 
 /* Move the unscheduled PHIs (or PARAM, VAR, PI) of the block after "last" and schedule them */
-static ir_ref ir_schedule_remaining_pinned(const ir_ctx *ctx, uint32_t b, ir_ref start, ir_ref last, bool phis, ir_ref n,
+static ir_ref ir_schedule_remaining_pinned(const ir_ctx *ctx, ir_ref start, ir_ref last, bool phis, ir_ref n,
                                            ir_ref *_xlat, ir_ref *_next, ir_ref *_prev,
                                            ir_ref *insns_count, ir_ref *consts_count)
 {
@@ -1178,7 +1178,7 @@ static ir_ref ir_schedule_remaining_pinned(const ir_ctx *ctx, uint32_t b, ir_ref
 				: (use_insn->op != IR_PARAM && use_insn->op != IR_VAR && use_insn->op != IR_PI)) {
 			continue;
 		}
-		IR_ASSERT(ctx->cfg_map[use] == b);
+		IR_ASSERT(ctx->cfg_map[use] == ctx->cfg_map[start]);
 		if (_prev[use] != last) {
 			/* remove "use" */
 			_prev[_next[use]] = _prev[use];
@@ -1304,7 +1304,7 @@ int ir_schedule(ir_ctx *ctx)
 		i = _next[i];
 		insn = &ctx->ir_base[i];
 		if (bb->flags & (IR_BB_HAS_PHI|IR_BB_HAS_PI|IR_BB_HAS_PARAM|IR_BB_HAS_VAR)) {
-			ir_ref count = 0;
+			int count = 0;
 			ir_ref pinned_count = ctx->use_lists[start].count - 1;
 
 			/* Schedule PHIs */
@@ -1315,7 +1315,7 @@ int ir_schedule(ir_ctx *ctx)
 				count++;
 			}
 			if ((bb->flags & IR_BB_HAS_PHI) && UNEXPECTED(count < pinned_count)) {
-				i = _next[ir_schedule_remaining_pinned(ctx, b, start, _prev[i], 1, n,
+				i = _next[ir_schedule_remaining_pinned(ctx, start, _prev[i], 1, n,
 					_xlat, _next, _prev, &insns_count, &consts_count)];
 				insn = &ctx->ir_base[i];
 			}
@@ -1328,7 +1328,7 @@ int ir_schedule(ir_ctx *ctx)
 				count++;
 			}
 			if (UNEXPECTED(count < pinned_count)) {
-				i = _next[ir_schedule_remaining_pinned(ctx, b, start, _prev[i], 0, n,
+				i = _next[ir_schedule_remaining_pinned(ctx, start, _prev[i], 0, n,
 					_xlat, _next, _prev, &insns_count, &consts_count)];
 				insn = &ctx->ir_base[i];
 			}
