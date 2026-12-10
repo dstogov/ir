@@ -912,6 +912,50 @@ static void llvm2ir_IF_FALSE(ir_ctx *ctx, LLVMValueRef br, ir_ref ref)
 	}
 }
 
+/* An integer constant of "type" with the low bits of "u" */
+static ir_ref llvm2ir_int_const(ir_ctx *ctx, uint64_t u, ir_type type)
+{
+	uint32_t shift = (8 - ir_type_size[type]) * 8;
+	ir_val val;
+
+	if (IR_IS_TYPE_SIGNED(type)) {
+		val.i64 = (int64_t)(u << shift) >> shift;
+	} else {
+		val.u64 = (u << shift) >> shift;
+	}
+	return ir_const(ctx, val, type);
+}
+
+/* An LLVM integer type that fills its IR type (e.g. i16, but not i5) */
+static bool llvm2ir_is_full_int_type(ir_ctx *ctx, LLVMTypeRef type)
+{
+	return LLVMGetTypeKind(type) == LLVMIntegerTypeKind
+		&& LLVMGetIntTypeWidth(type) == ir_type_size[llvm2ir_type(ctx, type)] * 8;
+}
+
+/* fshl(a, b, s) = (a << s) | ((b >> 1) >> (bits - 1 - s)), fshr(a, b, s) = (b >> s) | ((a << 1) << (bits - 1 - s)),
+ * with s taken modulo bits */
+static ir_ref llvm2ir_funnel_shift(ir_ctx *ctx, LLVMValueRef insn, ir_type type, bool left)
+{
+	ir_ref a = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
+	ir_ref b = llvm2ir_op(ctx, LLVMGetOperand(insn, 1), type);
+	ir_ref mask = llvm2ir_int_const(ctx, ir_type_size[type] * 8 - 1, type);
+	ir_ref one = llvm2ir_int_const(ctx, 1, type);
+	ir_ref shift = ir_AND(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 2), type), mask);
+	ir_ref inv_shift = ir_SUB(type, mask, shift);
+	ir_ref ref1, ref2;
+
+	/* separate statements, so the instructions are emitted in the same order with any C compiler */
+	if (left) {
+		ref1 = ir_SHL(type, a, shift);
+		ref2 = ir_SHR(type, ir_SHR(type, b, one), inv_shift);
+	} else {
+		ref1 = ir_SHR(type, b, shift);
+		ref2 = ir_SHL(type, ir_SHL(type, a, one), inv_shift);
+	}
+	return ir_OR(type, ref1, ref2);
+}
+
 static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype, uint32_t count, const char *name, size_t name_len)
 {
 	ir_type type;
@@ -1182,21 +1226,25 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		return ir_BSWAP(type, llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type));
 	} else if (STR_START(name, name_len, "llvm.fshl.")
-			&& count == 3
-			&& LLVMGetOperand(insn, 0) == LLVMGetOperand(insn, 1)) {
+			&& llvm2ir_is_full_int_type(ctx, LLVMGetReturnType(ftype))) {
+		IR_ASSERT(count == 3);
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
-		IR_ASSERT(IR_IS_TYPE_INT(type));
-		return ir_ROL(type,
-			llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type),
-			llvm2ir_op(ctx, LLVMGetOperand(insn, 2), type));
+		if (LLVMGetOperand(insn, 0) == LLVMGetOperand(insn, 1)) {
+			return ir_ROL(type,
+				llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type),
+				llvm2ir_op(ctx, LLVMGetOperand(insn, 2), type));
+		}
+		return llvm2ir_funnel_shift(ctx, insn, type, 1);
 	} else if (STR_START(name, name_len, "llvm.fshr.")
-			&& count == 3
-			&& LLVMGetOperand(insn, 0) == LLVMGetOperand(insn, 1)) {
+			&& llvm2ir_is_full_int_type(ctx, LLVMGetReturnType(ftype))) {
+		IR_ASSERT(count == 3);
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
-		IR_ASSERT(IR_IS_TYPE_INT(type));
-		return ir_ROR(type,
-			llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type),
-			llvm2ir_op(ctx, LLVMGetOperand(insn, 2), type));
+		if (LLVMGetOperand(insn, 0) == LLVMGetOperand(insn, 1)) {
+			return ir_ROR(type,
+				llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type),
+				llvm2ir_op(ctx, LLVMGetOperand(insn, 2), type));
+		}
+		return llvm2ir_funnel_shift(ctx, insn, type, 0);
 	} else if (STR_EQUAL(name, name_len, "llvm.va_start")
 			|| STR_START(name, name_len, "llvm.va_start.")) {
 		IR_ASSERT(count == 1);
