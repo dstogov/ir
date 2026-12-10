@@ -1,0 +1,174 @@
+--TEST--
+Windows x64: callees preserve all 16 bytes of XMM6-XMM15
+--TARGET--
+x86_64-windows
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+-O2 -fno-inline --run
+-O2 -fno-inline -fno-mem2ssa --run
+-O0 -muse-fp --run
+-O1 -muse-fp --run
+-O2 -muse-fp --run
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+extern func atoi(uintptr_t): int32_t;
+func clobber(double): double;
+func clobber(double): double
+{
+	double c_1 = 1;
+	double c_2 = 2;
+	double c_3 = 3;
+	double c_4 = 4;
+	double c_5 = 5;
+	double c_6 = 6;
+	double c_7 = 7;
+	double c_8 = 8;
+	double c_9 = 9;
+	double c_10 = 10;
+	uintptr_t c_s = "0";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	l_1 = START(l_3);
+	double x = PARAM(l_1, "x", 1);
+	double d1 = ADD(x, c_1);
+	double d2 = ADD(x, c_2);
+	double d3 = ADD(x, c_3);
+	double d4 = ADD(x, c_4);
+	double d5 = ADD(x, c_5);
+	double d6 = ADD(x, c_6);
+	double d7 = ADD(x, c_7);
+	double d8 = ADD(x, c_8);
+	double d9 = ADD(x, c_9);
+	double d10 = ADD(x, c_10);
+	int32_t ri, l_2 = CALL/1(l_1, c_atoi, c_s);
+	double r = INT2FP(ri);
+	double s1 = ADD(r, d1);
+	double s2 = ADD(s1, d2);
+	double s3 = ADD(s2, d3);
+	double s4 = ADD(s3, d4);
+	double s5 = ADD(s4, d5);
+	double s6 = ADD(s5, d6);
+	double s7 = ADD(s6, d7);
+	double s8 = ADD(s7, d8);
+	double s9 = ADD(s8, d9);
+	double s10 = ADD(s9, d10);
+	l_3 = RETURN(l_2, s10);
+}
+func clobber2(double, int32_t): double;
+func clobber2(double, int32_t): double
+{
+	double c_1 = 1;
+	double c_2 = 2;
+	double c_3 = 3;
+	double c_4 = 4;
+	double c_5 = 5;
+	double c_6 = 6;
+	double c_7 = 7;
+	double c_8 = 8;
+	double c_9 = 9;
+	double c_10 = 10;
+	uintptr_t c_s = "0";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	l_1 = START(l_3);
+	double x = PARAM(l_1, "x", 1);
+	int32_t k = PARAM(l_1, "k", 2);
+	int32_t k2 = MUL(k, k);
+	double d1 = ADD(x, c_1);
+	double d2 = ADD(x, c_2);
+	double d3 = ADD(x, c_3);
+	double d4 = ADD(x, c_4);
+	double d5 = ADD(x, c_5);
+	double d6 = ADD(x, c_6);
+	double d7 = ADD(x, c_7);
+	double d8 = ADD(x, c_8);
+	double d9 = ADD(x, c_9);
+	double d10 = ADD(x, c_10);
+	int32_t ri, l_2 = CALL/1(l_1, c_atoi, c_s);
+	int32_t rk = ADD(ri, k2);
+	double r = INT2FP(rk);
+	double s1 = ADD(r, d1);
+	double s2 = ADD(s1, d2);
+	double s3 = ADD(s2, d3);
+	double s4 = ADD(s3, d4);
+	double s5 = ADD(s4, d5);
+	double s6 = ADD(s5, d6);
+	double s7 = ADD(s6, d7);
+	double s8 = ADD(s7, d8);
+	double s9 = ADD(s8, d9);
+	double s10 = ADD(s9, d10);
+	l_3 = RETURN(l_2, s10);
+}
+func main(void): int32_t
+{
+	<int32_t*4> c_vw = {1, 2, 3, 4};
+	<float*4> c_vf = {1.5, 2.5, 3.5, 4.5};
+	<double*2> c_vd = {1.25, 2.25};
+	<int64_t*2> c_vq = {1000, 2000};
+	<int16_t*8> c_vh = {10, 20, 30, 40, 50, 60, 70, 80};
+	<int8_t*16> c_vb = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
+	uint32_t c_l0 = 0;
+	uint32_t c_l1 = 1;
+	uint32_t c_l2 = 2;
+	uint32_t c_l3 = 3;
+	uint32_t c_l4 = 4;
+	uint32_t c_l5 = 5;
+	uint32_t c_l6 = 6;
+	uint32_t c_l7 = 7;
+	uint32_t c_l8 = 8;
+	uint32_t c_l9 = 9;
+	uint32_t c_l10 = 10;
+	uint32_t c_l11 = 11;
+	uint32_t c_l12 = 12;
+	uint32_t c_l13 = 13;
+	uint32_t c_l14 = 14;
+	uint32_t c_l15 = 15;
+	uintptr_t c_s1 = "1";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	uintptr_t c_clobber = func clobber(double): double;
+	uintptr_t c_clobber2 = func clobber2(double, int32_t): double;
+	uintptr_t c_printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_fmt = "%g %g %d %d %g %g %g %lld %lld %d %d %d\n";
+	int32_t c_ret = 0;
+	l_1 = START(l_5);
+	int32_t onei0, l_2 = CALL/1(l_1, c_atoi, c_s1);
+	double one = INT2FP(onei0);
+	float onef = FP2FP(one);
+	int32_t onei = FP2INT(one);
+	int64_t oneq = SEXT(onei);
+	int16_t oneh = TRUNC(onei);
+	int8_t oneb = TRUNC(onei);
+	<int32_t*4> sw = SPLAT(onei);
+	<float*4> sf = SPLAT(onef);
+	<double*2> sd = SPLAT(one);
+	<int64_t*2> sq = SPLAT(oneq);
+	<int16_t*8> sh = SPLAT(oneh);
+	<int8_t*16> sb = SPLAT(oneb);
+	<int32_t*4> vw = ADD(c_vw, sw);
+	<float*4> vf = ADD(c_vf, sf);
+	<double*2> vd = ADD(c_vd, sd);
+	<int64_t*2> vq = ADD(c_vq, sq);
+	<int16_t*8> vh = ADD(c_vh, sh);
+	<int8_t*16> vb = ADD(c_vb, sb);
+	double c, l_3 = CALL/1(l_2, c_clobber, one);
+	double c2, l_3b = CALL/2(l_3, c_clobber2, one, onei);
+	int32_t w2 = EXTRACT(vw, c_l2);
+	int32_t w3 = EXTRACT(vw, c_l3);
+	float f2 = EXTRACT(vf, c_l2);
+	float f3 = EXTRACT(vf, c_l3);
+	double xf2 = FP2FP(f2);
+	double xf3 = FP2FP(f3);
+	double d1 = EXTRACT(vd, c_l1);
+	int64_t q1 = EXTRACT(vq, c_l1);
+	int64_t q0 = EXTRACT(vq, c_l0);
+	int16_t h7 = EXTRACT(vh, c_l7);
+	int32_t xh7 = SEXT(h7);
+	int8_t b15 = EXTRACT(vb, c_l15);
+	int32_t xb15 = SEXT(b15);
+	int8_t b8 = EXTRACT(vb, c_l8);
+	int32_t xb8 = SEXT(b8);
+	int32_t r, l_4 = CALL/13(l_3b, c_printf, c_fmt, c, c2, w2, w3, xf2, xf3, d1, q1, q0, xh7, xb15, xb8);
+	l_5 = RETURN(l_4, c_ret);
+}
+--EXPECT--
+65 66 4 5 4.5 5.5 3.25 2001 1001 81 17 10

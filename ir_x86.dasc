@@ -7132,6 +7132,29 @@ static void ir_stack_alloca(ir_ctx *ctx, int32_t size)
 	}
 }
 
+/* Preserved FP registers are saved with MOVDQA, so their 16-byte slots must be aligned. They are below
+ * the return address (of a function), RBP and the pushed GP registers; return the padding that aligns them. */
+static int32_t ir_preserved_fp_regs_padding(ir_ctx *ctx)
+{
+	int32_t size = 0;
+	ir_reg reg;
+
+	if (!IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_FP)) {
+		return 0;
+	}
+	(void) reg;
+	IR_REGSET_FOREACH(IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_GP), reg) {
+		size += sizeof(void*);
+	} IR_REGSET_FOREACH_END();
+	if (ctx->flags & IR_FUNCTION) {
+		size += sizeof(void*);
+	}
+	if (ctx->flags & IR_USE_FRAME_POINTER) {
+		size += sizeof(void*);
+	}
+	return IR_ALIGNED_SIZE(size, 16) - size;
+}
+
 static void ir_emit_prologue(ir_ctx *ctx)
 {
 	ir_backend_data *data = ctx->data;
@@ -7172,13 +7195,15 @@ static void ir_emit_prologue(ir_ctx *ctx)
 		} else {
 			fp = IR_REG_STACK_POINTER;
 		}
+		offset -= ir_preserved_fp_regs_padding(ctx);
 		for (i = IR_REG_FP_FIRST; i <= IR_REG_FP_LAST; i++) {
 			if (IR_REGSET_IN(used_preserved_regs, i)) {
-				offset -= sizeof(void*);
+				/* callees preserve all 16 bytes of an XMM register (XMM6-XMM15 on Windows x64) */
+				offset -= 16;
 				if (ctx->mflags & IR_X86_AVX) {
-					|	vmovsd qword [Ra(fp)+offset], xmm(i-IR_REG_FP_FIRST)
+					|	vmovdqa [Ra(fp)+offset], xmm(i-IR_REG_FP_FIRST)
 				} else {
-					|	movsd qword [Ra(fp)+offset], xmm(i-IR_REG_FP_FIRST)
+					|	movdqa [Ra(fp)+offset], xmm(i-IR_REG_FP_FIRST)
 				}
 			}
 		}
@@ -7267,16 +7292,17 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 			fp = IR_REG_STACK_POINTER;
 			offset = ctx->stack_frame_size + ctx->call_stack_size;
 		}
+		offset -= ir_preserved_fp_regs_padding(ctx);
 		for (i = 0; i < IR_REG_NUM; i++) {
 			if (IR_REGSET_IN(used_preserved_regs, i)) {
 				if (i < IR_REG_FP_FIRST) {
 					offset -= sizeof(void*);
 				} else {
-					offset -= sizeof(void*);
+					offset -= 16;
 					if (ctx->mflags & IR_X86_AVX) {
-						|	vmovsd xmm(i-IR_REG_FP_FIRST), qword [Ra(fp)+offset]
+						|	vmovdqa xmm(i-IR_REG_FP_FIRST), [Ra(fp)+offset]
 					} else {
-						|	movsd xmm(i-IR_REG_FP_FIRST), qword [Ra(fp)+offset]
+						|	movdqa xmm(i-IR_REG_FP_FIRST), [Ra(fp)+offset]
 					}
 				}
 			}
@@ -27315,8 +27341,10 @@ void ir_fix_stack_frame(ir_ctx *ctx)
 		(void) reg;
 
 		IR_REGSET_FOREACH(used_preserved_regs, reg) {
-			additional_size += sizeof(void*);
+			/* an XMM register is saved with all its 16 bytes */
+			additional_size += (reg >= IR_REG_FP_FIRST) ? 16 : sizeof(void*);
 		} IR_REGSET_FOREACH_END();
+		additional_size += ir_preserved_fp_regs_padding(ctx);
 	}
 
 	ctx->stack_frame_size = IR_ALIGNED_SIZE(ctx->stack_frame_size, sizeof(void*));

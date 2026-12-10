@@ -53,8 +53,8 @@ Mandelbrot Test
 }
 --EXPECT--
 test:
-	subq $8, %rsp
-	movsd %xmm6, (%rsp)
+	subq $0x18, %rsp
+	movdqa %xmm6, (%rsp)
 	subsd .L4(%rip), %xmm1
 	xorpd %xmm3, %xmm3
 	xorpd %xmm2, %xmm2
@@ -83,12 +83,12 @@ test:
 	cmpl $0x3e8, %eax
 	jle .L1
 	xorl %eax, %eax
-	movsd (%rsp), %xmm6
-	addq $8, %rsp
+	movdqa (%rsp), %xmm6
+	addq $0x18, %rsp
 	retq
 .L3:
-	movsd (%rsp), %xmm6
-	addq $8, %rsp
+	movdqa (%rsp), %xmm6
+	addq $0x18, %rsp
 	retq
 .rodata
 	.db 0x90, 0x90, 0x90, 0x90, 0x90
