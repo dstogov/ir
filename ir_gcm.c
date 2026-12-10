@@ -1143,6 +1143,63 @@ restart:
 	}
 }
 
+IR_ALWAYS_INLINE void ir_schedule_phi(const ir_ctx *ctx, ir_ref ref, ir_ref n, ir_ref *_xlat, ir_ref *insns_count, ir_ref *consts_count)
+{
+	ir_ref j, *p, input;
+
+	_xlat[ref] = *insns_count;
+	/* Reuse "n" from MERGE and skip first input */
+	*insns_count += ir_insn_inputs_to_len(n + 1);
+	for (j = n, p = ctx->ir_base[ref].ops + 2; j > 0; p++, j--) {
+		input = *p;
+		if (input < IR_TRUE) {
+			*consts_count += ir_count_constant(ctx, _xlat, input);
+		}
+	}
+}
+
+/* Move the unscheduled PHIs (or PARAM, VAR, PI) of the block after "last" and schedule them */
+static ir_ref ir_schedule_remaining_pinned(const ir_ctx *ctx, uint32_t b, ir_ref start, ir_ref last, bool phis, ir_ref n,
+                                           ir_ref *_xlat, ir_ref *_next, ir_ref *_prev,
+                                           ir_ref *insns_count, ir_ref *consts_count)
+{
+	const ir_use_list *use_list = &ctx->use_lists[start];
+	const ir_ref *p = &ctx->use_edges[use_list->refs];
+	ir_ref k;
+
+	for (k = use_list->count; k > 0; p++, k--) {
+		ir_ref use = *p;
+		const ir_insn *use_insn = &ctx->ir_base[use];
+
+		if (_xlat[use] || !ctx->cfg_map[use]) {
+			continue;
+		}
+		if (phis ? use_insn->op != IR_PHI
+				: (use_insn->op != IR_PARAM && use_insn->op != IR_VAR && use_insn->op != IR_PI)) {
+			continue;
+		}
+		IR_ASSERT(ctx->cfg_map[use] == b);
+		if (_prev[use] != last) {
+			/* remove "use" */
+			_prev[_next[use]] = _prev[use];
+			_next[_prev[use]] = _next[use];
+			/* insert "use" after "last" */
+			_prev[use] = last;
+			_next[use] = _next[last];
+			_prev[_next[last]] = use;
+			_next[last] = use;
+		}
+		last = use;
+		if (phis) {
+			ir_schedule_phi(ctx, use, n, _xlat, insns_count, consts_count);
+		} else {
+			_xlat[use] = *insns_count;
+			*insns_count += 1;
+		}
+	}
+	return last;
+}
+
 int ir_schedule(ir_ctx *ctx)
 {
 	ir_ref i, j, k, n, *p, *q, ref, new_ref, prev_ref, insns_count, consts_count, use_edges_count;
@@ -1247,8 +1304,21 @@ int ir_schedule(ir_ctx *ctx)
 		i = _next[i];
 		insn = &ctx->ir_base[i];
 		if (bb->flags & (IR_BB_HAS_PHI|IR_BB_HAS_PI|IR_BB_HAS_PARAM|IR_BB_HAS_VAR)) {
-			int count = 0;
+			ir_ref count = 0;
+			ir_ref pinned_count = ctx->use_lists[start].count - 1;
 
+			/* Schedule PHIs */
+			while (insn->op == IR_PHI) {
+				ir_schedule_phi(ctx, i, n, _xlat, &insns_count, &consts_count);
+				i = _next[i];
+				insn = &ctx->ir_base[i];
+				count++;
+			}
+			if ((bb->flags & IR_BB_HAS_PHI) && UNEXPECTED(count < pinned_count)) {
+				i = _next[ir_schedule_remaining_pinned(ctx, b, start, _prev[i], 1, n,
+					_xlat, _next, _prev, &insns_count, &consts_count)];
+				insn = &ctx->ir_base[i];
+			}
 			/* Schedule PARAM, VAR, PI */
 			while (insn->op == IR_PARAM || insn->op == IR_VAR || insn->op == IR_PI) {
 				_xlat[i] = insns_count;
@@ -1257,67 +1327,9 @@ int ir_schedule(ir_ctx *ctx)
 				insn = &ctx->ir_base[i];
 				count++;
 			}
-			/* Schedule PHIs */
-			while (insn->op == IR_PHI) {
-				ir_ref j, *p, input;
-
-				_xlat[i] = insns_count;
-				/* Reuse "n" from MERGE and skip first input */
-				insns_count += ir_insn_inputs_to_len(n + 1);
-				for (j = n, p = insn->ops + 2; j > 0; p++, j--) {
-					input = *p;
-					if (input < IR_TRUE) {
-						consts_count += ir_count_constant(ctx, _xlat, input);
-					}
-				}
-				i = _next[i];
-				insn = &ctx->ir_base[i];
-				count++;
-			}
-			/* Schedule remaining PHIs */
-			if (UNEXPECTED(count < ctx->use_lists[start].count - 1)) {
-				ir_use_list *use_list = &ctx->use_lists[start];
-				ir_ref *p, count = use_list->count;
-				ir_ref phis = _prev[i];
-
-				for (p = &ctx->use_edges[use_list->refs]; count > 0; p++, count--) {
-					ir_ref use = *p;
-					ir_insn *use_insn = &ctx->ir_base[use];
-					if (!_xlat[use] && ctx->cfg_map[use]) {
-						if (use_insn->op == IR_PARAM
-						 || use_insn->op == IR_VAR
-						 || use_insn->op == IR_PI
-						 || use_insn->op == IR_PHI) {
-							IR_ASSERT(ctx->cfg_map[use] == b);
-							if (_prev[use] != phis) {
-								/* remove "use" */
-								_prev[_next[use]] = _prev[use];
-								_next[_prev[use]] = _next[use];
-								/* insert "use" after "phis" */
-								_prev[use] = phis;
-								_next[use] = _next[phis];
-								_prev[_next[phis]] = use;
-								_next[phis] = use;
-							}
-							phis = use;
-							_xlat[use] = insns_count;
-							if (use_insn->op == IR_PHI) {
-								ir_ref *q;
-								/* Reuse "n" from MERGE and skip first input */
-								insns_count += ir_insn_inputs_to_len(n + 1);
-								for (j = n, q = use_insn->ops + 2; j > 0; q++, j--) {
-									ir_ref input = *q;
-									if (input < IR_TRUE) {
-										consts_count += ir_count_constant(ctx, _xlat, input);
-									}
-								}
-							} else {
-								insns_count += 1;
-							}
-						}
-					}
-				}
-				i = _next[phis];
+			if (UNEXPECTED(count < pinned_count)) {
+				i = _next[ir_schedule_remaining_pinned(ctx, b, start, _prev[i], 0, n,
+					_xlat, _next, _prev, &insns_count, &consts_count)];
 				insn = &ctx->ir_base[i];
 			}
 		}

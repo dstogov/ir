@@ -1,0 +1,59 @@
+--TEST--
+Schedule PHIs created by MEM2SSA before VARs
+--ARGS--
+-O2 --save
+--CODE--
+{
+	int32_t c_0 = 0;
+	int32_t c_1 = 1;
+	uintptr_t f = func printf(uintptr_t, ...): int32_t;
+	l_1 = START(l_14);
+	int32_t d_2 = PARAM(l_1, "n", 1);
+	int32_t w = VAR(l_1, "w");
+	l_2 = VSTORE(l_1, w, c_0);
+	l_3 = END(l_2);
+	l_4 = LOOP_BEGIN(l_3, l_12);
+	int32_t d_5 = PHI(l_4, c_0, d_6);
+	int32_t v = VAR(l_4, "v");
+	uintptr_t a = VADDR(v);
+	int32_t d_6 = ADD(d_5, c_1);
+	int32_t wv, l_5 = VLOAD(l_4, w);
+	int32_t wn = ADD(wv, d_6);
+	l_6 = VSTORE(l_5, w, wn);
+	l_7 = VSTORE(l_6, v, d_6);
+	int32_t r, l_8 = CALL/1(l_7, f, a);
+	bool d_9 = LT(d_6, d_2);
+	l_10 = IF(l_8, d_9);
+	l_11 = IF_TRUE(l_10);
+	l_12 = LOOP_END(l_11);
+	l_13 = IF_FALSE(l_10);
+	int32_t d_14, l_15 = VLOAD(l_13, w);
+	l_14 = RETURN(l_15, d_14);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 0;
+	int32_t c_5 = 1;
+	uintptr_t c_6 = func printf(uintptr_t, ...): int32_t;
+	l_1 = START(l_18);
+	int32_t d_2 = PARAM(l_1, "n", 1);
+	l_3 = END(l_1);
+	l_4 = LOOP_BEGIN(l_3, l_16);
+	int32_t d_5 = PHI(l_4, c_4, d_9);
+	int32_t d_6 = PHI(l_4, c_4, d_10);
+	int32_t d_7 = VAR(l_4, "v");
+	uintptr_t d_8 = VADDR(d_7);
+	int32_t d_9 = ADD(d_5, c_5);
+	int32_t d_10 = ADD(d_9, d_6);
+	l_11 = VSTORE(l_4, d_7, d_9);
+	int32_t d_12, l_12 = CALL/1(l_11, c_6, d_8);
+	bool d_13 = LT(d_9, d_2);
+	l_14 = IF(l_12, d_13);
+	l_15 = IF_TRUE(l_14);
+	l_16 = LOOP_END(l_15);
+	l_17 = IF_FALSE(l_14);
+	l_18 = RETURN(l_17, d_10);
+}
