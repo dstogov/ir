@@ -280,6 +280,11 @@ static void ir_add_tmp(ir_ctx *ctx, ir_ref ref, ir_ref tmp_ref, int32_t tmp_op_n
 	ival->reg_hi = IR_REG_NONE;
 #endif
 	ival->flags = IR_LIVE_INTERVAL_TEMP;
+#if IR_X86_I64
+	if (tmp_reg.type == IR_I64 || tmp_reg.type == IR_U64) {
+		ival->flags |= IR_LIVE_INTERVAL_TWO_REGS;
+	}
+#endif
 	ival->tmp_ref = tmp_ref;
 	ival->tmp_op_num = tmp_op_num;
 	ival->range.start = IR_START_LIVE_POS_FROM_REF(ref) + tmp_reg.start;
@@ -4783,6 +4788,13 @@ static void assign_regs(ir_ctx *ctx)
 			IR_ASSERT(ival->reg != IR_REG_NONE);
 			IR_REGSET_INCL(used_regs, ival->reg);
 			reg = ival->reg;
+#if IR_X86_I64
+			if (ival->flags & IR_LIVE_INTERVAL_TWO_REGS) {
+				IR_ASSERT(ival->reg_hi != IR_REG_NONE);
+				IR_REGSET_INCL(used_regs, ival->reg_hi);
+				reg = IR_REG_I64_PAIR(reg, ival->reg_hi);
+			}
+#endif
 			if (ival->tmp_op_num > 0) {
 				ir_insn *insn = &ctx->ir_base[ival->tmp_ref];
 
