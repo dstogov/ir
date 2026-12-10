@@ -1,0 +1,28 @@
+--TEST--
+PHIs must come before VARs in their block
+--CODE--
+{
+	int32_t c_0 = 0;
+	int32_t c_1 = 1;
+	l_1 = START(l_14);
+	int32_t d_2 = PARAM(l_1, "n", 1);
+	l_3 = END(l_1);
+	l_4 = LOOP_BEGIN(l_3, l_12);
+	int32_t d_5 = VAR(l_4, "v");
+	int32_t d_6 = PHI(l_4, c_0, d_7);
+	int32_t d_7 = ADD(d_6, c_1);
+	l_8 = VSTORE(l_4, d_5, d_7);
+	bool d_9 = LT(d_7, d_2);
+	l_10 = IF(l_8, d_9);
+	l_11 = IF_TRUE(l_10);
+	l_12 = LOOP_END(l_11);
+	l_13 = IF_FALSE(l_10);
+	int32_t d_14, l_15 = VLOAD(l_13, d_5);
+	l_14 = RETURN(l_15, d_14);
+}
+--EXPECT--
+ir_base[6] PHI after other instruction 5 of its block
+ERROR: IR check failed
+ERROR: function compilation failed at line 20
+
+exit code = 2

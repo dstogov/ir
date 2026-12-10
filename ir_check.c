@@ -691,9 +691,7 @@ bool ir_check(const ir_ctx *ctx)
 				last_control = i;
 				last_non_phi = IR_UNUSED;
 			} else if (flags & IR_OP_FLAG_CONTROL) {
-				if (!last_non_phi) {
-					last_non_phi = i;
-				}
+				last_non_phi = i;
 				if (!last_bb_start) {
 					fprintf(stderr, "ir_base[%d] instruction between basic blocks\n", i);
 					ok = 0;
@@ -739,12 +737,7 @@ bool ir_check(const ir_ctx *ctx)
 					fprintf(stderr, "ir_base[%d] incorrect placement/mapping (%d instead of %d)\n", i, ctx->cfg_map[i], ctx->cfg_map[last_bb_start]);
 					ok = 0;
 				}
-				if (!last_non_phi
-				 && insn->op != IR_PHI
-				 && insn->op != IR_PARAM
-				 && insn->op != IR_VAR
-				 && insn->op != IR_PI
-				 && insn->op != IR_NOP) {
+				if (insn->op != IR_PHI) {
 					last_non_phi = i;
 				}
 			}
