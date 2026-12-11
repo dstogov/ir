@@ -844,6 +844,12 @@ bool ir_check(const ir_ctx *ctx)
 								ok = 0;
 							}
 							break;
+						case IR_OPND_CONTROL_ALLOCA:
+							if (use_insn->op != IR_ALLOCA) {
+								fprintf(stderr, "ir_base[%d].ops[%d] reference (%d) must be ALLOCA\n", i, j, use);
+								ok = 0;
+							}
+							break;
 						case IR_OPND_CONTROL_GUARD:
 							if (!(ir_op_flags[use_insn->op] & IR_OP_FLAG_BB_START)
 							 && use_insn->op != IR_GUARD
@@ -910,6 +916,20 @@ bool ir_check(const ir_ctx *ctx)
 				}
 				if (ctx->ir_base[insn->op2].op != IR_VAR) {
 					fprintf(stderr, "ir_base[%d].op2 must be 'VAR' (%s)\n",
+						i, ir_op_name[ctx->ir_base[insn->op2].op]);
+					ok = 0;
+				}
+				break;
+			case IR_AFREE:
+				if (ctx->ir_base[insn->op3].op != IR_ALLOCA) {
+					fprintf(stderr, "ir_base[%d].op3 must be 'ALLOCA' (%s)\n",
+						i, ir_op_name[ctx->ir_base[insn->op3].op]);
+					ok = 0;
+				}
+				break;
+			case IR_BLOCK_END:
+				if (ctx->ir_base[insn->op2].op != IR_BLOCK_BEGIN) {
+					fprintf(stderr, "ir_base[%d].op2 must be 'BLOCK_BEGIN' (%s)\n",
 						i, ir_op_name[ctx->ir_base[insn->op2].op]);
 					ok = 0;
 				}

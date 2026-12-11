@@ -891,10 +891,11 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 					}
 					if (n > 2) {
 						IR_ASSERT(n == 3);
-						IR_ASSERT(IR_OPND_KIND(flags, 3) == IR_OPND_DATA);
-						use = insn->op3;
-						if (use > 0 && _values[use].op == IR_TOP) {
-							ir_sccp_add_input(ctx, _values, worklist, use);
+						if (IR_OPND_KIND(flags, 3) == IR_OPND_DATA) {
+							use = insn->op3;
+							if (use > 0 && _values[use].op == IR_TOP) {
+								ir_sccp_add_input(ctx, _values, worklist, use);
+							}
 						}
 					}
 				}
