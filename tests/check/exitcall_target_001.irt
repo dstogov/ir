@@ -1,0 +1,27 @@
+--TEST--
+EXITCALL target must be a constant function or address
+--CODE--
+{
+	uintptr_t c_1 = "hello";
+	uintptr_t c_2 = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_3 = func *0x1234(uintptr_t): int32_t;
+	uintptr_t c_4 = 0x1234;
+	int64_t c_5 = 0x1234;
+	l_1 = START(l_9);
+	uintptr_t d_2 = PARAM(l_1, "f", 1);
+	int32_t d_3, l_3 = EXITCALL(l_1, d_2);
+	int32_t d_4, l_4 = EXITCALL(l_3, c_1);
+	int32_t d_5, l_5 = EXITCALL(l_4, c_2);
+	int32_t d_6, l_6 = EXITCALL(l_5, c_3);
+	int32_t d_7, l_7 = EXITCALL(l_6, c_4);
+	int32_t d_8, l_8 = EXITCALL(l_7, c_5);
+	l_9 = RETURN(l_8, d_8);
+}
+--EXPECT--
+ir_base[3].ops[2] (2) must be a constant function or address (instruction EXITCALL, operand type uintptr_t, result type int32_t)
+ir_base[4].ops[2] (-4) must be a constant function or address (instruction EXITCALL, operand type uintptr_t, result type int32_t)
+ir_base[8].ops[2] (-8) must be a constant function or address (instruction EXITCALL, operand type int64_t, result type int32_t)
+ERROR: IR check failed
+ERROR: function compilation failed at line 17
+
+exit code = 2
