@@ -1,0 +1,17 @@
+--TEST--
+EXITCALL result must fit into a register
+--TARGET--
+x86
+--CODE--
+{
+	uintptr_t c_1 = func *0x1234(uintptr_t): int32_t;
+	l_1 = START(l_3);
+	int64_t d_2, l_2 = EXITCALL(l_1, c_1);
+	l_3 = RETURN(l_2, d_2);
+}
+--EXPECT--
+ir_base[2].type size must fit into a 32-bit integer (instruction EXITCALL)
+ERROR: IR check failed
+ERROR: function compilation failed at line 7
+
+exit code = 2
