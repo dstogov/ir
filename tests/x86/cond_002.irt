@@ -1,18 +1,20 @@
 --TEST--
-002: COND(D,I,I)
+002: COND(D != 0, I, I)
 --CODE--
 {
+	double c = 0;
 	l_1 = START(ret);
 	double x = PARAM(l_1, "x", 1);
 	int32_t y = PARAM(l_1, "y", 2);
 	int32_t z = PARAM(l_1, "z", 3);
-	int32_t val = COND(x, y, z);
+	bool b = NE(x, c);
+	int32_t val = COND(b, y, z);
 	ret = RETURN(l_1, val);
 }
 --EXPECT--
 test:
-	movsd 4(%esp), %xmm0
-	ucomisd .L4, %xmm0
+	xorpd %xmm0, %xmm0
+	ucomisd 4(%esp), %xmm0
 	jp .L1
 	je .L2
 .L1:
@@ -22,7 +24,3 @@ test:
 	movl 0x10(%esp), %eax
 .L3:
 	retl
-.rodata
-	.db 0x90, 0x90, 0x90
-.L4:
-	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00

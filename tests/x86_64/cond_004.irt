@@ -1,12 +1,14 @@
 --TEST--
-004: COND(D,D,D)
+004: COND(D != 0, D, D)
 --CODE--
 {
+	double c = 0;
 	l_1 = START(ret);
 	double x = PARAM(l_1, "x", 1);
 	double y = PARAM(l_1, "y", 2);
 	double z = PARAM(l_1, "z", 3);
-	double val = COND(x, y, z);
+	bool b = NE(x, c);
+	double val = COND(b, y, z);
 	ret = RETURN(l_1, val);
 }
 --EXPECT--
@@ -22,6 +24,6 @@ test:
 .L3:
 	retq
 .rodata
-	.db 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90
+	.db 0x90
 .L4:
 	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00

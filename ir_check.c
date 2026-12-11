@@ -189,8 +189,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			return NULL;
 		case IR_COND:
 			if (j == 1) {
-				// TODO: IR_IS_TYPE_SCALAR() should be replaced by IR_IS_TYPE_INT() for consistency ???
-				if (!IR_IS_TYPE_SCALAR(input_type)) return "a scalar";
+				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
 			} else {
 				if (input_type != type) return "the same type as result";
 			}
