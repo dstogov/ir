@@ -1,0 +1,30 @@
+--TEST--
+CASE_VAL values of a SWITCH must be different
+--CODE--
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 2;
+	int32_t c_3 = 2;
+	l_1 = START(l_15);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = SWITCH(l_1, d_2);
+	l_4 = CASE_VAL(l_3, c_1);
+	l_5 = END(l_4);
+	l_6 = CASE_VAL(l_3, c_2);
+	l_7 = END(l_6);
+	l_8 = CASE_VAL(l_3, c_2);
+	l_9 = END(l_8);
+	l_10 = CASE_VAL(l_3, c_3);
+	l_11 = END(l_10);
+	l_12 = CASE_DEFAULT(l_3);
+	l_13 = END(l_12);
+	l_14 = MERGE/5(l_5, l_7, l_9, l_11, l_13);
+	l_15 = RETURN(l_14, d_2);
+}
+--EXPECT--
+ir_base[3].op (SWITCH) successors ir_base[6] and ir_base[8] must have different CASE_VAL values
+ir_base[3].op (SWITCH) successors ir_base[6] and ir_base[10] must have different CASE_VAL values
+ERROR: IR check failed
+ERROR: function compilation failed at line 21
+
+exit code = 2
