@@ -877,6 +877,12 @@ bool ir_check(const ir_ctx *ctx)
 		}
 
 		switch (insn->op) {
+			case IR_START:
+				if (i != 1) {
+					fprintf(stderr, "ir_base[%d].op START must be the first instruction\n", i);
+					ok = 0;
+				}
+				break;
 			case IR_PHI:
 				if (insn->inputs_count != ctx->ir_base[insn->op1].inputs_count + 1) {
 					fprintf(stderr, "ir_base[%d] inconsistent PHI inputs_count (%d != %d)\n",
