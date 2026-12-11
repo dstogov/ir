@@ -1081,6 +1081,15 @@ IR_ALWAYS_INLINE uint32_t ir_insn_len(const ir_insn *insn)
 	return ir_insn_inputs_to_len(insn->inputs_count);
 }
 
+/* May stay between ADD/SUB/MUL_OV "math" and the OVERFLOW or branch reading its flags */
+IR_ALWAYS_INLINE bool ir_keeps_overflow_flags(const ir_ctx *ctx, ir_ref ref, ir_ref math)
+{
+	const ir_insn *insn = &ctx->ir_base[ref];
+
+	/* SNAPSHOT emits no code; a STORE of the result is a plain move or the fused MEM_BINOP itself */
+	return insn->op == IR_SNAPSHOT || ((insn->op == IR_STORE || insn->op == IR_VSTORE) && insn->op3 == math);
+}
+
 /*** IR Context Private Flags (ir_ctx->flags2) ***/
 #define IR_CFG_HAS_LOOPS       (1<<0)
 #define IR_IRREDUCIBLE_CFG     (1<<1)

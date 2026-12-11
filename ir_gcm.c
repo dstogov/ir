@@ -1061,6 +1061,90 @@ static void ir_schedule_print_list(const ir_ctx *ctx, uint32_t b, const ir_ref *
 }
 #endif
 
+/* OVERFLOW reads the flags set by its ADD/SUB/MUL_OV, so nothing may be scheduled between them */
+static ir_ref ir_schedule_overflow_of(const ir_ctx *ctx, uint32_t b, const ir_ref *_xlat, ir_ref ref)
+{
+	const ir_use_list *use_list = &ctx->use_lists[ref];
+	const ir_ref *p;
+	ir_ref n;
+
+	for (n = use_list->count, p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
+		if (ctx->ir_base[*p].op == IR_OVERFLOW && ctx->cfg_map[*p] == b && !_xlat[*p]) {
+			return *p;
+		}
+	}
+	return IR_UNUSED;
+}
+
+static bool ir_schedule_is_ready_store_of(const ir_ctx *ctx, const ir_ref *_xlat, ir_ref ref, ir_ref math)
+{
+	const ir_insn *insn = &ctx->ir_base[ref];
+
+	return (insn->op == IR_STORE || insn->op == IR_VSTORE)
+		&& insn->op3 == math
+		&& _xlat[insn->op1]
+		&& (IR_IS_CONST_REF(insn->op2) || _xlat[insn->op2]);
+}
+
+/* Returns the (possibly new) first node of the list */
+static ir_ref ir_schedule_move_before(ir_ref *_next, ir_ref *_prev, ir_ref first, ir_ref ref, ir_ref before)
+{
+	if (_next[ref] == before) {
+		return first;
+	}
+	if (ref == first) {
+		first = _next[ref];
+	}
+	if (before == first) {
+		first = ref;
+	}
+	/* remove "ref" */
+	_prev[_next[ref]] = _prev[ref];
+	_next[_prev[ref]] = _next[ref];
+	/* insert before "before" */
+	_prev[ref] = _prev[before];
+	_next[ref] = before;
+	_next[_prev[before]] = ref;
+	_prev[before] = ref;
+	return first;
+}
+
+/* Place ADD/SUB/MUL_OV and OVERFLOW right before the IF or GUARD testing it, so they can be fused */
+static ir_ref ir_schedule_overflow_branches(const ir_ctx *ctx, uint32_t b, ir_ref end,
+                                            const ir_ref *_xlat, ir_ref *_next, ir_ref *_prev, ir_ref first)
+{
+	ir_ref j;
+
+	/* bb->start is already renumbered here */
+	for (j = end; !(ir_op_flags[ctx->ir_base[j].op] & IR_OP_FLAG_BB_START); j = ctx->ir_base[j].op1) {
+		const ir_insn *insn = &ctx->ir_base[j];
+		ir_ref ov, math, before;
+
+		if (insn->op != IR_IF && insn->op != IR_GUARD && insn->op != IR_GUARD_NOT) {
+			continue;
+		}
+		ov = insn->op2;
+		if (ov <= 0 || ctx->ir_base[ov].op != IR_OVERFLOW || ctx->cfg_map[ov] != b || _xlat[ov]) {
+			continue;
+		}
+		math = ctx->ir_base[ov].op1;
+		if (math <= 0
+		 || ctx->ir_base[math].op < IR_ADD_OV || ctx->ir_base[math].op > IR_MUL_OV
+		 || ctx->cfg_map[math] != b || _xlat[math]) {
+			continue;
+		}
+		before = j;
+		if (ctx->ir_base[insn->op1].op == IR_SNAPSHOT) {
+			/* the SNAPSHOT keeps its operands alive up to the GUARD, so don't separate them */
+			before = insn->op1;
+		}
+		/* a user of "math" in between pulls it back up; only a STORE of it keeps the fusion */
+		first = ir_schedule_move_before(_next, _prev, first, ov, before);
+		first = ir_schedule_move_before(_next, _prev, first, math, ov);
+	}
+	return first;
+}
+
 /* Simple Stable Topological Sort */
 static void ir_schedule_topsort(const ir_ctx *ctx, uint32_t b, const ir_block *bb,
                                 ir_ref *_xlat, ir_ref *_next, ir_ref *_prev,
@@ -1097,6 +1181,8 @@ static void ir_schedule_topsort(const ir_ctx *ctx, uint32_t b, const ir_block *b
 			}
 		}
 	}
+
+	i = ir_schedule_overflow_branches(ctx, b, end, _xlat, _next, _prev, i);
 
 	while (i != end) {
 		ir_ref n, j, input;
@@ -1139,6 +1225,21 @@ restart:
 		_xlat[i] = *insns_count;
 		*insns_count += ir_insn_inputs_to_len(n);
 		IR_ASSERT(_next[i] != IR_UNUSED);
+		if (insn->op >= IR_ADD_OV && insn->op <= IR_MUL_OV) {
+			ir_ref ov = ir_schedule_overflow_of(ctx, b, _xlat, i);
+
+			if (ov) {
+				ir_ref next = _next[i];
+
+				/* keep a ready STORE of the result right after it (x86 fuses both into MEM_BINOP) */
+				while (next != ov && ir_schedule_is_ready_store_of(ctx, _xlat, next, i)) {
+					next = _next[next];
+				}
+				if (next != ov) {
+					ir_schedule_move_before(_next, _prev, i, ov, next);
+				}
+			}
+		}
 		i = _next[i];
 	}
 }
