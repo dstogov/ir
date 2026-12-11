@@ -1,0 +1,64 @@
+--TEST--
+MEM2SSA must keep a load inside a wider aggregate field on the same alloca
+--ARGS--
+-O0 --run
+-O2 --run
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func overlap(): int64_t
+{
+	uint64_t c_24 = 24;
+	uintptr_t c_8 = 8;
+	<int64_t*2> c_v = {111, 222};
+	l_1 = START(l_5);
+	uintptr_t p, l_2 = ALLOCA(l_1, c_24, 16);
+	l_3 = STORE(l_2, p, c_v);
+	uintptr_t q = ADD(p, c_8);
+	int64_t hi, l_4 = LOAD(l_3, q);
+	l_5 = RETURN(l_4, hi);
+}
+func far(): int32_t
+{
+	uint64_t c_32 = 32;
+	uintptr_t c_12 = 12;
+	<int32_t*4> c_v = {1, 2, 3, 4};
+	l_1 = START(l_5);
+	uintptr_t p, l_2 = ALLOCA(l_1, c_32, 16);
+	l_3 = STORE(l_2, p, c_v);
+	uintptr_t q = ADD(p, c_12);
+	int32_t lane, l_4 = LOAD(l_3, q);
+	l_5 = RETURN(l_4, lane);
+}
+func apart(): int64_t
+{
+	uint64_t c_16 = 16;
+	uintptr_t c_8 = 8;
+	int64_t c_7 = 7;
+	int64_t c_9 = 9;
+	l_1 = START(l_7);
+	uintptr_t p, l_2 = ALLOCA(l_1, c_16, 8);
+	l_3 = STORE(l_2, p, c_7);
+	uintptr_t q = ADD(p, c_8);
+	l_4 = STORE(l_3, q, c_9);
+	int64_t lo, l_5 = LOAD(l_4, p);
+	int64_t hi, l_6 = LOAD(l_5, q);
+	int64_t s = ADD(lo, hi);
+	l_7 = RETURN(l_6, s);
+}
+func main(): int32_t
+{
+	uintptr_t c_fmt = "%lld %d %lld\n";
+	uintptr_t c_printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_overlap = func overlap(): int64_t;
+	uintptr_t c_far = func far(): int32_t;
+	uintptr_t c_apart = func apart(): int64_t;
+	int32_t c_0 = 0;
+	l_1 = START(l_6);
+	int64_t a, l_2 = CALL(l_1, c_overlap);
+	int32_t b, l_3 = CALL(l_2, c_far);
+	int64_t c, l_4 = CALL(l_3, c_apart);
+	int32_t r, l_5 = CALL/4(l_4, c_printf, c_fmt, a, b, c);
+	l_6 = RETURN(l_5, c_0);
+}
+--EXPECT--
+222 4 16

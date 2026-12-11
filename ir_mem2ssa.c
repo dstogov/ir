@@ -591,9 +591,9 @@ static bool ir_mem2ssa_add_split_var(ir_ctx *ctx, ir_mem2ssa_split_layout *layou
 			if (layout->sizes[i]) return 0;
 		}
 		if (offset > 0) {
-			size_t n = IR_MIN(offset, 7);
-
-			for (i = 1; i <= n; i++) {
+			/* sizes[] stores an access only at its first byte, so a field wider
+			 * than 8 bytes can start further back than 7 bytes and still overlap. */
+			for (i = 1; i <= offset; i++) {
 				if (layout->sizes[offset - i] > i) return 0;
 			}
 		}
