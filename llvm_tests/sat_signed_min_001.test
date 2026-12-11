@@ -1,0 +1,43 @@
+--TEST--
+Signed saturating add/sub keeps INT_MIN sign-extended
+--ARGS--
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [10 x i8] c"%d %d %d\0A\00"
+
+declare i32 @printf(ptr, ...)
+declare i8 @llvm.sadd.sat.i8(i8, i8)
+declare i16 @llvm.sadd.sat.i16(i16, i16)
+declare i32 @llvm.sadd.sat.i32(i32, i32)
+declare i8 @llvm.ssub.sat.i8(i8, i8)
+declare i16 @llvm.ssub.sat.i16(i16, i16)
+declare i32 @llvm.ssub.sat.i32(i32, i32)
+
+define i32 @main() {
+  %a8 = call i8 @llvm.sadd.sat.i8(i8 -100, i8 -50)
+  %s8 = call i8 @llvm.ssub.sat.i8(i8 -100, i8 50)
+  %c8 = icmp slt i8 %a8, 0
+  %a16 = call i16 @llvm.sadd.sat.i16(i16 -20000, i16 -20000)
+  %s16 = call i16 @llvm.ssub.sat.i16(i16 -20000, i16 20000)
+  %c16 = icmp slt i16 %a16, 0
+  %a32 = call i32 @llvm.sadd.sat.i32(i32 -2000000000, i32 -2000000000)
+  %s32 = call i32 @llvm.ssub.sat.i32(i32 -2000000000, i32 2000000000)
+  %c32 = icmp slt i32 %a32, 0
+  %zc32 = zext i1 %c32 to i32
+  %za = sext i8 %a8 to i32
+  %zs = sext i8 %s8 to i32
+  %zc = zext i1 %c8 to i32
+  %wa = sext i16 %a16 to i32
+  %ws = sext i16 %s16 to i32
+  %wc = zext i1 %c16 to i32
+  %p = call i32 (ptr, ...) @printf(ptr @fmt, i32 %za, i32 %zs, i32 %zc)
+  %p2 = call i32 (ptr, ...) @printf(ptr @fmt, i32 %wa, i32 %ws, i32 %wc)
+  %p3 = call i32 (ptr, ...) @printf(ptr @fmt, i32 %a32, i32 %s32, i32 %zc32)
+  ret i32 0
+}
+--EXPECT--
+-128 -128 1
+-32768 -32768 1
+-2147483648 -2147483648 1
