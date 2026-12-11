@@ -4673,14 +4673,11 @@ static void ir_emit_cond(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_emit_load(ctx, op1_type, op1_reg, op1);
 	}
 
-	if (IR_IS_TYPE_INT(op1_type)) {
-		if (ir_type_size[op1_type] < 4) {
-			ir_emit_tst_narrow(ctx, op1_type, op1_reg);
-		} else {
-			|	ASM_REG_IMM_OP cmp, op1_type, op1_reg, 0
-		}
-	} else{
-		|	ASM_FP_REG_IMM_OP fcmp, op1_type, op1_reg, 0.0
+	IR_ASSERT(IR_IS_TYPE_INT(op1_type));
+	if (ir_type_size[op1_type] < 4) {
+		ir_emit_tst_narrow(ctx, op1_type, op1_reg);
+	} else {
+		|	ASM_REG_IMM_OP cmp, op1_type, op1_reg, 0
 	}
 
 	if (IR_IS_TYPE_INT(type)) {

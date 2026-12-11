@@ -1306,7 +1306,6 @@ typedef struct _ir_backend_data {
 	bool               float_neg_const;
 	bool               double_abs_const;
 	bool               float_abs_const;
-	bool               double_zero_const;
 	bool               u2d_const;      /* 0, 0x41e00000 */
 	bool               ull2d_const;    /* 0, 0x43e00000 */
 	bool               ull2f_const;    /*    0x5f000000 */
@@ -10146,100 +10145,79 @@ static void ir_emit_cond(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		return;
 	}
 
-	if (IR_IS_TYPE_INT(op1_type)) {
-		if (op1_reg != IR_REG_NONE) {
-			|	ASM_REG_REG_OP test, op1_type, op1_reg, op1_reg
-		} else {
-			ir_mem mem;
-
-			if (ir_rule(ctx, insn->op1) & IR_FUSED) {
-				mem = ir_fuse_load(ctx, def, insn->op1);
-			} else {
-				mem = ir_ref_spill_slot(ctx, insn->op1);
-			}
-
-			|	ASM_MEM_IMM_OP cmp, op1_type, mem, 0
-		}
-		if (IR_IS_TYPE_INT(type)) {
-			IR_ASSERT(op2_reg != IR_REG_NONE || op3_reg != IR_REG_NONE);
-			if (op3_reg != IR_REG_NONE) {
-				if (op3_reg == def_reg) {
-					IR_ASSERT(op2_reg != IR_REG_NONE);
-					|	ASM_REG_REG_OP2 cmovne, type, def_reg, op2_reg
-				} else {
-					if (op2_reg != IR_REG_NONE) {
-						if (def_reg != op2_reg) {
-							if (IR_IS_TYPE_INT(type)) {
-								ir_emit_mov(ctx, type, def_reg, op2_reg);
-							} else {
-								ir_emit_fp_mov(ctx, type, def_reg, op2_reg);
-							}
-						}
-					} else if (IR_IS_CONST_REF(op2) && !IR_IS_SYM_CONST(ctx->ir_base[op2].op)) {
-						/* prevent "xor" and flags clobbering */
-						ir_emit_mov_imm_int(ctx, type, def_reg, ctx->ir_base[op2].val.i64);
-					} else {
-						ir_emit_load_ex(ctx, type, def_reg, op2, def);
-					}
-					|	ASM_REG_REG_OP2 cmove, type, def_reg, op3_reg
-				}
-			} else {
-				IR_ASSERT(op2_reg != IR_REG_NONE && op2_reg != def_reg);
-				if (IR_IS_CONST_REF(op3) && !IR_IS_SYM_CONST(ctx->ir_base[op3].op)) {
-					/* prevent "xor" and flags clobbering */
-					ir_emit_mov_imm_int(ctx, type, def_reg, ctx->ir_base[op3].val.i64);
-				} else {
-					ir_emit_load_ex(ctx, type, def_reg, op3, def);
-				}
-				|	ASM_REG_REG_OP2 cmovne, type, def_reg, op2_reg
-			}
-
-			if (IR_REG_SPILLED(ctx->regs[def][0])) {
-				ir_emit_store(ctx, type, def, def_reg);
-			}
-			return;
-		}
-		|	je >2
+	IR_ASSERT(IR_IS_TYPE_INT(op1_type));
+	if (op1_reg != IR_REG_NONE) {
+		|	ASM_REG_REG_OP test, op1_type, op1_reg, op1_reg
 	} else {
-		if (!data->double_zero_const) {
-			data->double_zero_const = 1;
-			ir_rodata(ctx);
-			|.align 16
-			|->double_zero_const:
-			|.dword 0, 0
-			|.code
+		ir_mem mem;
+
+		if (ir_rule(ctx, insn->op1) & IR_FUSED) {
+			mem = ir_fuse_load(ctx, def, insn->op1);
+		} else {
+			mem = ir_ref_spill_slot(ctx, insn->op1);
 		}
-		|	ASM_FP_REG_TXT_OP ucomis, op1_type, op1_reg, [->double_zero_const]
-		|	jp >1
-		|	je >2
-		|1:
+
+		|	ASM_MEM_IMM_OP cmp, op1_type, mem, 0
 	}
 
-	if (op2_reg != IR_REG_NONE) {
-		if (def_reg != op2_reg) {
-			if (IR_IS_TYPE_INT(type)) {
-				ir_emit_mov(ctx, type, def_reg, op2_reg);
+	if (IR_IS_TYPE_INT(type)) {
+		IR_ASSERT(op2_reg != IR_REG_NONE || op3_reg != IR_REG_NONE);
+		if (op3_reg != IR_REG_NONE) {
+			if (op3_reg == def_reg) {
+				IR_ASSERT(op2_reg != IR_REG_NONE);
+				|	ASM_REG_REG_OP2 cmovne, type, def_reg, op2_reg
 			} else {
+				if (op2_reg != IR_REG_NONE) {
+					if (def_reg != op2_reg) {
+						if (IR_IS_TYPE_INT(type)) {
+							ir_emit_mov(ctx, type, def_reg, op2_reg);
+						} else {
+							ir_emit_fp_mov(ctx, type, def_reg, op2_reg);
+						}
+					}
+				} else if (IR_IS_CONST_REF(op2) && !IR_IS_SYM_CONST(ctx->ir_base[op2].op)) {
+					/* prevent "xor" and flags clobbering */
+					ir_emit_mov_imm_int(ctx, type, def_reg, ctx->ir_base[op2].val.i64);
+				} else {
+					ir_emit_load_ex(ctx, type, def_reg, op2, def);
+				}
+				|	ASM_REG_REG_OP2 cmove, type, def_reg, op3_reg
+			}
+		} else {
+			IR_ASSERT(op2_reg != IR_REG_NONE && op2_reg != def_reg);
+			if (IR_IS_CONST_REF(op3) && !IR_IS_SYM_CONST(ctx->ir_base[op3].op)) {
+				/* prevent "xor" and flags clobbering */
+				ir_emit_mov_imm_int(ctx, type, def_reg, ctx->ir_base[op3].val.i64);
+			} else {
+				ir_emit_load_ex(ctx, type, def_reg, op3, def);
+			}
+			|	ASM_REG_REG_OP2 cmovne, type, def_reg, op2_reg
+		}
+	} else {
+
+		|	je >2
+
+		if (op2_reg != IR_REG_NONE) {
+			if (def_reg != op2_reg) {
 				ir_emit_fp_mov(ctx, type, def_reg, op2_reg);
 			}
+		} else {
+			ir_emit_load_ex(ctx, type, def_reg, op2, def);
 		}
-	} else {
-		ir_emit_load_ex(ctx, type, def_reg, op2, def);
-	}
-	|	jmp >3
-	|2:
-	if (op3_reg != IR_REG_NONE) {
-		if (def_reg != op3_reg) {
-			if (IR_IS_TYPE_INT(type)) {
-				ir_emit_mov(ctx, type, def_reg, op3_reg);
-			} else {
+
+		|	jmp >3
+		|2:
+
+		if (op3_reg != IR_REG_NONE) {
+			if (def_reg != op3_reg) {
 				ir_emit_fp_mov(ctx, type, def_reg, op3_reg);
 			}
+		} else {
+			ir_emit_load_ex(ctx, type, def_reg, op3, def);
 		}
-	} else {
-		ir_emit_load_ex(ctx, type, def_reg, op3, def);
+
+		|3:
 	}
-	|3:
 
 	if (IR_REG_SPILLED(ctx->regs[def][0])) {
 		ir_emit_store(ctx, type, def, def_reg);
@@ -17608,6 +17586,7 @@ static void ir_emit_cond_i64(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		op3_reg_hi = IR_REG_NONE;
 	}
 
+	IR_ASSERT(IR_IS_TYPE_INT(op1_type));
 	if (op1_type == IR_I64 || op1_type == IR_U64) {
 		ir_reg op1_reg_hi, tmp_reg;
 
@@ -17645,7 +17624,7 @@ static void ir_emit_cond_i64(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			|	ASM_REG_MEM_OP or, IR_U32, tmp_reg, mem_hi
 		}
 		|	je >2
-	} else if (IR_IS_TYPE_INT(op1_type)) {
+	} else {
 		if (op1_reg != IR_REG_NONE && IR_REG_SPILLED(op1_reg)) {
 			op1_reg = IR_REG_NUM(op1_reg);
 			ir_emit_load(ctx, op1_type, op1_reg, op1);
@@ -17664,23 +17643,6 @@ static void ir_emit_cond_i64(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 			|	ASM_MEM_IMM_OP cmp, op1_type, mem, 0
 		}
 		|	je >2
-	} else {
-		if (op1_reg != IR_REG_NONE && IR_REG_SPILLED(op1_reg)) {
-			op1_reg = IR_REG_NUM(op1_reg);
-			ir_emit_load(ctx, op1_type, op1_reg, op1);
-		}
-		if (!data->double_zero_const) {
-			data->double_zero_const = 1;
-			ir_rodata(ctx);
-			|.align 16
-			|->double_zero_const:
-			|.dword 0, 0
-			|.code
-		}
-		|	ASM_FP_REG_TXT_OP ucomis, op1_type, op1_reg, [->double_zero_const]
-		|	jp >1
-		|	je >2
-		|1:
 	}
 
 	if (op2_reg != IR_REG_NONE) {
