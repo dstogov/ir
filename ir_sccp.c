@@ -829,7 +829,8 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 					ir_sccp_add_input(ctx, _values, worklist, insn->op2);
 					continue;
 				}
-				if (IR_IS_CONST(insn->op2)) {
+				if (IR_IS_CONST(insn->op2)
+				 && !(IR_IS_CONST_REF(insn->op2) && IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op))) {
 					ir_ref use_case = IR_UNUSED;
 
 					use_list = &ctx->use_lists[i];
