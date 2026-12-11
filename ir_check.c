@@ -956,6 +956,19 @@ bool ir_check(const ir_ctx *ctx)
 					ok = 0;
 				}
 				break;
+			case IR_OVERFLOW:
+				if (insn->op1 <= -ctx->consts_count || insn->op1 >= ctx->insns_count) {
+					break;
+				}
+				/* OVERFLOW reads the CPU flags set by its operand */
+				if (insn->op1 != i - 1
+				 && (ctx->ir_base[insn->op1].op == IR_ADD_OV
+				  || ctx->ir_base[insn->op1].op == IR_SUB_OV
+				  || ctx->ir_base[insn->op1].op == IR_MUL_OV)) {
+					fprintf(stderr, "ir_base[%d] OVERFLOW must directly follow its operand (%d)\n", i, insn->op1);
+					ok = 0;
+				}
+				break;
 		}
 
 		if (ctx->use_lists) {
