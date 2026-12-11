@@ -137,6 +137,30 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 	return IR_BAD_TYPE;
 }
 
+static ir_type llvm2ir_fix_boolean_vector_type(ir_ctx *ctx, ir_type orig_type, LLVMValueRef op)
+{
+	if (IR_IS_TYPE_VECTOR(orig_type) && IR_VECTOR_BASE_TYPE(orig_type) == IR_BOOL) {
+		LLVMTypeRef type = LLVMTypeOf(op);
+
+		if (LLVMGetTypeKind(type) == LLVMVectorTypeKind) {
+			LLVMTypeRef base_type = LLVMGetElementType(type);
+			if (LLVMGetTypeKind(base_type) == LLVMIntegerTypeKind
+			 && LLVMGetIntTypeWidth(base_type) == 1
+			 && LLVMGetValueKind(op) == LLVMInstructionValueKind) {
+				ir_ref ref = ir_addrtab_find(ctx->binding, (uintptr_t)op);
+				ir_type t;
+
+				IR_ASSERT(ref != (ir_ref)IR_INVALID_VAL);
+				t = ctx->ir_base[ref].type;
+				if (IR_IS_TYPE_VECTOR(t) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(t))) {
+					return t;
+				}
+			}
+		}
+	}
+	return orig_type;
+}
+
 static ir_type llvm2ir_unsigned_type(ir_type type)
 {
 	if (IR_IS_TYPE_VECTOR(type)) {
@@ -555,7 +579,34 @@ static ir_ref llvm2ir_cast_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op, LLVMOpco
 
 	src_type = llvm2ir_type(ctx, LLVMTypeOf(op0));
 	dst_type = llvm2ir_type(ctx, LLVMTypeOf(expr));
-	if (IR_IS_TYPE_VECTOR(src_type) || IR_IS_TYPE_VECTOR(dst_type)) {
+	if (IR_IS_TYPE_VECTOR(src_type)) {
+		ir_type mask_type = llvm2ir_fix_boolean_vector_type(ctx, src_type, op0);
+
+		if (mask_type != src_type) {
+			src_type = mask_type;
+			ref = llvm2ir_op(ctx, op0, src_type);
+			if (op == IR_ZEXT) {
+				ref = ir_fold1(ctx, IR_OPT(IR_NEG, src_type), ref);
+			}
+			if (src_type == dst_type) {
+				ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
+				return ref;
+			} else if (IR_IS_TYPE_VECTOR(dst_type)) {
+				if (IR_VECTOR_BASE_TYPE(src_type) == IR_VECTOR_BASE_TYPE(dst_type)) {
+					op = IR_BITCAST;
+				} else if (IR_VECTOR_BASE_TYPE(src_type) > IR_VECTOR_BASE_TYPE(dst_type)) {
+					op = IR_TRUNC;
+				} else if (IR_VECTOR_BASE_TYPE(src_type) < IR_VECTOR_BASE_TYPE(dst_type)) {
+					op = IR_SEXT;
+				}
+			} else if (ir_get_type_size(src_type) == ir_get_type_size(dst_type)) {
+				op = IR_BITCAST;
+			}
+			ref = ir_fold1(ctx, IR_OPT(op, dst_type), ref);
+			ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
+			return ref;
+		}
+	} else if (IR_IS_TYPE_VECTOR(dst_type)) {
 		/* pass */
 	} else if (op == IR_TRUNC && dst_type == IR_BOOL && !llvm2ir_trunc_has_nuw(expr)) {
 		/* Truncation to i1 keeps the lowest bit (2 becomes false), but TRUNC or BITCAST to BOOL would keep the whole byte */
@@ -608,14 +659,12 @@ static ir_ref llvm2ir_icmp_op(ir_ctx *ctx, LLVMValueRef expr)
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	ir_type res_type = IR_BOOL;
 	ir_ref ref;
 	ir_op op;
 
 	if (IR_IS_TYPE_VECTOR(type)) {
-		fprintf(stderr, "Unsupported LLVM vector comparison\n");
-		IR_ASSERT(0);
-		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
-		return 0;
+		res_type = type;
 	}
 
 	switch (LLVMGetICmpPredicate(expr)) {
@@ -631,7 +680,7 @@ static ir_ref llvm2ir_icmp_op(ir_ctx *ctx, LLVMValueRef expr)
 		case LLVMIntSLE: op = IR_LE;  break;
 		default: IR_ASSERT(0); return 0;
 	}
-	ref = ir_fold2(ctx, IR_OPT(op, IR_BOOL), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
+	ref = ir_fold2(ctx, IR_OPT(op, res_type), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
 }
@@ -641,15 +690,21 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 	LLVMValueRef op0 = LLVMGetOperand(expr, 0);
 	LLVMValueRef op1 = LLVMGetOperand(expr, 1);
 	ir_type type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+	ir_type res_type = IR_BOOL;
 	ir_ref ref;
 	ir_op op;
 	LLVMRealPredicate predicate = LLVMGetFCmpPredicate(expr);
 
 	if (IR_IS_TYPE_VECTOR(type)) {
-		fprintf(stderr, "Unsupported LLVM vector comparison\n");
-		IR_ASSERT(0);
-		ctx->status = IR_ERROR_LLVM_UNSUPPORTED;
-		return 0;
+		ir_type base_type = IR_VECTOR_BASE_TYPE(type);
+
+		if (base_type == IR_DOUBLE) {
+			base_type = IR_I64;
+		} else {
+			IR_ASSERT(base_type == IR_FLOAT);
+			base_type = IR_I32;
+		}
+		res_type = IR_MAKE_VECTOR_TYPE(base_type, IR_VECTOR_LENGTH(type));
 	}
 
 	/* IR EQ is ordered and IR NE is unordered, so neither matches UEQ or ONE:
@@ -658,10 +713,10 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 		ir_ref left = llvm2ir_op(ctx, op0, type);
 		ir_ref right = llvm2ir_op(ctx, op1, type);
 		ir_ref comparison = ir_fold2(ctx,
-			IR_OPT(predicate == LLVMRealUEQ ? IR_EQ : IR_NE, IR_BOOL), left, right);
+			IR_OPT(predicate == LLVMRealUEQ ? IR_EQ : IR_NE, res_type), left, right);
 		ir_ref order = ir_fold2(ctx,
-			IR_OPT(predicate == LLVMRealUEQ ? IR_UNORDERED : IR_ORDERED, IR_BOOL), left, right);
-		ref = ir_fold2(ctx, IR_OPT(predicate == LLVMRealUEQ ? IR_OR : IR_AND, IR_BOOL),
+			IR_OPT(predicate == LLVMRealUEQ ? IR_UNORDERED : IR_ORDERED, res_type), left, right);
+		ref = ir_fold2(ctx, IR_OPT(predicate == LLVMRealUEQ ? IR_OR : IR_AND, res_type),
 			order, comparison);
 		ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 		return ref;
@@ -681,12 +736,21 @@ static ir_ref llvm2ir_fcmp_op(ir_ctx *ctx, LLVMValueRef expr)
 		case LLVMRealORD: op = IR_ORDERED;   break;
 		case LLVMRealPredicateFalse:
 		case LLVMRealPredicateTrue:
-			ref = predicate == LLVMRealPredicateTrue ? IR_TRUE : IR_FALSE;
+			if (IR_IS_TYPE_VECTOR(type)) {
+				ir_type base_type = IR_VECTOR_BASE_TYPE(res_type);
+				ir_val val;
+
+				val.i64 = predicate == LLVMRealPredicateTrue ? -1 : 0;
+				ref = ir_const(ctx, val, base_type);
+				ref = ir_fold1(ctx, IR_OPT(IR_SPLAT, res_type), ref);
+			} else {
+				ref = predicate == LLVMRealPredicateTrue ? IR_TRUE : IR_FALSE;
+			}
 			ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 			return ref;
 		default: IR_ASSERT(0); return 0;
 	}
-	ref = ir_fold2(ctx, IR_OPT(op, IR_BOOL), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
+	ref = ir_fold2(ctx, IR_OPT(op, res_type), llvm2ir_op(ctx, op0, type), llvm2ir_op(ctx, op1, type));
 	ir_addrtab_set(ctx->binding, (uintptr_t)expr, ref);
 	return ref;
 }
