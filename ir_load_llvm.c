@@ -1071,7 +1071,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 					default: IR_ASSERT(0);
 				}
 			}
-			limit = ir_const(ctx, val, type);
+			limit = llvm2ir_int_const(ctx, val.u64, type);
 		} else if (IR_IS_CONST_REF(op1)) {
 			IR_ASSERT(ctx->ir_base[op1].type == type);
 			if (ctx->ir_base[op1].val.i64 >= 0) {
@@ -1093,7 +1093,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 					default: IR_ASSERT(0);
 				}
 			}
-			limit = ir_const(ctx, val, type);
+			limit = llvm2ir_int_const(ctx, val.u64, type);
 		} else {
 			ref = ir_SHR(type, op0, ir_const_u8(ctx, ir_type_size[type] * 8 - 1));
 			switch (ir_type_size[type]) {
@@ -1157,7 +1157,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 					default: IR_ASSERT(0);
 				}
 			}
-			limit = ir_const(ctx, val, type);
+			limit = llvm2ir_int_const(ctx, val.u64, type);
 		} else if (IR_IS_CONST_REF(op1)) {
 			IR_ASSERT(ctx->ir_base[op1].type == type);
 			if (ctx->ir_base[op1].val.i64 >= 0) {
@@ -1179,7 +1179,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 					default: IR_ASSERT(0);
 				}
 			}
-			limit = ir_const(ctx, val, type);
+			limit = llvm2ir_int_const(ctx, val.u64, type);
 		} else {
 			ref = ir_SHR(type, op0, ir_const_u8(ctx, ir_type_size[type] * 8 - 1));
 			switch (ir_type_size[type]) {
