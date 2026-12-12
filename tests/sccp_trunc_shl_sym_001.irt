@@ -1,0 +1,27 @@
+--TEST--
+SCCP: TRUNC is not pushed through SHL by a symbolic constant
+--ARGS--
+--save -O2
+--CODE--
+{
+	uintptr_t c_1 = sym(foo);
+	l_1 = START(l_2);
+	int32_t y = PARAM(l_1, "y", 1);
+	int64_t x = SEXT(y);
+	int64_t s = SHL(x, c_1);
+	int32_t r = TRUNC(s);
+	l_2 = RETURN(l_1, r);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uintptr_t c_4 = sym(foo);
+	l_1 = START(l_6);
+	int32_t d_2 = PARAM(l_1, "y", 1);
+	int64_t d_3 = SEXT(d_2);
+	int64_t d_4 = SHL(d_3, c_4);
+	int32_t d_5 = TRUNC(d_4);
+	l_6 = RETURN(l_1, d_5);
+}
