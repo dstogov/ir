@@ -389,8 +389,16 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_VA_ARG:
 		case IR_IJMP:
 		case IR_IGOTO:
-		case IR_EXITCALL:
 			return ir_check_is_addr(input_type) ? NULL : "an address";
+		case IR_EXITCALL:
+			if (!ir_check_is_addr(input_type)
+			 || !IR_IS_CONST_REF(input)
+			 || (ctx->ir_base[input].op != IR_FUNC
+			  && ctx->ir_base[input].op != IR_FUNC_ADDR
+			  && ctx->ir_base[input].op != IR_ADDR)) {
+				return "a constant function or address";
+			}
+			return NULL;
 		case IR_GUARD:
 		case IR_GUARD_NOT:
 			if (j == 3) {
@@ -672,6 +680,15 @@ bool ir_check(const ir_ctx *ctx)
 				}
 			} else {
 				IR_ASSERT((flags & IR_OP_FLAG_MEM_MASK) == IR_OP_FLAG_MEM_CALL);
+				if (insn->op == IR_EXITCALL) {
+					if (insn->type == IR_VOID || !IR_IS_TYPE_INT(insn->type)) {
+						fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
+						ok = 0;
+					} else if (ir_type_size[insn->type] > sizeof(void*)) {
+						fprintf(stderr, "ir_base[%d].type size must fit into a %d-bit integer (instruction %s)\n", i, (int)sizeof(void*) * 8, ir_op_name[insn->op]);
+						ok = 0;
+					}
+				}
 			}
 		} else if (flags & IR_OP_FLAG_CONTROL) {
 			if (insn->type != IR_VOID) {

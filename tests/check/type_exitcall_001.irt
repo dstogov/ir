@@ -1,0 +1,18 @@
+--TEST--
+EXITCALL result must be integer
+--CODE--
+{
+	uintptr_t c_1 = func *0x1234(uintptr_t): int32_t;
+	l_1 = START(l_5);
+	l_2 = EXITCALL(l_1, c_1);
+	double d_3, l_3 = EXITCALL(l_2, c_1);
+	uintptr_t d_4, l_4 = EXITCALL(l_3, c_1);
+	l_5 = RETURN(l_4, d_4);
+}
+--EXPECT--
+ir_base[2].type must be integer (instruction EXITCALL)
+ir_base[3].type must be integer (instruction EXITCALL)
+ERROR: IR check failed
+ERROR: function compilation failed at line 9
+
+exit code = 2
