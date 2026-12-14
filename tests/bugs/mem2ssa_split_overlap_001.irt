@@ -1,0 +1,25 @@
+--TEST--
+MEM2SSA: don't split an alloca field that overlaps a wider access
+--ARGS--
+--save-ir-after-mem2ssa
+--CODE--
+func test(v4i32): i32
+{
+	l_1 = START(l_4);
+	v_2 = PARAM(l_1, "v", 1);
+	d_3 = ALLOCA(l_1, 16);
+	l_5 = STORE(d_3, d_3, v_2);
+	d_6 = ADD(d_3, 8);
+	i_7, l_8 = LOAD(l_5, d_6);
+	l_4 = RETURN(l_8, i_7);
+}
+--EXPECT--
+{
+	l_1 = START(l_4);
+	v_2 = PARAM(l_1, "v", 1);
+	d_3 = ALLOCA(l_1, 16);
+	l_5 = STORE(d_3, d_3, v_2);
+	d_6 = ADD(d_3, 8);
+	i_7, l_8 = LOAD(l_5, d_6);
+	l_4 = RETURN(l_8, i_7);
+}

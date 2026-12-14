@@ -494,6 +494,7 @@ create_phi:
 typedef struct {
 	uint32_t size;
 	uint32_t count;
+	uint8_t  max_element_size;
 	uint8_t  sizes[IR_MAX_SPLIT_SIZE + 1];
 } ir_mem2ssa_split_layout;
 
@@ -561,6 +562,7 @@ try_split:
 			if (size > IR_MAX_SPLIT_SIZE) return IR_CANNOT_CONVERT;
 			split_layout->size = (uint32_t)size;
 			split_layout->count = 0;
+			split_layout->max_element_size = 0;
 			return ir_mem2ssa_may_split_alloca(ctx, split_layout, var, next);
 		}
 		p++;
@@ -579,6 +581,7 @@ static bool ir_mem2ssa_add_split_var(ir_ctx *ctx, ir_mem2ssa_split_layout *layou
 	if (offset + size > layout->size) {
 		return 0;
 	} else if (!layout->count) {
+		layout->max_element_size = 0;
 		memset(layout->sizes, 0, layout->size);
 	} else if (layout->sizes[offset]) {
 		/* check for the same size */
@@ -591,9 +594,10 @@ static bool ir_mem2ssa_add_split_var(ir_ctx *ctx, ir_mem2ssa_split_layout *layou
 			if (layout->sizes[i]) return 0;
 		}
 		if (offset > 0) {
-			/* sizes[] stores an access only at its first byte, so a field wider
-			 * than 8 bytes can start further back than 7 bytes and still overlap. */
-			for (i = 1; i <= offset; i++) {
+			const size_t n = IR_MIN(offset, (size_t)(layout->max_element_size - 1));
+			/* sizes[] stores an access only at its first byte, so an overlapping
+			 * preceding access can start up to (max_element_size - 1) bytes earlier. */
+			for (i = 1; i <= n; i++) {
 				if (layout->sizes[offset - i] > i) return 0;
 			}
 		}
@@ -601,7 +605,9 @@ static bool ir_mem2ssa_add_split_var(ir_ctx *ctx, ir_mem2ssa_split_layout *layou
 
 	layout->count++;
 	layout->sizes[offset] = (uint8_t)size;
-
+	if (size > layout->max_element_size) {
+		layout->max_element_size = (uint8_t)size;
+	}
 	return 1;
 }
 
