@@ -1118,55 +1118,25 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 			IR_ASSERT(ctx->ir_base[op0].type == type);
 			if (ctx->ir_base[op0].val.i64 >= 0) {
 				// positive_x + MIN -> y, positive_x + MAX = MAX
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x7f; break;
-					case 2: val.u64 = 0x7fff; break;
-					case 4: val.u64 = 0x7fffffff; break;
-					case 8: val.u64 = 0x7fffffffffffffff; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) >> (64 - ir_type_size[type] * 8 + 1);
 			} else {
 				// negative_x + MIN -> MIN, negative_x + MAX = y
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x80; break;
-					case 2: val.u64 = 0x8000; break;
-					case 4: val.u64 = 0x80000000; break;
-					case 8: val.u64 = 0x8000000000000000; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) << (ir_type_size[type] * 8 - 1);
 			}
 			limit = ir_const(ctx, val, type);
 		} else if (IR_IS_CONST_REF(op1)) {
 			IR_ASSERT(ctx->ir_base[op1].type == type);
 			if (ctx->ir_base[op1].val.i64 >= 0) {
 				// MIN + positive_x -> y, MAX + positive_x = MAX
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x7f; break;
-					case 2: val.u64 = 0x7fff; break;
-					case 4: val.u64 = 0x7fffffff; break;
-					case 8: val.u64 = 0x7fffffffffffffff; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) >> (64 - ir_type_size[type] * 8 + 1);
 			} else {
 				// MIN + negative_x -> MIN, MAX + negative_x = y
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x80; break;
-					case 2: val.u64 = 0x8000; break;
-					case 4: val.u64 = 0x80000000; break;
-					case 8: val.u64 = 0x8000000000000000; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) << (ir_type_size[type] * 8 - 1);
 			}
 			limit = ir_const(ctx, val, type);
 		} else {
 			ref = ir_SHR(type, op0, ir_const_u8(ctx, ir_type_size[type] * 8 - 1));
-			switch (ir_type_size[type]) {
-				case 1: val.u64 = 0x7f; break;
-				case 2: val.u64 = 0x7fff; break;
-				case 4: val.u64 = 0x7fffffff; break;
-				case 8: val.u64 = 0x7fffffffffffffff; break;
-				default: IR_ASSERT(0);
-			}
+			val.u64 = ((uint64_t)-1) >> (64 - ir_type_size[type] * 8 + 1);
 			limit = ir_ADD(type, ref, ir_const(ctx, val, type));
 		}
 		ref = ir_fold2(ctx, IR_OPT(IR_ADD_OV, type), op0, op1);
@@ -1182,13 +1152,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		type = llvm2ir_unsigned_type(type);
 		ref = llvm2ir_binary_expr(ctx, IR_ADD_OV, type, insn);
 		overflow = ir_OVERFLOW(ref);
-		switch (ir_type_size[type]) {
-			case 1: val.u64 = 0xff; break;
-			case 2: val.u64 = 0xffff; break;
-			case 4: val.u64 = 0xffffffff; break;
-			case 8: val.u64 = 0xffffffffffffffff; break;
-			default: IR_ASSERT(0);
-		}
+		val.u64 = ((uint64_t)-1) >> (64 - ir_type_size[type] * 8);
 		return ir_COND(type, overflow, ir_const(ctx, val, type), ref);
 	} else if (STR_START(name, name_len, "llvm.ssub.sat.")) {
 		ir_ref ref, overflow, op0, op1, limit;
@@ -1204,55 +1168,25 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 			IR_ASSERT(ctx->ir_base[op0].type == type);
 			if (ctx->ir_base[op0].val.i64 >= 0) {
 				// positive_x - MIN -> MAX, positive_x - MAX = y
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x7f; break;
-					case 2: val.u64 = 0x7fff; break;
-					case 4: val.u64 = 0x7fffffff; break;
-					case 8: val.u64 = 0x7fffffffffffffff; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) >> (64 - ir_type_size[type] * 8 + 1);
 			} else {
 				// negative_x - MIN -> y, negative_x - MAX = MIN
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x80; break;
-					case 2: val.u64 = 0x8000; break;
-					case 4: val.u64 = 0x80000000; break;
-					case 8: val.u64 = 0x8000000000000000; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) << (ir_type_size[type] * 8 - 1);
 			}
 			limit = ir_const(ctx, val, type);
 		} else if (IR_IS_CONST_REF(op1)) {
 			IR_ASSERT(ctx->ir_base[op1].type == type);
 			if (ctx->ir_base[op1].val.i64 >= 0) {
 				// MIN - positive_x -> MIN, MAX - positive_x = y
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x80; break;
-					case 2: val.u64 = 0x8000; break;
-					case 4: val.u64 = 0x80000000; break;
-					case 8: val.u64 = 0x8000000000000000; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) << (ir_type_size[type] * 8 - 1);
 			} else {
 				// MIN - negative_x -> y, MAX - negative_x = MAX
-				switch (ir_type_size[type]) {
-					case 1: val.u64 = 0x7f; break;
-					case 2: val.u64 = 0x7fff; break;
-					case 4: val.u64 = 0x7fffffff; break;
-					case 8: val.u64 = 0x7fffffffffffffff; break;
-					default: IR_ASSERT(0);
-				}
+				val.u64 = ((uint64_t)-1) >> (64 - ir_type_size[type] * 8 + 1);
 			}
 			limit = ir_const(ctx, val, type);
 		} else {
 			ref = ir_SHR(type, op0, ir_const_u8(ctx, ir_type_size[type] * 8 - 1));
-			switch (ir_type_size[type]) {
-				case 1: val.u64 = 0x7f; break;
-				case 2: val.u64 = 0x7fff; break;
-				case 4: val.u64 = 0x7fffffff; break;
-				case 8: val.u64 = 0x7fffffffffffffff; break;
-				default: IR_ASSERT(0);
-			}
+			val.u64 = ((uint64_t)-1) >> (64 - ir_type_size[type] * 8 + 1);
 			limit = ir_ADD(type, ref, ir_const(ctx, val, type));
 		}
 		ref = ir_fold2(ctx, IR_OPT(IR_SUB_OV, type), op0, op1);
