@@ -1501,6 +1501,7 @@ struct _ir_call_conv_dsc {
 	bool          sysv_varargs: 1;            /* Use SysV varargs ABI */
 	bool          shadow_param_regs: 1;       /* registers for INT and FP parametrs shadow each other */
 	                                          /* (WIN64: 1-st arg is passed in %rcx/%xmm0, 2-nd in %rdx/%xmm1) */
+	bool          preserve_16byte_fp_regs: 1; /* save/restore 16-byte SIMD registera in prologue/epilogue */
 	uint8_t       shadow_store_size;          /* reserved stack space to keep arguemnts passed in registers (WIN64) */
 	uint8_t       int_param_regs_count;       /* number of registers for INT parameters */
 	uint8_t       fp_param_regs_count;        /* number of registers for FP parameters */

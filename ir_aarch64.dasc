@@ -309,6 +309,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_sysv = {
 	0,           /* pass_struct_by_val      */
 	1,           /* sysv_varargs            */
 	0,           /* shadow_param_regs       */
+	0,           /* preserve_16byte_fp_regs */
 	0,           /* shadow_store_size       */
 	8,           /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
@@ -333,6 +334,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_darwin = {
 	0,           /* pass_struct_by_val      */
 	0,           /* sysv_varargs            */
 	0,           /* shadow_param_regs       */
+	0,           /* preserve_16byte_fp_regs */
 	0,           /* shadow_store_size       */
 	8,           /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
@@ -357,6 +359,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_preserve_none = {
 	0,           /* pass_struct_by_val      */
 	1,           /* sysv_varargs            */
 	0,           /* shadow_param_regs       */
+	0,           /* preserve_16byte_fp_regs */
 	0,           /* shadow_store_size       */
 	23,          /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
