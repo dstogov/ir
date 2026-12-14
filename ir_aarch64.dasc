@@ -298,6 +298,12 @@ const ir_regset ir_scratch_regset[] = {
 	IR_REGSET_SCRATCH_AARCH64,
 };
 
+/* Only low 8 bytes of V8-V15 are preserved across CALLs */
+const ir_regset ir_scratch_simd_regset[] = {
+	IR_REGSET_FP,
+	IR_REGSET_FP,
+};
+
 const ir_call_conv_dsc ir_call_conv_aarch64_sysv = {
 	0,           /* cleanup_stack_by_callee */
 	0,           /* pass_struct_by_val      */

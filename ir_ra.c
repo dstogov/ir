@@ -3340,7 +3340,7 @@ static ir_reg ir_try_allocate_free_reg(ir_ctx *ctx, ir_live_interval *ival, ir_l
 		reg = other->reg;
 		IR_ASSERT(reg >= 0);
 		if (reg >= IR_REG_NUM) {
-			available = IR_REGSET_DIFFERENCE(available, ir_scratch_regset[reg - IR_REG_NUM]);
+			available = IR_REGSET_DIFFERENCE(available, ir_get_scratch_regset(ival->type, reg - IR_REG_NUM));
 		} else {
 			IR_REGSET_EXCL(available, reg);
 		}
@@ -3370,7 +3370,8 @@ static ir_reg ir_try_allocate_free_reg(ir_ctx *ctx, ir_live_interval *ival, ir_l
 				reg = other->reg;
 				IR_ASSERT(reg >= 0);
 				if (reg >= IR_REG_NUM) {
-					ir_regset regset = IR_REGSET_INTERSECTION(available, ir_scratch_regset[reg - IR_REG_NUM]);
+					ir_regset regset = IR_REGSET_INTERSECTION(available,
+						ir_get_scratch_regset(ival->type, reg - IR_REG_NUM));
 					overlapped = IR_REGSET_UNION(overlapped, regset);
 					IR_REGSET_FOREACH(regset, reg) {
 						if (next < freeUntilPos[reg]) {
@@ -3698,7 +3699,7 @@ static ir_reg ir_allocate_blocked_reg(ir_ctx *ctx, ir_live_interval *ival, ir_li
 		reg = other->reg;
 		IR_ASSERT(reg >= 0);
 		if (reg >= IR_REG_NUM) {
-			ir_regset regset = IR_REGSET_INTERSECTION(available, ir_scratch_regset[reg - IR_REG_NUM]);
+			ir_regset regset = IR_REGSET_INTERSECTION(available, ir_get_scratch_regset(ival->type, reg - IR_REG_NUM));
 			IR_REGSET_FOREACH(regset, reg) {
 				blockPos[reg] = nextUsePos[reg] = 0;
 			} IR_REGSET_FOREACH_END();
@@ -3743,7 +3744,7 @@ static ir_reg ir_allocate_blocked_reg(ir_ctx *ctx, ir_live_interval *ival, ir_li
 			ir_live_pos overlap = ir_ivals_overlap(&ival->range, other->current_range);
 
 			if (overlap) {
-				ir_regset regset = IR_REGSET_INTERSECTION(available, ir_scratch_regset[reg - IR_REG_NUM]);
+				ir_regset regset = IR_REGSET_INTERSECTION(available, ir_get_scratch_regset(ival->type, reg - IR_REG_NUM));
 				IR_REGSET_FOREACH(regset, reg) {
 					if (overlap < blockPos[reg]) {
 						blockPos[reg] = overlap;

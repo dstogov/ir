@@ -1249,6 +1249,19 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 				}
 			}
 
+
+#if defined(IR_TARGET_AARCH64)
+			if (insn->op == IR_CALL) {
+				/* Only low 8 bytes of V8-V15 are preserved across CALLs. Evict clobbered SIMD registers. */
+				IR_REGSET_FOREACH(IR_REGSET_INTERSECTION(data.allocated, IR_REGSET_FP), reg) {
+					ir_type type = ctx->ir_base[data.state[reg].def].type;
+					if (IR_IS_TYPE_VECTOR(type) && IR_VECTOR_SIZE(type) > 8) {
+						_evict_reg(ctx, &data, reg);
+					}
+				} IR_REGSET_FOREACH_END();
+			}
+#endif
+
 			/* allocate temporary registers */
 			for (j = 0; j < data.tmp_num; j++) {
 				ir_regset used = data.fixed;

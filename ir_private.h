@@ -1520,6 +1520,24 @@ struct _ir_call_conv_dsc {
 };
 
 extern const ir_regset ir_scratch_regset[];
+
+# if defined(IR_TARGET_AARCH64)
+extern const ir_regset ir_scratch_simd_regset[];
+
+IR_ALWAYS_INLINE ir_regset ir_get_scratch_regset(ir_type type, int num)
+{
+	if (!IR_IS_TYPE_VECTOR(type) || IR_VECTOR_SIZE(type) <= 8) {
+		return ir_scratch_regset[num];
+	} else {
+		return ir_scratch_simd_regset[num];
+	}
+}
+# else
+IR_ALWAYS_INLINE ir_regset ir_get_scratch_regset(ir_type type, int num)
+{
+	return ir_scratch_regset[num];
+}
+# endif
 #endif
 
 typedef struct _ir_call_conv_dsc ir_call_conv_dsc;
