@@ -7179,7 +7179,9 @@ static void ir_emit_prologue(ir_ctx *ctx)
 		}
 		if (cc && cc->preserve_16byte_fp_regs) {
 			if (ctx->flags & IR_USE_FRAME_POINTER) {
-				offset = IR_ALIGNED_SIZE(offset - sizeof(void*) * 2, 16) + sizeof(void*) * 2;
+				offset = -offset;
+				offset = IR_ALIGNED_SIZE(offset + sizeof(void*) * 2, 16) - sizeof(void*) * 2;
+				offset = -offset;
 			} else {
 				offset = ctx->stack_frame_size + ctx->call_stack_size - offset;
 				offset = IR_ALIGNED_SIZE(offset + sizeof(void*), 16) - sizeof(void*);
@@ -7298,7 +7300,9 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 		}
 		if (cc && cc->preserve_16byte_fp_regs) {
 			if (ctx->flags & IR_USE_FRAME_POINTER) {
-				offset = IR_ALIGNED_SIZE(offset - sizeof(void*) * 2, 16) + sizeof(void*) * 2;
+				offset = -offset;
+				offset = IR_ALIGNED_SIZE(offset + sizeof(void*) * 2, 16) - sizeof(void*) * 2;
+				offset = -offset;
 			} else {
 				offset = ctx->stack_frame_size + ctx->call_stack_size - offset;
 				offset = IR_ALIGNED_SIZE(offset + sizeof(void*), 16) - sizeof(void*);
@@ -7315,7 +7319,7 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 				}
 			}
 		} else {
-			for (i = IR_REG_FP_FIRST; i <= IR_REG_FP_FIRST; i++) {
+			for (i = IR_REG_FP_FIRST; i <= IR_REG_FP_LAST; i++) {
 				if (IR_REGSET_IN(used_preserved_regs, i)) {
 					offset -= sizeof(void*);
 					if (ctx->mflags & IR_X86_AVX) {
