@@ -22,8 +22,8 @@ CASE_VAL values of a SWITCH must be different
 	l_15 = RETURN(l_14, d_2);
 }
 --EXPECT--
-ir_base[3].op (SWITCH) successors ir_base[6] and ir_base[8] must have different CASE_VAL values
-ir_base[3].op (SWITCH) successors ir_base[6] and ir_base[10] must have different CASE_VAL values
+ir_base[3].op (SWITCH) successors ir_base[6] (CASE_VAL) and ir_base[8] (CASE_VAL) must not both match 2
+ir_base[3].op (SWITCH) successors ir_base[6] (CASE_VAL) and ir_base[10] (CASE_VAL) must not both match 2
 ERROR: IR check failed
 ERROR: function compilation failed at line 21
 

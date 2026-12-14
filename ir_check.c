@@ -440,6 +440,75 @@ static bool ir_check_input(const ir_ctx *ctx, ir_ref i, const ir_insn *insn, int
 	return 1;
 }
 
+typedef struct _ir_check_case {
+	uint64_t min;
+	uint64_t max;
+	ir_ref   ref;
+} ir_check_case;
+
+static int ir_check_case_cmp(const void *a, const void *b)
+{
+	const ir_check_case *c1 = a, *c2 = b;
+
+	if (c1->min != c2->min) {
+		return c1->min < c2->min ? -1 : 1;
+	}
+	return c1->ref - c2->ref;
+}
+
+/* Invalid case values are reported by ir_check_input() */
+static bool ir_check_case_key(const ir_ctx *ctx, ir_ref ref, uint64_t *key)
+{
+	const ir_insn *val = &ctx->ir_base[ref];
+
+	if (!IR_IS_CONST_REF(ref) || -ref >= ctx->consts_count || !IR_IS_TYPE_INT(val->op)) {
+		return 0;
+	}
+	/* flipping the sign bit lets an unsigned comparison order signed values */
+	*key = IR_IS_TYPE_SIGNED(val->type) ? val->val.u64 ^ 0x8000000000000000 : val->val.u64;
+	return 1;
+}
+
+static bool ir_check_switch_cases(const ir_ctx *ctx, ir_ref ref, const ir_use_list *use_list)
+{
+	ir_check_case *cases = ir_mem_malloc(use_list->count * sizeof(ir_check_case));
+	ir_check_case *c, *furthest;
+	ir_ref *p, n, count = 0;
+	bool ok = 1;
+
+	for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
+		const ir_insn *insn = &ctx->ir_base[*p];
+
+		c = &cases[count];
+		/* an empty range matches nothing */
+		if ((insn->op == IR_CASE_VAL || insn->op == IR_CASE_RANGE)
+		 && ir_check_case_key(ctx, insn->op2, &c->min)
+		 && ir_check_case_key(ctx, insn->op == IR_CASE_RANGE ? insn->op3 : insn->op2, &c->max)
+		 && c->min <= c->max) {
+			c->ref = *p;
+			count++;
+		}
+	}
+
+	qsort(cases, count, sizeof(ir_check_case), ir_check_case_cmp);
+	for (c = cases + 1, furthest = cases; c < cases + count; c++) {
+		if (c->min <= furthest->max) {
+			fprintf(stderr, "ir_base[%d].op (SWITCH) successors ir_base[%d] (%s) and ir_base[%d] (%s) must not both match ",
+				ref, furthest->ref, ir_op_name[ctx->ir_base[furthest->ref].op], c->ref, ir_op_name[ctx->ir_base[c->ref].op]);
+			/* sorted by min, so the lower bound of c lies in both cases */
+			ir_print_const(ctx, &ctx->ir_base[ctx->ir_base[c->ref].op2], stderr, 0);
+			fprintf(stderr, "\n");
+			ok = 0;
+		}
+		if (c->max > furthest->max) {
+			furthest = c;
+		}
+	}
+
+	ir_mem_free(cases);
+	return ok;
+}
+
 static bool ir_check_terminators(const ir_ctx *ctx)
 {
 	ir_ref ref, count = 0;
@@ -961,7 +1030,6 @@ bool ir_check(const ir_ctx *ctx)
 		if (ctx->use_lists) {
 			ir_use_list *use_list = &ctx->use_lists[i];
 			ir_ref count, n = use_list->count;
-			ir_hashtab case_vals;
 
 			for (p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
 				use = *p;
@@ -980,28 +1048,20 @@ bool ir_check(const ir_ctx *ctx)
 							ok = 0;
 						}
 						count = 0;
-						ir_hashtab_init(&case_vals, IR_MAX(use_list->count, 1));
 						for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
 							ir_op succ = ctx->ir_base[*p].op;
 
-							if (succ == IR_CASE_VAL) {
-								/* equal constants share the same reference */
-								ir_ref val = ctx->ir_base[*p].op2;
-
-								if (!ir_hashtab_add(&case_vals, val, *p)) {
-									fprintf(stderr, "ir_base[%d].op (SWITCH) successors ir_base[%d] and ir_base[%d] must have different CASE_VAL values\n",
-										i, ir_hashtab_find(&case_vals, val), *p);
-									ok = 0;
-								}
-							} else if (succ == IR_CASE_DEFAULT) {
+							if (succ == IR_CASE_DEFAULT) {
 								count++;
-							} else if (succ != IR_CASE_RANGE) {
+							} else if (succ != IR_CASE_VAL && succ != IR_CASE_RANGE) {
 								fprintf(stderr, "ir_base[%d].op (SWITCH) successor ir_base[%d] (%s) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT\n",
 									i, *p, ir_op_name[succ]);
 								ok = 0;
 							}
 						}
-						ir_hashtab_free(&case_vals);
+						if (use_list->count > 1 && !ir_check_switch_cases(ctx, i, use_list)) {
+							ok = 0;
+						}
 						if (count > 1) {
 							fprintf(stderr, "ir_base[%d].op (SWITCH) must have at most 1 CASE_DEFAULT (%d)\n", i, count);
 							ok = 0;
