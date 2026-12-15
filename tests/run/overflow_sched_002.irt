@@ -1,0 +1,60 @@
+--TEST--
+OVERFLOW used by an IF and a STORE, built after a compare
+--ARGS--
+-O1 --run
+-O2 --run
+-O2 -fno-inline --run
+-O2 -fno-inline -fno-mem2ssa --run
+--CODE--
+func g1(int32_t, int32_t, uintptr_t): int32_t
+{
+	int32_t c_0 = 0;
+	int32_t c_7 = 7;
+	uintptr_t c_1 = 1;
+	l_1 = START(l_8);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
+	uintptr_t p = PARAM(l_1, "p", 3);
+	int32_t s = ADD_OV(x, y);
+	bool e = EQ(x, c_0);
+	l_2 = STORE(l_1, p, e);
+	bool o = OVERFLOW(s);
+	uintptr_t p1 = ADD(p, c_1);
+	l_3 = STORE(l_2, p1, o);
+	l_4 = IF(l_3, o);
+	l_5 = IF_TRUE(l_4);
+	l_6 = RETURN(l_5, c_7);
+	l_7 = IF_FALSE(l_4);
+	l_8 = RETURN(l_7, s, l_6);
+}
+func main(): int32_t
+{
+	uintptr_t c_f = func g1(int32_t, int32_t, uintptr_t): int32_t;
+	uintptr_t c_p = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_fmt = "%d %d %d\n";
+	uintptr_t c_size = 16;
+	uintptr_t c_one = 1;
+	int32_t c_max = 2147483647;
+	int32_t c_1 = 1;
+	int32_t c_0 = 0;
+	int32_t c_5 = 5;
+	l_1 = START(l_11);
+	uintptr_t buf, l_2 = ALLOCA(l_1, c_size, 16);
+	uintptr_t b1 = ADD(buf, c_one);
+	int32_t r, l_3 = CALL/3(l_2, c_f, c_max, c_1, buf);
+	bool e, l_4 = LOAD(l_3, buf);
+	bool o, l_5 = LOAD(l_4, b1);
+	int32_t ez = ZEXT(e);
+	int32_t oz = ZEXT(o);
+	int32_t d, l_6 = CALL/4(l_5, c_p, c_fmt, r, ez, oz);
+	int32_t r2, l_7 = CALL/3(l_6, c_f, c_0, c_5, buf);
+	bool e2, l_8 = LOAD(l_7, buf);
+	bool o2, l_9 = LOAD(l_8, b1);
+	int32_t ez2 = ZEXT(e2);
+	int32_t oz2 = ZEXT(o2);
+	int32_t d2, l_10 = CALL/4(l_9, c_p, c_fmt, r2, ez2, oz2);
+	l_11 = RETURN(l_10, c_0);
+}
+--EXPECT--
+7 0 1
+5 1 0
