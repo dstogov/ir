@@ -245,8 +245,8 @@ IR_ALWAYS_INLINE int ir_popcount(uint32_t num)
 
 IR_ALWAYS_INLINE int ir_popcountl(uint64_t num)
 {
-#if (defined(__GNUC__) || __has_builtin(__builtin_popcountl))
-	return __builtin_popcountl(num);
+#if (defined(__GNUC__) || __has_builtin(__builtin_popcountll))
+	return __builtin_popcountll(num);
 #elif defined(_WIN64)
 	return __popcnt64(num);
 #elif defined(_WIN32)
