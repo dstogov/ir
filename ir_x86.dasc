@@ -1302,6 +1302,8 @@ typedef struct _ir_backend_data {
 	dasm_State        *dasm_state;
 	ir_bitset          emit_constants;
 	int                rodata_label, jmp_table_label;
+	int32_t            epilogue_call_stack_size;
+	bool               epilogue_label_set;
 	bool               double_neg_const;
 	bool               float_neg_const;
 	bool               double_abs_const;
@@ -7142,7 +7144,7 @@ static void ir_emit_prologue(ir_ctx *ctx)
 	const ir_call_conv_dsc *cc = data->ra_data.cc;
 	dasm_State **Dst = &data->dasm_state;
 	int offset = ctx->stack_frame_size + ctx->call_stack_size;
-
+	int epilogue_cost = (ctx->param_stack_size && data->ra_data.cc->cleanup_stack_by_callee) ? 3 : 1; /* ret */;
 
 	if (ctx->flags & IR_USE_FRAME_POINTER) {
 		|	push Ra(IR_REG_RBP)
@@ -7152,12 +7154,22 @@ static void ir_emit_prologue(ir_ctx *ctx)
 		int i;
 		ir_regset used_preserved_regs = IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_GP);
 
+		epilogue_cost += IR_REGSET_COUNT(used_preserved_regs); /* pop reg */
 		for (i = IR_REG_GP_FIRST; i <= IR_REG_GP_LAST; i++) {
 			if (IR_REGSET_IN(used_preserved_regs, i)) {
 				offset -= sizeof(void*);
 				|	push Ra(i)
 			}
 		}
+		if (ctx->flags & IR_USE_FRAME_POINTER) {
+			epilogue_cost += 5; /* lea rsp, [rbp+size]; pop rbp */
+		} else if (offset) {
+			epilogue_cost += 4; /* add rsp, size */
+		}
+	} else if (ctx->flags & IR_USE_FRAME_POINTER) {
+		epilogue_cost += 2; /* mov rsp, rbp; pop rbp */
+	} else if (ctx->stack_frame_size + ctx->call_stack_size) {
+		epilogue_cost += 4; /* add rsp, size */
 	}
 	if (ctx->stack_frame_size + ctx->call_stack_size) {
 		if (ctx->fixed_stack_red_zone) {
@@ -7171,6 +7183,7 @@ static void ir_emit_prologue(ir_ctx *ctx)
 		int i;
 		ir_regset used_preserved_regs = IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_FP);
 
+		epilogue_cost += IR_REGSET_COUNT(used_preserved_regs) * 6;
 		if (ctx->flags & IR_USE_FRAME_POINTER) {
 			fp = IR_REG_FRAME_POINTER;
 			offset -= ctx->stack_frame_size + ctx->call_stack_size;
@@ -7272,6 +7285,32 @@ static void ir_emit_prologue(ir_ctx *ctx)
 #endif
 		}
 	}
+
+	if (epilogue_cost <= 4) {
+		/* don't share epilogue */
+	} else if (epilogue_cost >= 9) {
+		ctx->flags2 |= IR_SHARE_EPILOGUE;
+		data->epilogue_call_stack_size = ctx->call_stack_size;
+		data->epilogue_label_set = 0;
+	} else {
+		ir_ref ref;
+		ir_insn *insn;
+		int ret_count = 10 - epilogue_cost;
+
+		ref = ctx->ir_base[1].op1;
+		while (ref) {
+			insn = &ctx->ir_base[ref];
+			if (insn->op == IR_RETURN) {
+				if (--ret_count == 0) {
+					ctx->flags2 |= IR_SHARE_EPILOGUE;
+					data->epilogue_call_stack_size = ctx->call_stack_size;
+					data->epilogue_label_set = 0;
+					break;
+				}
+			}
+			ref = insn->op3;
+		}
+	}
 }
 
 static void ir_emit_epilogue(ir_ctx *ctx)
@@ -7338,10 +7377,7 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 		} else {
 			offset = ctx->stack_frame_size + ctx->call_stack_size;
 		}
-		if (IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_GP)) {
-			offset -=
-				IR_REGSET_COUNT(IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_GP)) * sizeof(void*);
-		}
+		offset -= IR_REGSET_COUNT(IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_GP)) * sizeof(void*);
 		if (ctx->flags & IR_USE_FRAME_POINTER) {
 			|	lea Ra(IR_REG_RSP), [Ra(IR_REG_RBP)+offset]
 		} else if (offset) {
@@ -10896,6 +10932,19 @@ static void ir_emit_return_void(ir_ctx *ctx)
 {
 	ir_backend_data *data = ctx->data;
 	dasm_State **Dst = &data->dasm_state;
+
+	if ((ctx->flags2 & IR_SHARE_EPILOGUE)
+	 && ((ctx->flags & IR_USE_FRAME_POINTER) || (ctx->call_stack_size == data->epilogue_call_stack_size))) {
+		uint32_t epilogue_label = ctx->cfg_blocks_count + ctx->consts_count + 4 + ctx->entries_count;
+
+		if (data->epilogue_label_set) {
+			|	jmp =>epilogue_label
+			return;
+		} else {
+			data->epilogue_label_set = 1;
+			|	=>epilogue_label:
+		}
+	}
 
 	ir_emit_epilogue(ctx);
 
@@ -27428,8 +27477,8 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 	dasm_init(&data.dasm_state, DASM_MAXSECTION);
 	dasm_setupglobal(&data.dasm_state, dasm_labels, ir_lb_MAX);
 	dasm_setup(&data.dasm_state, dasm_actions);
-	/* labels for each block + for each constant + rodata label + jmp_table label + for each entry */
-	dasm_growpc(&data.dasm_state, ctx->cfg_blocks_count + 1 + ctx->consts_count + 1 + 1 + 1 + ctx->entries_count);
+	/* labels for each block + for each constant + rodata label + jmp_table label + for each entry + shared epilogue */
+	dasm_growpc(&data.dasm_state, ctx->cfg_blocks_count + 1 + ctx->consts_count + 1 + 1 + 1 + ctx->entries_count + 1 + 1);
 	if (data.dasm_state->status != DASM_S_OK) {
 		IR_ASSERT(data.dasm_state->status == DASM_S_NOMEM);
 		dasm_free(&data.dasm_state);
