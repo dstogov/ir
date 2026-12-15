@@ -1,0 +1,36 @@
+--TEST--
+FP2FP to float of MIN of a double MUL keeps the product in double
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @f(float, float, float): float;
+func @f(float, float, float): float
+{
+	l_1 = START(l_E);
+	float x = PARAM(l_1, "x", 1);
+	float y = PARAM(l_1, "y", 2);
+	float z = PARAM(l_1, "z", 3);
+	double xd = FP2FP(x);
+	double yd = FP2FP(y);
+	double zd = FP2FP(z);
+	double m = MUL(xd, yd);
+	double n = MIN(m, zd);
+	float r = FP2FP(n);
+	l_E = RETURN(l_1, r);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%g\n";
+	uintptr_t f = func @f(float, float, float): float;
+	int32_t z = 0;
+	float a = -1e-30;
+	float b = 1e-30;
+	float c0 = 0.0;
+	l_0 = START(l_end);
+	float r, c = CALL/3(l_0, f, a, b, c0);
+	double rd = FP2FP(r);
+	p = CALL/2(c, fp, fmt, rd);
+	l_end = RETURN(p, z);
+}
+--EXPECT--
+-0
