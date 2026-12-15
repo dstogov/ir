@@ -228,6 +228,37 @@ IR_ALWAYS_INLINE int ir_nlzl(uint64_t num)
 #endif
 }
 
+/* Number of bits set */
+IR_ALWAYS_INLINE int ir_popcount(uint32_t num)
+{
+#if (defined(__GNUC__) || __has_builtin(__builtin_popcount))
+	return __builtin_popcount(num);
+#elif defined(_WIN32)
+	return __popcnt(num);
+#else
+	num = num - ((num >> 1) & 0x55555555U);
+	num = (num & 0x33333333U) + ((num >> 2) & 0x33333333U);
+	num = (num + (num >> 4)) & 0x0f0f0f0fU;
+	return (int)((num * 0x01010101U) >> 24);
+#endif
+}
+
+IR_ALWAYS_INLINE int ir_popcountl(uint64_t num)
+{
+#if (defined(__GNUC__) || __has_builtin(__builtin_popcountl))
+	return __builtin_popcountl(num);
+#elif defined(_WIN64)
+	return __popcnt64(num);
+#elif defined(_WIN32)
+	return __popcnt((uint32_t)num) + __popcnt((uint32_t)(num >> 32));
+#else
+	num = num - ((num >> 1) & 0x5555555555555555ULL);
+	num = (num & 0x3333333333333333ULL) + ((num >> 2) & 0x3333333333333333ULL);
+	num = (num + (num >> 4)) & 0x0f0f0f0f0f0f0f0fULL;
+	return (int)((num * 0x0101010101010101ULL) >> 56);
+#endif
+}
+
 /*** Helper data types ***/
 
 /* Arena */
@@ -1465,10 +1496,12 @@ typedef uint32_t ir_regset;
 
 #if IR_REGSET_64BIT
 # define IR_REGSET_FIRST(set) ((ir_reg)ir_ntzl(set))
-# define ir_REGSET_LAST(set)  ((ir_reg)(ir_nlzl(set)(set)^63))
+# define IR_REGSET_LAST(set)  ((ir_reg)(ir_nlzl(set)^63))
+# define IR_REGSET_COUNT(set) ((ir_reg)(ir_popcountl(set)))
 #else
 # define IR_REGSET_FIRST(set) ((ir_reg)ir_ntz(set))
 # define IR_REGSET_LAST(set)  ((ir_reg)(ir_nlz(set)^31))
+# define IR_REGSET_COUNT(set) ((ir_reg)(ir_popcount(set)))
 #endif
 
 IR_ALWAYS_INLINE ir_reg ir_regset_pop_first(ir_regset *set)

@@ -9510,12 +9510,8 @@ void ir_fix_stack_frame(ir_ctx *ctx)
 
 	if (ctx->used_preserved_regs) {
 		ir_regset used_preserved_regs = (ir_regset)ctx->used_preserved_regs;
-		ir_reg reg;
-		(void) reg;
 
-		IR_REGSET_FOREACH(used_preserved_regs, reg) {
-			additional_size += sizeof(void*);
-		} IR_REGSET_FOREACH_END();
+		additional_size += IR_REGSET_COUNT(used_preserved_regs) * sizeof(void*);
 	}
 
 	if ((ctx->flags & IR_VARARG_FUNC) && (ctx->flags2 & IR_HAS_VA_START)) {

@@ -7293,11 +7293,7 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 			fp = IR_REG_STACK_POINTER;
 			offset = ctx->stack_frame_size + ctx->call_stack_size;
 		}
-		for (i = IR_REG_GP_FIRST; i <= IR_REG_GP_LAST; i++) {
-			if (IR_REGSET_IN(used_preserved_regs, i)) {
-				offset -= sizeof(void*);
-			}
-		}
+		offset -= IR_REGSET_COUNT(IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_GP)) * sizeof(void*);
 		if (cc && cc->preserve_16byte_fp_regs) {
 			if (ctx->flags & IR_USE_FRAME_POINTER) {
 				offset = -offset;
@@ -7343,14 +7339,8 @@ static void ir_emit_epilogue(ir_ctx *ctx)
 			offset = ctx->stack_frame_size + ctx->call_stack_size;
 		}
 		if (IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_GP)) {
-			int i;
-			ir_regset used_preserved_regs = IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_GP);
-
-			for (i = IR_REG_GP_LAST; i >= IR_REG_GP_FIRST; i--) {
-				if (IR_REGSET_IN(used_preserved_regs, i)) {
-					offset -= sizeof(void*);
-				}
-			}
+			offset -=
+				IR_REGSET_COUNT(IR_REGSET_INTERSECTION((ir_regset)ctx->used_preserved_regs, IR_REGSET_GP)) * sizeof(void*);
 		}
 		if (ctx->flags & IR_USE_FRAME_POINTER) {
 			|	lea Ra(IR_REG_RSP), [Ra(IR_REG_RBP)+offset]
@@ -27299,27 +27289,20 @@ void ir_fix_stack_frame(ir_ctx *ctx)
 
 	if (ctx->used_preserved_regs) {
 		ir_regset used_preserved_regs = (ir_regset)ctx->used_preserved_regs;
-		ir_reg reg;
-		(void) reg;
 
 		if (cc
 		 && cc->preserve_16byte_fp_regs
 		 && IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_FP) != IR_REGSET_EMPTY) {
-			IR_REGSET_FOREACH(IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_GP), reg) {
-				additional_size += sizeof(void*);
-			} IR_REGSET_FOREACH_END();
+			additional_size +=
+				IR_REGSET_COUNT(IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_GP)) * sizeof(void*);
 			if (ctx->flags & IR_USE_FRAME_POINTER) {
 				additional_size = IR_ALIGNED_SIZE(additional_size + sizeof(void*) * 2, 16) - sizeof(void*) * 2;
 			} else {
 				additional_size = IR_ALIGNED_SIZE(additional_size + sizeof(void*), 16) - sizeof(void*);
 			}
-			IR_REGSET_FOREACH(IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_FP), reg) {
-				additional_size += 16;
-			} IR_REGSET_FOREACH_END();
+			additional_size += IR_REGSET_COUNT(IR_REGSET_INTERSECTION(used_preserved_regs, IR_REGSET_FP)) * 16;
 		} else {
-			IR_REGSET_FOREACH(used_preserved_regs, reg) {
-				additional_size += sizeof(void*);
-			} IR_REGSET_FOREACH_END();
+			additional_size += IR_REGSET_COUNT(used_preserved_regs) * sizeof(void*);
 		}
 	}
 
