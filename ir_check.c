@@ -171,6 +171,8 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 		case IR_ROR:
 			if (j == 1) {
 				if (input_type != type) return "the same type as result";
+			} else if (j == 2 && IR_IS_CONST_REF(input) && IR_IS_SYM_CONST(ctx->ir_base[input].op)) {
+				return "a non-symbolic integer";
 			} else if (j == 2 && input_type != type) {
 				/* shift amount may have any integer type */
 				if (!IR_IS_TYPE_INT_NUM(input_type)) return "an integer";

@@ -1,0 +1,36 @@
+--TEST--
+The count of a shift or rotate must not be a symbolic constant
+--CODE--
+{
+	uintptr_t c_1 = sym(count);
+	uintptr_t c_2 = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_3 = "count";
+	uint32_t c_4 = 3;
+	uintptr_t c_5 = 0;
+	l_1 = START(l_15);
+	uint32_t d_2 = PARAM(l_1, "x", 1);
+	uintptr_t d_3 = PARAM(l_1, "y", 2);
+	uint32_t d_4 = SHL(d_2, c_1);
+	uint32_t d_5 = SHR(d_4, c_2);
+	uint32_t d_6 = SAR(d_5, c_3);
+	uint32_t d_7 = ROL(d_6, c_1);
+	uint32_t d_8 = ROR(d_7, c_2);
+	uintptr_t d_9 = SHL(d_3, c_1);
+	uint32_t d_10 = SHL(d_8, c_4);
+	uint32_t d_11 = SHL(d_10, d_2);
+	bool d_12 = NE(d_11, c_4);
+	bool d_13 = NE(d_9, c_5);
+	bool d_14 = AND(d_12, d_13);
+	l_15 = RETURN(l_1, d_14);
+}
+--EXPECT--
+ir_base[4].ops[2] (-4) must be a non-symbolic integer (instruction SHL, operand type uintptr_t, result type uint32_t)
+ir_base[5].ops[2] (-5) must be a non-symbolic integer (instruction SHR, operand type uintptr_t, result type uint32_t)
+ir_base[6].ops[2] (-6) must be a non-symbolic integer (instruction SAR, operand type uintptr_t, result type uint32_t)
+ir_base[7].ops[2] (-4) must be a non-symbolic integer (instruction ROL, operand type uintptr_t, result type uint32_t)
+ir_base[8].ops[2] (-5) must be a non-symbolic integer (instruction ROR, operand type uintptr_t, result type uint32_t)
+ir_base[9].ops[2] (-4) must be a non-symbolic integer (instruction SHL, operand type uintptr_t, result type uintptr_t)
+ERROR: IR check failed
+ERROR: function compilation failed at line 23
+
+exit code = 2
