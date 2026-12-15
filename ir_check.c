@@ -202,13 +202,13 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 					&& (j == 2 || insn->op == IR_ADD)
 					&& IR_IS_TYPE_INT(input_type)
 					&& ir_type_size[input_type] == ir_type_size[IR_ADDR]
-					&& ctx->ir_base[insn->ops[3 - j]].type == IR_ADDR) {
+					&& ctx->ir_base[ir_insn_op(insn, 3 - j)].type == IR_ADDR) {
 				/* ADDR = ADD(ADDR, SIZE_T), ADDR = ADD(SIZE_T, ADDR), ADDR = SUB(ADDR, SIZE_T) */
 			} else if (input_type == IR_ADDR
 					&& insn->op == IR_SUB
 					&& IR_IS_TYPE_INT(type)
 					&& ir_type_size[type] == ir_type_size[IR_ADDR]
-					&& ctx->ir_base[insn->ops[3 - j]].type == IR_ADDR) {
+					&& ctx->ir_base[ir_insn_op(insn, 3 - j)].type == IR_ADDR) {
 				/* SIZE_T = SUB(ADDR, ADDR) */
 			} else {
 				return "a compatible type";
