@@ -2246,6 +2246,183 @@ static bool ir_is_cheaper_ext(const ir_ctx *ctx, ir_ref ref, ir_ref loop, ir_ref
 	}
 }
 
+/* Read a narrow constant in the mathematical domain used by the extension. */
+static bool ir_induction_const(const ir_ctx *ctx, ir_ref ref, ir_type type, int64_t min, int64_t max, int64_t *value)
+{
+	const ir_insn *insn = &ctx->ir_base[ref];
+
+	if (!IR_IS_CONST_REF(ref) || !IR_IS_CONST_OP(insn->op) || insn->type != type) {
+		return 0;
+	}
+	*value = (int64_t)ir_fix_unsigned(type, insn->val.u64);
+	if (*value > max) {
+		*value -= max - min + 1;
+	}
+	return 1;
+}
+
+/* Every path from the loop header "loop_ref" to its back edge goes through "proj_ref". */
+static bool ir_induction_guard_dominates_back_edge(const ir_ctx *ctx, ir_ref loop_ref, ir_ref proj_ref)
+{
+	ir_worklist worklist;
+	bool ret = 1;
+
+	ir_worklist_init(&worklist, ctx->insns_count);
+	ir_worklist_push(&worklist, ctx->ir_base[loop_ref].op2);
+	while (ir_worklist_len(&worklist)) {
+		ir_ref ref = ir_worklist_pop(&worklist);
+		const ir_insn *insn = &ctx->ir_base[ref];
+
+		if (ref == proj_ref) {
+			continue;
+		} else if (ref == loop_ref || ref <= 0 || insn->op == IR_START || insn->op == IR_ENTRY) {
+			ret = 0;
+			break;
+		} else if (insn->op == IR_MERGE || insn->op == IR_LOOP_BEGIN) {
+			uint32_t i;
+
+			for (i = 1; i <= insn->inputs_count; i++) {
+				ir_worklist_push(&worklist, ir_insn_op(insn, i));
+			}
+		} else {
+			ir_worklist_push(&worklist, insn->op1);
+		}
+	}
+	ir_worklist_free(&worklist);
+	return ret;
+}
+
+/* Whether the loop goes around only after a comparison of "value" (the PHI or its update) that leaves room
+ * for "steps" more steps: "value < x" or "value <= x" for a positive step, "value > x" or "value >= x" for
+ * a negative one, signed for SEXT and unsigned for ZEXT. A strict comparison with a non-constant "x" keeps
+ * "value" one below the end of its range. */
+static bool ir_induction_guarded(const ir_ctx *ctx, ir_ref loop_ref, ir_ref value, ir_op ext,
+	int64_t step, int64_t min, int64_t max, int steps)
+{
+	const ir_use_list *use_list = &ctx->use_lists[value];
+	const ir_ref *p;
+	ir_ref n;
+
+	for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
+		ir_ref cmp_ref = *p;
+		const ir_insn *cmp = &ctx->ir_base[cmp_ref];
+		const ir_use_list *cmp_uses;
+		const ir_ref *q;
+		ir_ref m, bound;
+		ir_op op = cmp->op;
+
+		if (ext == IR_SEXT ? (op < IR_LT || op > IR_GT) : (op < IR_ULT || op > IR_UGT)) {
+			continue;
+		}
+		if (cmp->op1 == cmp->op2) {
+			continue;
+		} else if (cmp->op1 == value) {
+			bound = cmp->op2;
+		} else {
+			bound = cmp->op1;
+			op ^= 3; /* swap the operands: LT <-> GT, GE <-> LE */
+		}
+		cmp_uses = &ctx->use_lists[cmp_ref];
+		for (q = &ctx->use_edges[cmp_uses->refs], m = cmp_uses->count; m > 0; q++, m--) {
+			const ir_use_list *if_uses;
+			const ir_ref *r;
+			ir_ref k;
+
+			if (ctx->ir_base[*q].op != IR_IF || ctx->ir_base[*q].op2 != cmp_ref) {
+				continue;
+			}
+			if_uses = &ctx->use_lists[*q];
+			for (r = &ctx->use_edges[if_uses->refs], k = if_uses->count; k > 0; r++, k--) {
+				const ir_insn *proj = &ctx->ir_base[*r];
+				uint32_t holds;
+				bool strict;
+				int64_t limit;
+
+				/* the comparison that holds on this projection, 0: LT, 1: GE, 2: LE, 3: GT */
+				if (proj->op == IR_IF_TRUE) {
+					holds = (op - IR_LT) & 3;
+				} else if (proj->op == IR_IF_FALSE) {
+					holds = ((op - IR_LT) & 3) ^ 1; /* LT <-> GE, LE <-> GT */
+				} else {
+					continue;
+				}
+				if (step > 0 ? (holds != 0 && holds != 2) : (holds != 1 && holds != 3)) {
+					continue;
+				}
+				strict = holds == 0 || holds == 3;
+				if (ir_induction_const(ctx, bound, ctx->ir_base[value].type, min, max, &limit)) {
+					if (strict) {
+						limit += step > 0 ? -1 : 1;
+					}
+				} else if (strict) {
+					limit = step > 0 ? max - 1 : min + 1;
+				} else {
+					continue;
+				}
+				limit += step * steps;
+				if ((step > 0 ? limit <= max : limit >= min)
+				 && ir_induction_guard_dominates_back_edge(ctx, loop_ref, *r)) {
+					return 1;
+				}
+			}
+		}
+	}
+	return 0;
+}
+
+/* Widening "phi" and its update "op_ref" through "ext" is correct only if the update never wraps around
+ * in the narrow type where its value is observed. */
+static bool ir_induction_no_wrap(const ir_ctx *ctx, ir_ref phi_ref, ir_ref op_ref, ir_op ext)
+{
+	const ir_insn *phi = &ctx->ir_base[phi_ref], *update = &ctx->ir_base[op_ref];
+	const ir_insn *loop = &ctx->ir_base[phi->op1];
+	ir_type type = phi->type;
+	ir_ref operand;
+	int64_t min, max, range, initial, step;
+	bool has_initial;
+
+	if (type != IR_I8 && type != IR_U8 && type != IR_I16 && type != IR_U16
+	 && type != IR_I32 && type != IR_U32) {
+		return 0;
+	}
+	if (loop->inputs_count != 2 || ctx->ir_base[loop->op2].op != IR_LOOP_END
+	 || (update->op != IR_ADD && update->op != IR_SUB) || update->type != type) {
+		return 0;
+	}
+	if (update->op1 == phi_ref) {
+		operand = update->op2;
+	} else if (update->op == IR_ADD && update->op2 == phi_ref) {
+		operand = update->op1;
+	} else {
+		return 0;
+	}
+	/* Width <= 32 leaves room for two steps and strict-bound adjustments. */
+	range = INT64_C(1) << (ir_type_size[type] * 8);
+	min = ext == IR_SEXT ? -(range / 2) : 0;
+	max = min + range - 1;
+	if (!ir_induction_const(ctx, operand, type, min, max, &step)) {
+		return 0;
+	}
+	if (update->op == IR_SUB) {
+		step = -step;
+	}
+	if (!step) {
+		return 0;
+	}
+	has_initial = ir_induction_const(ctx, phi->op2, type, min, max, &initial)
+		&& initial + step >= min && initial + step <= max;
+	/* A guard on the PHI bounds the updates that go around the loop. The update of the iteration that
+	 * leaves the loop is observed only by other users of the update: then it needs room for one more step,
+	 * also when the loop leaves on its first iteration. */
+	if (ctx->use_lists[op_ref].count == 1
+	 ? ir_induction_guarded(ctx, phi->op1, phi_ref, ext, step, min, max, 1)
+	 : has_initial && ir_induction_guarded(ctx, phi->op1, phi_ref, ext, step, min, max, 2)) {
+		return 1;
+	}
+	/* A guard on the update bounds every value of the PHI but the initial one. */
+	return has_initial && ir_induction_guarded(ctx, phi->op1, op_ref, ext, step, min, max, 1);
+}
+
 static bool ir_try_promote_induction_var_ext(ir_ctx *ctx, ir_ref ext_ref, ir_ref phi_ref, ir_ref op_ref)
 {
 	ir_op op = ctx->ir_base[ext_ref].op;
@@ -2253,11 +2430,6 @@ static bool ir_try_promote_induction_var_ext(ir_ctx *ctx, ir_ref ext_ref, ir_ref
 	ir_insn *phi_insn;
 	ir_use_list *use_list;
 	ir_ref n, *p, use, ext_ref_2 = IR_UNUSED;
-
-	if (op == IR_ZEXT) {
-		// TODO: disable promotion only if induction variable may overflow or wrap-around ???
-		return 0;
-	}
 
 	/* Check if we may change the type of the induction variable */
 	use_list = &ctx->use_lists[phi_ref];
@@ -2344,6 +2516,10 @@ static bool ir_try_promote_induction_var_ext(ir_ctx *ctx, ir_ref ext_ref, ir_ref
 				}
 			}
 		}
+	}
+
+	if (!ir_induction_no_wrap(ctx, phi_ref, op_ref, op)) {
+		return 0;
 	}
 
 	for (n = 0; n < ctx->use_lists[phi_ref].count; n++) {
