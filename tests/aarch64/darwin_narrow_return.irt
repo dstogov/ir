@@ -1,0 +1,15 @@
+--TEST--
+Darwin AArch64: sign-extended byte returned as uint16_t
+--CODE--
+func @as_u16(int8_t): uint16_t __darwin
+{
+	l_1 = START(l_4);
+	int8_t x = PARAM(l_1, "x", 1);
+	uint16_t y = SEXT(x);
+	l_4 = RETURN(l_1, y);
+}
+--EXPECT--
+as_u16:
+	sxtb w0, w0
+	uxth w0, w0
+	ret
