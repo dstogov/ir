@@ -173,7 +173,7 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				if (input_type != type) return "the same type as result";
 			} else if (j == 2 && input_type != type) {
 				/* shift amount may have any integer type */
-				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+				if (!IR_IS_TYPE_INT_NUM(input_type)) return "an integer";
 			}
 			return NULL;
 		case IR_NOT:
@@ -339,14 +339,14 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 					return "a vector of result elements";
 				}
 			} else if (j == 2) {
-				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+				if (!IR_IS_TYPE_INT_NUM(input_type)) return "an integer";
 			}
 			return NULL;
 		case IR_REPLACE:
 			if (j == 1) {
 				if (input_type != type) return "the same type as result";
 			} else if (j == 2) {
-				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+				if (!IR_IS_TYPE_INT_NUM(input_type)) return "an integer";
 			} else if (j == 3) {
 				if (IR_IS_TYPE_VECTOR(type)
 				 && IR_VECTOR_BASE_TYPE(type) != input_type
