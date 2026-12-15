@@ -55,7 +55,7 @@ Mandelbrot Test
 test:
 	subq $0x18, %rsp
 	movdqa %xmm6, (%rsp)
-	subsd .L4(%rip), %xmm1
+	subsd .L5(%rip), %xmm1
 	xorpd %xmm3, %xmm3
 	xorpd %xmm2, %xmm2
 	movabsq $0x200000000, %rax
@@ -86,22 +86,21 @@ test:
 	mulsd %xmm5, %xmm5
 	movapd %xmm5, %xmm6
 	addsd %xmm4, %xmm6
-	ucomisd .L5(%rip), %xmm6
-	ja .L3
+	ucomisd .L6(%rip), %xmm6
+	ja .L4
 	movabsq $0x2000003e8, %rcx
 	cmpq %rcx, %rax
 	jle .L1
 	movabsq $0x200000000, %rax
-	movdqa (%rsp), %xmm6
-	addq $0x18, %rsp
-	retq
 .L3:
 	movdqa (%rsp), %xmm6
 	addq $0x18, %rsp
 	retq
+.L4:
+	jmp .L3
 .rodata
 	.db 0x90, 0x90, 0x90, 0x90, 0x90
-.L4:
-	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0x3f
 .L5:
+	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0x3f
+.L6:
 	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x40
