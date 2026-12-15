@@ -1553,9 +1553,8 @@ binop_fp:
 #endif
 			if (IR_IS_CONST_REF(insn->op2)) {
 				op2_insn = &ctx->ir_base[insn->op2];
-				if (IR_IS_SYM_CONST(op2_insn->op)) {
-					/* pass */
-				} else if (IR_IS_CONST_REF(insn->op1)) {
+				IR_ASSERT(!IR_IS_SYM_CONST(op2_insn->op));
+				if (IR_IS_CONST_REF(insn->op1)) {
 					// const
 				} else if (op2_insn->val.u64 == 0) {
 					return IR_COPY_INT | IR_MAY_REUSE;
@@ -1583,9 +1582,8 @@ binop_fp:
 		case IR_ROR:
 			if (IR_IS_CONST_REF(insn->op2)) {
 				op2_insn = &ctx->ir_base[insn->op2];
-				if (IR_IS_SYM_CONST(op2_insn->op)) {
-					/* pass */
-				} else if (IR_IS_CONST_REF(insn->op1)) {
+				IR_ASSERT(!IR_IS_SYM_CONST(op2_insn->op));
+				if (IR_IS_CONST_REF(insn->op1)) {
 					// const
 				} else if (op2_insn->val.u64 == 0) {
 					return IR_COPY_INT | IR_MAY_REUSE;
