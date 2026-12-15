@@ -701,7 +701,7 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 				}
 				if (!may_benefit) {
 					IR_MAKE_BOTTOM_EX(i);
-					if (insn->op == IR_FP2FP || insn->op == IR_FP2INT || insn->op == IR_TRUNC) {
+					if (insn->op == IR_FP2FP || insn->op == IR_TRUNC) {
 						ir_bitqueue_add(iter_worklist, i);
 					}
 				} else if (!ir_sccp_fold(ctx, _values, worklist, i, insn)) {
@@ -709,7 +709,7 @@ static IR_NEVER_INLINE void ir_sccp_analyze(const ir_ctx *ctx, ir_sccp_val *_val
 					continue;
 				} else if (_values[i].op == IR_BOTTOM) {
 					insn = &ctx->ir_base[i];
-					if (insn->op == IR_FP2FP || insn->op == IR_FP2INT || insn->op == IR_TRUNC) {
+					if (insn->op == IR_FP2FP || insn->op == IR_TRUNC) {
 						ir_bitqueue_add(iter_worklist, i);
 					}
 				}
@@ -1625,7 +1625,7 @@ restart:
 }
 
 /* Float arithmetic matches double arithmetic rounded to float only if each result is rounded right away */
-static bool ir_may_promote_d2f_ex(const ir_ctx *ctx, ir_ref ref, bool rounded)
+static bool ir_may_promote_d2f(const ir_ctx *ctx, ir_ref ref, bool rounded)
 {
 	const ir_insn *insn = &ctx->ir_base[ref];
 
@@ -1641,58 +1641,20 @@ static bool ir_may_promote_d2f_ex(const ir_ctx *ctx, ir_ref ref, bool rounded)
 			case IR_NEG:
 			case IR_ABS:
 				return ctx->use_lists[ref].count == 1 &&
-					ir_may_promote_d2f_ex(ctx, insn->op1, rounded);
+					ir_may_promote_d2f(ctx, insn->op1, rounded);
 			case IR_ADD:
 			case IR_SUB:
 			case IR_MUL:
 			case IR_DIV:
 				return rounded &&
 					ctx->use_lists[ref].count == 1 &&
-					ir_may_promote_d2f_ex(ctx, insn->op1, 0) &&
-					ir_may_promote_d2f_ex(ctx, insn->op2, 0);
+					ir_may_promote_d2f(ctx, insn->op1, 0) &&
+					ir_may_promote_d2f(ctx, insn->op2, 0);
 			case IR_MIN:
 			case IR_MAX:
 				return ctx->use_lists[ref].count == 1 &&
-					ir_may_promote_d2f_ex(ctx, insn->op1, 0) &&
-					ir_may_promote_d2f_ex(ctx, insn->op2, 0);
-			default:
-				break;
-		}
-	}
-	return 0;
-}
-
-static bool ir_may_promote_d2f(const ir_ctx *ctx, ir_ref ref)
-{
-	return ir_may_promote_d2f_ex(ctx, ref, 1);
-}
-
-static bool ir_may_promote_f2d(const ir_ctx *ctx, ir_ref ref)
-{
-	const ir_insn *insn = &ctx->ir_base[ref];
-
-	IR_ASSERT(insn->type == IR_FLOAT);
-	if (IR_IS_CONST_REF(ref)) {
-		return !IR_IS_SYM_CONST(insn->op) && insn->val.f == (float)(double)insn->val.f;
-	} else {
-		switch (insn->op) {
-//			case IR_FP2FP:
-//				return 1;
-//			case IR_INT2FP:
-//				return ctx->use_lists[ref].count == 1;
-			case IR_NEG:
-			case IR_ABS:
-				return ctx->use_lists[ref].count == 1 &&
-					ir_may_promote_f2d(ctx, insn->op1);
-//			case IR_ADD:
-//			case IR_SUB:
-//			case IR_MUL:
-//			case IR_DIV:
-			case IR_MIN:
-			case IR_MAX:
-				return ctx->use_lists[ref].count == 1 &&
-					ir_may_promote_f2d(ctx, insn->op1) &&
-					ir_may_promote_f2d(ctx, insn->op2);
+					ir_may_promote_d2f(ctx, insn->op1, 0) &&
+					ir_may_promote_d2f(ctx, insn->op2, 0);
 			default:
 				break;
 		}
@@ -1765,90 +1727,6 @@ static ir_ref ir_promote_d2f(ir_ctx *ctx, ir_ref ref, ir_ref use)
 					insn->op2 = op2;
 				}
 				insn->type = IR_FLOAT;
-				return ref;
-			default:
-				break;
-		}
-	}
-	IR_ASSERT(0);
-	return ref;
-}
-
-static ir_ref ir_promote_f2d(ir_ctx *ctx, ir_ref ref, ir_ref use)
-{
-	ir_insn *insn = &ctx->ir_base[ref];
-	uint32_t count;
-	ir_ref old_ref;
-	ir_ref op;
-
-	IR_ASSERT(insn->type == IR_FLOAT);
-	if (IR_IS_CONST_REF(ref)) {
-		return ir_const_double(ctx, (double)insn->val.f);
-	} else {
-		ir_bitqueue_add(ctx->iter_worklist, ref);
-		switch (insn->op) {
-			case IR_FP2FP:
-				count = ctx->use_lists[ref].count;
-				ir_use_list_remove_all(ctx, ref, use);
-				if (ctx->use_lists[ref].count == 0) {
-					ir_use_list_replace_one(ctx, insn->op1, ref, use);
-					if (count > 1) {
-						do {
-							ir_use_list_add(ctx, insn->op1, use);
-						} while (--count > 1);
-					}
-					ref = insn->op1;
-					MAKE_NOP(insn);
-					return ref;
-				} else {
-					ir_use_list_add(ctx, insn->op1, use);
-					count -= ctx->use_lists[ref].count;
-					if (count > 1) {
-						do {
-							ir_use_list_add(ctx, insn->op1, use);
-						} while (--count > 1);
-					}
-				}
-				return insn->op1;
-			case IR_INT2FP:
-				old_ref = ir_iter_find_cse1(ctx, IR_OPTX(IR_INT2FP, IR_DOUBLE, 1), insn->op1);
-				if (old_ref) {
-					IR_ASSERT(ctx->use_lists[ref].count == 1);
-					ir_use_list_remove_one(ctx, insn->op1, ref);
-					CLEAR_USES(ref);
-					MAKE_NOP(insn);
-					ir_use_list_add(ctx, old_ref, use);
-					return old_ref;
-				}
-				insn->type = IR_DOUBLE;
-				return ref;
-			case IR_NEG:
-			case IR_ABS:
-				op = ir_promote_f2d(ctx, insn->op1, ref);
-				insn = &ctx->ir_base[ref];
-				insn->op1 = op;
-				insn->type = IR_DOUBLE;
-				return ref;
-			case IR_ADD:
-			case IR_SUB:
-			case IR_MUL:
-//			case IR_DIV:
-			case IR_MIN:
-			case IR_MAX:
-				if (insn->op1 == insn->op2) {
-					op = ir_promote_f2d(ctx, insn->op1, ref);
-					insn = &ctx->ir_base[ref];
-					insn->op2 = insn->op1 = op;
-				} else {
-					ir_ref op1 = insn->op1;
-					ir_ref op2 = insn->op2;
-					op1 = ir_promote_f2d(ctx, op1, ref);
-					op2 = ir_promote_f2d(ctx, op2, ref);
-					insn = &ctx->ir_base[ref];
-					insn->op1 = op1;
-					insn->op2 = op2;
-				}
-				insn->type = IR_DOUBLE;
 				return ref;
 			default:
 				break;
@@ -4064,30 +3942,12 @@ void ir_iter_opt(ir_ctx *ctx, ir_bitqueue *worklist)
 				switch (insn->op) {
 					case IR_FP2FP:
 						if (insn->type == IR_FLOAT) {
-							if (ir_may_promote_d2f(ctx, insn->op1)) {
+							if (ir_may_promote_d2f(ctx, insn->op1, 1)) {
 								ir_ref ref = ir_promote_d2f(ctx, insn->op1, i);
 								insn = &ctx->ir_base[i];
 								insn->op1 = ref;
 								ir_iter_replace_insn(ctx, i, ref);
 								break;
-							}
-						} else if (insn->type == IR_DOUBLE) {
-							if (ir_may_promote_f2d(ctx, insn->op1)) {
-								ir_ref ref = ir_promote_f2d(ctx, insn->op1, i);
-								insn = &ctx->ir_base[i];
-								insn->op1 = ref;
-								ir_iter_replace_insn(ctx, i, ref);
-								break;
-							}
-						}
-						goto folding;
-					case IR_FP2INT:
-						/* d2f is exact only when the result is rounded to float afterwards */
-						if (ctx->ir_base[insn->op1].type == IR_FLOAT) {
-							if (ir_may_promote_f2d(ctx, insn->op1)) {
-								ir_ref ref = ir_promote_f2d(ctx, insn->op1, i);
-								insn = &ctx->ir_base[i];
-								insn->op1 = ref;
 							}
 						}
 						goto folding;
