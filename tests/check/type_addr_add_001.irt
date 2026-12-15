@@ -14,9 +14,10 @@ ADD on addr must add a size to an address
 	l_8 = RETURN(l_1, d_2);
 }
 --EXPECT--
-ir_base[5].ops[2] (4) must be an address (instruction ADD, operand type uint64_t, result type uintptr_t)
-ir_base[6].ops[1] (2) must be the same type as result (instruction ADD, operand type uintptr_t, result type uint64_t)
-ir_base[7].ops[2] (2) must be the same type as result (instruction ADD, operand type uintptr_t, result type int64_t)
+ir_base[5].ops[1] (3) must be a compatible type (instruction ADD, operand type int64_t, result type uintptr_t)
+ir_base[5].ops[2] (4) must be a compatible type (instruction ADD, operand type uint64_t, result type uintptr_t)
+ir_base[6].ops[1] (2) must be a compatible type (instruction ADD, operand type uintptr_t, result type uint64_t)
+ir_base[7].ops[2] (2) must be a compatible type (instruction ADD, operand type uintptr_t, result type int64_t)
 ERROR: IR check failed
 ERROR: function compilation failed at line 11
 

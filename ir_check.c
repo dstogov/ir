@@ -196,19 +196,22 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			return NULL;
 		case IR_ADD:
 		case IR_SUB:
-			if (type == IR_ADDR) {
-				/* ADDR = ADDR +/- SIZE, where SIZE is ADDR or [u]intptr_t; ADD may take the address as op2 */
-				int addr_op = (insn->op == IR_ADD && ctx->ir_base[insn->op1].type != IR_ADDR) ? 2 : 1;
-
-				if (j == addr_op && input_type != IR_ADDR) return "an address";
-				if (!ir_check_types_compatible(input_type, type)) return "the same type as result";
-			} else if (insn->op == IR_SUB
-					&& ir_check_types_compatible(IR_ADDR, type)
-					&& (ctx->ir_base[insn->op1].type == IR_ADDR || ctx->ir_base[insn->op2].type == IR_ADDR)) {
-				/* [u]intptr_t = ADDR - ADDR */
-				if (input_type != IR_ADDR) return "an address";
-			} else if (input_type != type) {
-				return "the same type as result";
+			if (input_type == type) {
+				/* pass */
+			} else if (type == IR_ADDR
+					&& (j == 2 || insn->op == IR_ADD)
+					&& IR_IS_TYPE_INT(input_type)
+					&& ir_type_size[input_type] == ir_type_size[IR_ADDR]
+					&& ctx->ir_base[insn->ops[3 - j]].type == IR_ADDR) {
+				/* ADDR = ADD(ADDR, SIZE_T), ADDR = ADD(SIZE_T, ADDR), ADDR = SUB(ADDR, SIZE_T) */
+			} else if (input_type == IR_ADDR
+					&& insn->op == IR_SUB
+					&& IR_IS_TYPE_INT(type)
+					&& ir_type_size[type] == ir_type_size[IR_ADDR]
+					&& ctx->ir_base[insn->ops[3 - j]].type == IR_ADDR) {
+				/* SIZE_T = SUB(ADDR, ADDR) */
+			} else {
+				return "a compatible type";
 			}
 			return NULL;
 		case IR_MUL:
