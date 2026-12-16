@@ -76,6 +76,9 @@ extern "C" {
 #define ir_ULE(_op1, _op2)                ir_CMP_OP(IR_ULE, (_op1), (_op2))
 #define ir_UGT(_op1, _op2)                ir_CMP_OP(IR_UGT, (_op1), (_op2))
 
+#define ir_ORDERED(_op1, _op2)            ir_CMP_OP(IR_ORDERED, (_op1), (_op2))
+#define ir_UNORDERED(_op1, _op2)          ir_CMP_OP(IR_UNORDERED, (_op1), (_op2))
+
 #define ir_ADD(_type, _op1, _op2)         ir_BINARY_OP(IR_ADD, (_type), (_op1), (_op2))
 #define ir_ADD_U8(_op1, _op2)             ir_BINARY_OP_U8(IR_ADD, (_op1), (_op2))
 #define ir_ADD_U16(_op1, _op2)            ir_BINARY_OP_U16(IR_ADD, (_op1), (_op2))
