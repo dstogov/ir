@@ -1,0 +1,106 @@
+--TEST--
+LLVM llvm.fptosi.sat.i32 and llvm.fptoui.sat.i32
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+define i32 @sat_s32_float(float %x) noinline {
+  %r = call i32 @llvm.fptosi.sat.i32.f32(float %x)
+  ret i32 %r
+}
+
+define i32 @sat_u32_float(float %x) noinline {
+  %r = call i32 @llvm.fptoui.sat.u32.f32(float %x)
+  ret i32 %r
+}
+
+define i32 @sat_s32_double(double %x) noinline {
+  %r = call i32 @llvm.fptosi.sat.i32.f64(double %x)
+  ret i32 %r
+}
+
+define i32 @sat_u32_double(double %x) noinline {
+  %r = call i32 @llvm.fptoui.sat.u32.f64(double %x)
+  ret i32 %r
+}
+--EXPECT--
+func sat_s32_float(float): int32_t;
+func sat_u32_float(float): int32_t;
+func sat_s32_double(double): int32_t;
+func sat_u32_double(double): int32_t;
+func sat_s32_float(float): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	float c_4 = -2.147483648000000000000000e+09;
+	float c_5 = 2.147483648000000000000000e+09;
+	int32_t c_6 = -2147483648;
+	int32_t c_7 = 2147483647;
+	int32_t c_8 = 0;
+	l_1 = START(l_10);
+	float d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = FP2INT(d_2);
+	bool d_4 = GT(c_4, d_2);
+	int32_t d_5 = COND(d_4, c_6, d_3);
+	bool d_6 = LT(c_5, d_2);
+	int32_t d_7 = COND(d_6, c_7, d_5);
+	bool d_8 = UNORDERED(d_2, d_2);
+	int32_t d_9 = COND(d_8, c_8, d_7);
+	l_10 = RETURN(l_1, d_9);
+}
+func sat_u32_float(float): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	float c_4 = 0;
+	float c_5 = 4.294967296000000000000000e+09;
+	uint32_t c_6 = 0;
+	uint32_t c_7 = 4294967295;
+	l_1 = START(l_11);
+	float d_2 = PARAM(l_1, "x", 1);
+	uint32_t d_3 = FP2INT(d_2);
+	bool d_4 = GT(c_4, d_2);
+	uint32_t d_5 = COND(d_4, c_6, d_3);
+	bool d_6 = LT(c_5, d_2);
+	uint32_t d_7 = COND(d_6, c_7, d_5);
+	bool d_8 = UNORDERED(d_2, d_2);
+	uint32_t d_9 = COND(d_8, c_6, d_7);
+	int32_t d_10 = BITCAST(d_9);
+	l_11 = RETURN(l_1, d_10);
+}
+func sat_s32_double(double): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	double c_4 = -2.14748364800000000000000000000000000000000000000000000e+09;
+	double c_5 = 2.14748364700000000000000000000000000000000000000000000e+09;
+	l_1 = START(l_8);
+	double d_2 = PARAM(l_1, "x", 1);
+	bool d_3 = GT(c_4, d_2);
+	double d_4 = COND(d_3, c_4, d_2);
+	bool d_5 = LT(c_5, d_4);
+	double d_6 = COND(d_5, c_5, d_4);
+	int32_t d_7 = FP2INT(d_6);
+	l_8 = RETURN(l_1, d_7);
+}
+func sat_u32_double(double): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	double c_4 = 0;
+	double c_5 = 4.29496729500000000000000000000000000000000000000000000e+09;
+	l_1 = START(l_9);
+	double d_2 = PARAM(l_1, "x", 1);
+	bool d_3 = GT(c_4, d_2);
+	double d_4 = COND(d_3, c_4, d_2);
+	bool d_5 = LT(c_5, d_4);
+	double d_6 = COND(d_5, c_5, d_4);
+	uint32_t d_7 = FP2INT(d_6);
+	int32_t d_8 = BITCAST(d_7);
+	l_9 = RETURN(l_1, d_8);
+}

@@ -1020,6 +1020,58 @@ static ir_ref llvm2ir_funnel_shift(ir_ctx *ctx, LLVMValueRef insn, ir_type type,
 	return ir_OR(type, ref1, ref2);
 }
 
+/* NaN gives 0, values out of range give the minimum or maximum, the rest are truncated */
+static ir_ref llvm2ir_fp2i_sat(ir_ctx *ctx, ir_type src_type, ir_type dst_type, ir_ref src)
+{
+	ir_ref ref, lo, hi;
+	ir_val min, max, val;
+
+	if (IR_IS_TYPE_SIGNED(dst_type)) {
+		min.u64 = (((uint64_t)(-1)) << ((ir_type_size[dst_type] * 8) - 1));
+		max.u64 = (((uint64_t)(-1)) >> (64 - (ir_type_size[dst_type] * 8) + 1));
+		if (src_type == IR_DOUBLE) {
+			val.d = (double)min.i64;
+			lo = ir_const(ctx, val, src_type);
+			val.d = (double)max.i64;
+			hi = ir_const(ctx, val, src_type);
+		} else {
+			val.u32_hi = 0;
+			val.f = (float)min.i64;
+			lo = ir_const(ctx, val, src_type);
+			val.f = (float)max.i64;
+			hi = ir_const(ctx, val, src_type);
+		}
+	} else {
+		min.u64 = 0;
+		max.u64 = (((uint64_t)(-1)) >> (64 - (ir_type_size[dst_type] * 8)));
+		if (src_type == IR_DOUBLE) {
+			val.d = (double)min.u64;
+			lo = ir_const(ctx, val, src_type);
+			val.d = (double)max.u64;
+			hi = ir_const(ctx, val, src_type);
+		} else {
+			val.u32_hi = 0;
+			val.f = (float)min.u64;
+			lo = ir_const(ctx, val, src_type);
+			val.f = (float)max.u64;
+			hi = ir_const(ctx, val, src_type);
+		}
+	}
+
+	uint8_t mantisa = (src_type == IR_DOUBLE) ? 53 : 24;
+	if (mantisa > ir_type_size[dst_type] * 8) {
+		ref = ir_COND(src_type, ir_GT(lo, src), lo, src); // max
+		ref = ir_COND(src_type, ir_LT(hi, ref), hi, ref); // min
+		return ir_FP2INT(dst_type, ref);
+	} else {
+		ref = ir_FP2INT(dst_type, src);
+		ref = ir_COND(dst_type, ir_GT(lo, src), ir_const(ctx, min, dst_type), ref);
+		ref = ir_COND(dst_type, ir_LT(hi, src), ir_const(ctx, max, dst_type), ref);
+		val.u64 = 0;
+		return ir_COND(dst_type, ir_UNORDERED(src, src), ir_const(ctx, val, dst_type), ref);
+	}
+}
+
 static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype, uint32_t count, const char *name, size_t name_len)
 {
 	ir_type type;
@@ -1523,6 +1575,22 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_EQUAL(name, name_len, "llvm.bitreverse.i1")) {
 		IR_ASSERT(count == 1);
 		return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), IR_BOOL);
+	} else if ((STR_START(name, name_len, "llvm.fptosi.sat."))
+			&& count == 1
+			&& LLVMGetTypeKind(LLVMGetReturnType(ftype)) == LLVMIntegerTypeKind) {
+		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
+		ir_type fp_type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		return llvm2ir_fp2i_sat(ctx, fp_type, type, llvm2ir_op(ctx, op0, fp_type));
+	} else if ((STR_START(name, name_len, "llvm.fptoui.sat."))
+			&& count == 1
+			&& LLVMGetTypeKind(LLVMGetReturnType(ftype)) == LLVMIntegerTypeKind) {
+		LLVMValueRef op0 = LLVMGetOperand(insn, 0);
+		ir_type fp_type = llvm2ir_type(ctx, LLVMTypeOf(op0));
+
+		type = llvm2ir_unsigned_type(llvm2ir_type(ctx, LLVMGetReturnType(ftype)));
+		return llvm2ir_fp2i_sat(ctx, fp_type, type, llvm2ir_op(ctx, op0, fp_type));
 	} else if (STR_START(name, name_len, "llvm.is.constant.")) {
 		// TODO:
 		return IR_FALSE;

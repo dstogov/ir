@@ -1,0 +1,115 @@
+--TEST--
+LLVM llvm.fptosi.sat.i64 and llvm.fptoui.sat.i64
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+define i64 @sat_s64_float(float %x) noinline {
+  %r = call i64 @llvm.fptosi.sat.i64.f32(float %x)
+  ret i64 %r
+}
+
+define i64 @sat_u64_float(float %x) noinline {
+  %r = call i64 @llvm.fptoui.sat.u64.f32(float %x)
+  ret i64 %r
+}
+
+define i64 @sat_s64_double(double %x) noinline {
+  %r = call i64 @llvm.fptosi.sat.i64.f64(double %x)
+  ret i64 %r
+}
+
+define i64 @sat_u64_double(double %x) noinline {
+  %r = call i64 @llvm.fptoui.sat.u64.f64(double %x)
+  ret i64 %r
+}
+--EXPECT--
+func sat_s64_float(float): int64_t;
+func sat_u64_float(float): int64_t;
+func sat_s64_double(double): int64_t;
+func sat_u64_double(double): int64_t;
+func sat_s64_float(float): int64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	float c_4 = -9.223372036854775808000000e+18;
+	float c_5 = 9.223372036854775808000000e+18;
+	int64_t c_6 = -9223372036854775808;
+	int64_t c_7 = 9223372036854775807;
+	int64_t c_8 = 0;
+	l_1 = START(l_10);
+	float d_2 = PARAM(l_1, "x", 1);
+	int64_t d_3 = FP2INT(d_2);
+	bool d_4 = GT(c_4, d_2);
+	int64_t d_5 = COND(d_4, c_6, d_3);
+	bool d_6 = LT(c_5, d_2);
+	int64_t d_7 = COND(d_6, c_7, d_5);
+	bool d_8 = UNORDERED(d_2, d_2);
+	int64_t d_9 = COND(d_8, c_8, d_7);
+	l_10 = RETURN(l_1, d_9);
+}
+func sat_u64_float(float): int64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	float c_4 = 0;
+	float c_5 = 1.844674407370955161600000e+19;
+	uint64_t c_6 = 0;
+	uint64_t c_7 = 18446744073709551615;
+	l_1 = START(l_11);
+	float d_2 = PARAM(l_1, "x", 1);
+	uint64_t d_3 = FP2INT(d_2);
+	bool d_4 = GT(c_4, d_2);
+	uint64_t d_5 = COND(d_4, c_6, d_3);
+	bool d_6 = LT(c_5, d_2);
+	uint64_t d_7 = COND(d_6, c_7, d_5);
+	bool d_8 = UNORDERED(d_2, d_2);
+	uint64_t d_9 = COND(d_8, c_6, d_7);
+	int64_t d_10 = BITCAST(d_9);
+	l_11 = RETURN(l_1, d_10);
+}
+func sat_s64_double(double): int64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	double c_4 = -9.22337203685477580800000000000000000000000000000000000e+18;
+	double c_5 = 9.22337203685477580800000000000000000000000000000000000e+18;
+	int64_t c_6 = -9223372036854775808;
+	int64_t c_7 = 9223372036854775807;
+	int64_t c_8 = 0;
+	l_1 = START(l_10);
+	double d_2 = PARAM(l_1, "x", 1);
+	int64_t d_3 = FP2INT(d_2);
+	bool d_4 = GT(c_4, d_2);
+	int64_t d_5 = COND(d_4, c_6, d_3);
+	bool d_6 = LT(c_5, d_2);
+	int64_t d_7 = COND(d_6, c_7, d_5);
+	bool d_8 = UNORDERED(d_2, d_2);
+	int64_t d_9 = COND(d_8, c_8, d_7);
+	l_10 = RETURN(l_1, d_9);
+}
+func sat_u64_double(double): int64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	double c_4 = 0;
+	double c_5 = 1.84467440737095516160000000000000000000000000000000000e+19;
+	uint64_t c_6 = 0;
+	uint64_t c_7 = 18446744073709551615;
+	l_1 = START(l_11);
+	double d_2 = PARAM(l_1, "x", 1);
+	uint64_t d_3 = FP2INT(d_2);
+	bool d_4 = GT(c_4, d_2);
+	uint64_t d_5 = COND(d_4, c_6, d_3);
+	bool d_6 = LT(c_5, d_2);
+	uint64_t d_7 = COND(d_6, c_7, d_5);
+	bool d_8 = UNORDERED(d_2, d_2);
+	uint64_t d_9 = COND(d_8, c_6, d_7);
+	int64_t d_10 = BITCAST(d_9);
+	l_11 = RETURN(l_1, d_10);
+}
