@@ -213,6 +213,18 @@ static void ir_emit_c_sym_name(const char *name, FILE *f)
 	}
 }
 
+static void ir_emit_c_char_const(int8_t c, FILE *f)
+{
+	if (c == '\\' || c == '\'') {
+		fprintf(f, "'\\%c'", c);
+	} else if (c >= ' ' && c < 127) {
+		fprintf(f, "'%c'", c);
+	} else {
+		/* IR_CHAR is signed, so 0x80-0xff are negative */
+		fprintf(f, "%d", c);
+	}
+}
+
 static void ir_emit_c_const(ir_ctx *ctx, ir_insn *insn, FILE *f)
 {
 	if (insn->op == IR_LABEL) {
@@ -237,9 +249,8 @@ static void ir_emit_c_const(ir_ctx *ctx, ir_insn *insn, FILE *f)
 	} else if (insn->type == IR_I64 && insn->val.i64 == INT64_MIN) {
 		/* "-9223372036854775808" would negate an unsigned literal */
 		fprintf(f, "(-9223372036854775807-1)");
-	} else if (insn->type == IR_CHAR && insn->val.i8 < 0) {
-		/* ir_print_const() prints these unsigned, but IR_CHAR is signed */
-		fprintf(f, "%d", insn->val.i8);
+	} else if (insn->type == IR_CHAR) {
+		ir_emit_c_char_const(insn->val.i8, f);
 	} else {
 		if (insn->op == IR_SYM) {
 			fprintf(f, "&");
