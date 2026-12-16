@@ -392,6 +392,18 @@ extern "C" {
 #define ir_BSWAP_I32(_op1)                ir_UNARY_OP_I32(IR_BSWAP, (_op1))
 #define ir_BSWAP_I64(_op1)                ir_UNARY_OP_I64(IR_BSWAP, (_op1))
 
+#define ir_BITREVERSE(_type, _op1)        ir_UNARY_OP(IR_BITREVERSE, (_type), (_op1))
+#define ir_BITREVERSE_8(_op1)             ir_UNARY_OP_U8(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_U16(_op1)           ir_UNARY_OP_U16(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_U32(_op1)           ir_UNARY_OP_U32(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_U64(_op1)           ir_UNARY_OP_U64(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_A(_op1)             ir_UNARY_OP_A(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_C(_op1)             ir_UNARY_OP_C(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_I8(_op1)            ir_UNARY_OP_I8(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_I16(_op1)           ir_UNARY_OP_I16(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_I32(_op1)           ir_UNARY_OP_I32(IR_BITREVERSE, (_op1))
+#define ir_BITREVERSE_I64(_op1)           ir_UNARY_OP_I64(IR_BITREVERSE, (_op1))
+
 #define ir_CTPOP(_type, _op1)             ir_UNARY_OP(IR_CTPOP, (_type), (_op1))
 #define ir_CTPOP_8(_op1)                  ir_UNARY_OP_U8(IR_CTPOP, (_op1))
 #define ir_CTPOP_U16(_op1)                ir_UNARY_OP_U16(IR_CTPOP, (_op1))

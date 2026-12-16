@@ -1455,6 +1455,7 @@ binop_fp:
 			IR_ASSERT(IR_IS_TYPE_INT(ctx->ir_base[insn->op1].type));
 			IR_FALLTHROUGH;
 		case IR_BSWAP:
+		case IR_BITREVERSE:
 		case IR_CTLZ:
 		case IR_CTTZ:
 			IR_ASSERT(IR_IS_TYPE_INT(insn->type));
@@ -4077,12 +4078,21 @@ static void ir_emit_op_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	} else if (insn->op == IR_CTTZ) {
 		|	ASM_REG_REG_OP rbit, src_type, def_reg, op1_reg
 		|	ASM_REG_REG_OP clz, src_type, def_reg, def_reg
-	} else {
-		IR_ASSERT(insn->op == IR_BSWAP);
+	} else if (insn->op == IR_BSWAP) {
 		if (ir_type_size[src_type] == 2) {
 			|	rev16 Rw(def_reg), Rw(op1_reg)
 		} else {
 			|	ASM_REG_REG_OP rev, src_type, def_reg, op1_reg
+		}
+	} else {
+		IR_ASSERT(insn->op == IR_BITREVERSE);
+		|	ASM_REG_REG_OP rbit, src_type, def_reg, op1_reg
+		if (ir_type_size[src_type] <= 2) {
+			if (ir_type_size[src_type] == 2) {
+				|	lsr Rw(def_reg), Rw(def_reg), #16
+			} else {
+				|	lsr Rw(def_reg), Rw(def_reg), #24
+			}
 		}
 	}
 	if (IR_REG_SPILLED(ctx->regs[def][0])) {

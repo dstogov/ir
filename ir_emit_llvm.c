@@ -143,6 +143,10 @@ static const char *ir_type_llvm_name[IR_LAST_LLVM_TYPE] = {
 	_(BSWAP_I16,    "llvm.bswap.i16",              I16,  1, I16, ___, ___, ___) \
 	_(BSWAP_I32,    "llvm.bswap.i32",              I32,  1, I32, ___, ___, ___) \
 	_(BSWAP_I64,    "llvm.bswap.i64",              I64,  1, I64, ___, ___, ___) \
+	_(BITREVERSE_I8,  "llvm.bitreverse.i8",        I8,   1, I8,  ___, ___, ___) \
+	_(BITREVERSE_I16, "llvm.bitreverse.i16",       I16,  1, I16, ___, ___, ___) \
+	_(BITREVERSE_I32, "llvm.bitreverse.i32",       I32,  1, I32, ___, ___, ___) \
+	_(BITREVERSE_I64, "llvm.bitreverse.i64",       I64,  1, I64, ___, ___, ___) \
 	_(CTPOP_I8,     "llvm.ctpop.i8",               I8,   1, I8,  ___, ___, ___) \
 	_(CTPOP_I16,    "llvm.ctpop.i16",              I16,  1, I16, ___, ___, ___) \
 	_(CTPOP_I32,    "llvm.ctpop.i32",              I32,  1, I32, ___, ___, ___) \
@@ -1541,6 +1545,9 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 					break;
 				case IR_BSWAP:
 					ir_emit_bitop(ctx, f, i, insn, IR_LLVM_INTR_BSWAP_I16, 0, used_intrinsics);
+					break;
+				case IR_BITREVERSE:
+					ir_emit_bitop(ctx, f, i, insn, IR_LLVM_INTR_BITREVERSE_I8, 0, used_intrinsics);
 					break;
 				case IR_CTPOP:
 					ir_emit_bitop(ctx, f, i, insn, IR_LLVM_INTR_CTPOP_I8, 0, used_intrinsics);

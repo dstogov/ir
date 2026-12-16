@@ -1575,6 +1575,20 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 	} else if (STR_EQUAL(name, name_len, "llvm.bitreverse.i1")) {
 		IR_ASSERT(count == 1);
 		return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), IR_BOOL);
+	} else if (STR_START(name, name_len, "llvm.bitreverse.")
+			&& count == 1
+			&& LLVMGetTypeKind(LLVMGetReturnType(ftype)) == LLVMIntegerTypeKind) {
+		uint32_t bits = LLVMGetIntTypeWidth(LLVMGetReturnType(ftype));
+		ir_ref ref;
+
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		ref = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), type);
+		ref = ir_BITREVERSE(type, ref);
+		if (bits < ir_type_size[type] * 8) {
+			ref = ir_SHR(type, ref, llvm2ir_int_const(ctx, ir_type_size[type] * 8 - bits, type));
+		}
+		return ref;
 	} else if ((STR_START(name, name_len, "llvm.fptosi.sat."))
 			&& count == 1
 			&& LLVMGetTypeKind(LLVMGetReturnType(ftype)) == LLVMIntegerTypeKind) {

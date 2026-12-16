@@ -483,6 +483,32 @@ static void ir_emit_bswap(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 	fprintf(f, ");\n");
 }
 
+static void ir_emit_bitreverse(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
+{
+	ir_emit_def_ref(ctx, f, def);
+
+	IR_ASSERT(!IR_IS_TYPE_VECTOR(insn->type));
+	switch (ir_type_size[insn->type]) {
+		default:
+			IR_ASSERT(0);
+		case 1:
+			fprintf(f, "__builtin_bitreverse8(");
+			break;
+		case 2:
+			fprintf(f, "__builtin_bitreverse16(");
+			break;
+		case 4:
+			fprintf(f, "__builtin_bitreverse32(");
+			break;
+		case 8:
+			fprintf(f, "__builtin_bitreverse64(");
+			break;
+	}
+
+	ir_emit_ref(ctx, f, insn->op1);
+	fprintf(f, ");\n");
+}
+
 static void ir_emit_count(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, const char *name)
 {
 	ir_type src_type = ctx->ir_base[insn->op1].type;
@@ -1440,6 +1466,9 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					break;
 				case IR_BSWAP:
 					ir_emit_bswap(ctx, f, i, insn);
+					break;
+				case IR_BITREVERSE:
+					ir_emit_bitreverse(ctx, f, i, insn);
 					break;
 				case IR_CTPOP:
 					ir_emit_count(ctx, f, i, insn, "popcount");

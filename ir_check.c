@@ -618,6 +618,7 @@ bool ir_check(const ir_ctx *ctx)
 						break;
 					case IR_ROL:
 					case IR_ROR:
+					case IR_BITREVERSE:
 						if (!IR_IS_TYPE_INT(insn->type) || insn->type == IR_BOOL) {
 							fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 							ok = 0;
