@@ -1,0 +1,48 @@
+--TEST--
+004: x64: literal address reuse does not go past a join when one arm has a call
+--CODE--
+func observe(uintptr_t): void
+{
+	l_1 = START(l_2);
+	uintptr_t d_1 = PARAM(l_1, "p", 1);
+	l_2 = RETURN(l_1);
+}
+func test(): void
+{
+	uintptr_t c_1 = 0x123456789a;
+	int64_t c_2 = 0;
+	int64_t c_3 = 7;
+	uintptr_t c_4 = func observe(uintptr_t): void;
+	l_1 = START(l_11);
+	int64_t d_2, l_2 = LOAD(l_1, c_1);
+	bool d_3 = NE(d_2, c_2);
+	l_3 = IF(l_2, d_3);
+	l_4 = IF_TRUE(l_3);
+	l_5 = CALL/1(l_4, c_4, c_1);
+	l_6 = END(l_5);
+	l_7 = IF_FALSE(l_3);
+	l_8 = STORE(l_7, c_1, c_3);
+	l_9 = END(l_8);
+	l_10 = MERGE(l_6, l_9);
+	l_12 = STORE(l_10, c_1, d_2);
+	l_11 = RETURN(l_12);
+}
+--EXPECT--
+observe:
+	retq
+
+test:
+	pushq %rbx
+	movabsq $0x123456789a, %rdi
+	movq (%rdi), %rbx
+	testq %rbx, %rbx
+	je .L1
+	callq observe
+	jmp .L2
+.L1:
+	movq $7, (%rdi)
+.L2:
+	movabsq $0x123456789a, %rax
+	movq %rbx, (%rax)
+	popq %rbx
+	retq

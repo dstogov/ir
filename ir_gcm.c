@@ -693,6 +693,10 @@ int ir_gcm(ir_ctx *ctx)
 
 		ir_list_free(&queue_early);
 
+#if defined(IR_TARGET_X64)
+		ir_reuse_literal_addresses(ctx);
+#endif
+
 		return 1;
 	}
 
@@ -810,6 +814,10 @@ int ir_gcm(ir_ctx *ctx)
 			fprintf(stderr, "%d -> %d\n", n, ctx->cfg_map[n]);
 		}
 	}
+#endif
+
+#if defined(IR_TARGET_X64)
+	ir_reuse_literal_addresses(ctx);
 #endif
 
 	return 1;
