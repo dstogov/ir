@@ -1,5 +1,5 @@
 --TEST--
-Many duplicate CASE_VAL values in one SWITCH
+Duplicate CASE_VAL values in a SWITCH large enough to rebalance the check
 --CODE--
 {
 	int32_t c_1 = 0;
@@ -69,18 +69,18 @@ Many duplicate CASE_VAL values in one SWITCH
 	l_53 = RETURN(l_52, d_2);
 }
 --EXPECT--
-ir_base[3].op (SWITCH) successors ir_base[8] (CASE_VAL) and ir_base[32] (CASE_VAL) must not both match 0
-ir_base[3].op (SWITCH) successors ir_base[16] (CASE_VAL) and ir_base[40] (CASE_VAL) must not both match 2
+ir_base[3].op (SWITCH) successors ir_base[4] (CASE_VAL) and ir_base[28] (CASE_VAL) must not both match 20
 ir_base[3].op (SWITCH) successors ir_base[6] (CASE_VAL) and ir_base[30] (CASE_VAL) must not both match 4
+ir_base[3].op (SWITCH) successors ir_base[8] (CASE_VAL) and ir_base[32] (CASE_VAL) must not both match 0
+ir_base[3].op (SWITCH) successors ir_base[10] (CASE_VAL) and ir_base[34] (CASE_VAL) must not both match 22
+ir_base[3].op (SWITCH) successors ir_base[12] (CASE_VAL) and ir_base[36] (CASE_VAL) must not both match 14
 ir_base[3].op (SWITCH) successors ir_base[14] (CASE_VAL) and ir_base[38] (CASE_VAL) must not both match 6
+ir_base[3].op (SWITCH) successors ir_base[16] (CASE_VAL) and ir_base[40] (CASE_VAL) must not both match 2
+ir_base[3].op (SWITCH) successors ir_base[18] (CASE_VAL) and ir_base[42] (CASE_VAL) must not both match 12
+ir_base[3].op (SWITCH) successors ir_base[20] (CASE_VAL) and ir_base[44] (CASE_VAL) must not both match 18
+ir_base[3].op (SWITCH) successors ir_base[22] (CASE_VAL) and ir_base[46] (CASE_VAL) must not both match 16
 ir_base[3].op (SWITCH) successors ir_base[24] (CASE_VAL) and ir_base[48] (CASE_VAL) must not both match 8
 ir_base[3].op (SWITCH) successors ir_base[26] (CASE_VAL) and ir_base[50] (CASE_VAL) must not both match 10
-ir_base[3].op (SWITCH) successors ir_base[18] (CASE_VAL) and ir_base[42] (CASE_VAL) must not both match 12
-ir_base[3].op (SWITCH) successors ir_base[12] (CASE_VAL) and ir_base[36] (CASE_VAL) must not both match 14
-ir_base[3].op (SWITCH) successors ir_base[22] (CASE_VAL) and ir_base[46] (CASE_VAL) must not both match 16
-ir_base[3].op (SWITCH) successors ir_base[20] (CASE_VAL) and ir_base[44] (CASE_VAL) must not both match 18
-ir_base[3].op (SWITCH) successors ir_base[4] (CASE_VAL) and ir_base[28] (CASE_VAL) must not both match 20
-ir_base[3].op (SWITCH) successors ir_base[10] (CASE_VAL) and ir_base[34] (CASE_VAL) must not both match 22
 ERROR: IR check failed
 ERROR: function compilation failed at line 68
 

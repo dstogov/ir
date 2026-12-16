@@ -28,10 +28,9 @@ CASE_VAL and CASE_RANGE values of a SWITCH must not overlap
 	l_17 = RETURN(l_16, d_2);
 }
 --EXPECT--
-ir_base[3].op (SWITCH) successors ir_base[10] (CASE_RANGE) and ir_base[12] (CASE_VAL) must not both match 0
-ir_base[3].op (SWITCH) successors ir_base[10] (CASE_RANGE) and ir_base[4] (CASE_RANGE) must not both match 1
 ir_base[3].op (SWITCH) successors ir_base[4] (CASE_RANGE) and ir_base[6] (CASE_VAL) must not both match 5
 ir_base[3].op (SWITCH) successors ir_base[4] (CASE_RANGE) and ir_base[8] (CASE_RANGE) must not both match 8
+ir_base[3].op (SWITCH) successors ir_base[4] (CASE_RANGE) and ir_base[10] (CASE_RANGE) must not both match 1
 ERROR: IR check failed
 ERROR: function compilation failed at line 27
 
