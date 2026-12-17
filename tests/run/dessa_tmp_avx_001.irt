@@ -1,0 +1,72 @@
+--TEST--
+GH-391: a 32-byte de-SSA temporary saved below SP must not overwrite the frame
+--TARGET--
+x86*
+--ARGS--
+-O1 -mavx --run
+--CODE--
+func nop(): void
+{
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1);
+}
+func test(int32_t): int32_t
+{
+	<int32_t*8> c_a = {1, 2, 3, 4, 5, 6, 7, 8};
+	<int32_t*8> c_b = {10, 20, 30, 40, 50, 60, 70, 80};
+	uintptr_t c_nop = func nop(): void;
+	int32_t c_0 = 0;
+	int32_t c_1 = 1;
+	uintptr_t c_32 = 32;
+	uintptr_t c_4 = 4;
+	uintptr_t c_28 = 28;
+	int64_t c_canary = 1234567;
+	l_1 = START(l_ret);
+	int32_t n = PARAM(l_1, "n", 1);
+	uintptr_t buf, l_2 = ALLOCA(l_1, c_32, 32);
+	uintptr_t buf2, l_2b = ALLOCA(l_2, c_32, 32);
+	l_2c = STORE(l_2b, buf, c_canary);
+	uintptr_t bufc = ADD(buf, c_4);
+	l_2d = STORE(l_2c, buf2, c_canary);
+	l_3 = END(l_2d);
+	l_4 = LOOP_BEGIN(l_3, l_back);
+	<int32_t*8> a = PHI(l_4, c_a, b);
+	<int32_t*8> b = PHI(l_4, c_b, a);
+	int32_t i = PHI(l_4, c_0, i1);
+	l_5 = CALL(l_4, c_nop);
+	int32_t i1 = ADD(i, c_1);
+	bool d = LT(i1, n);
+	l_6 = IF(l_5, d);
+	l_7 = IF_TRUE(l_6);
+	l_back = LOOP_END(l_7);
+	l_8 = IF_FALSE(l_6);
+	int64_t k1, l_8a = LOAD(l_8, buf);
+	int64_t k2, l_8b = LOAD(l_8a, buf2);
+	uintptr_t c_v = 0;
+	l_9 = STORE(l_8b, buf, a);
+	uintptr_t q = ADD(buf, c_28);
+	int32_t x, l_10 = LOAD(l_9, buf);
+	int32_t y, l_11 = LOAD(l_10, q);
+	int32_t r = ADD(x, y);
+	int32_t r2 = ADD(r, i1);
+	int64_t ks = ADD(k1, k2);
+	int32_t kt = TRUNC(ks);
+	int32_t r3 = ADD(r2, kt);
+	l_ret = RETURN(l_11, r3);
+}
+func main(): int32_t
+{
+	uintptr_t c_t = func test(int32_t): int32_t;
+	uintptr_t c_p = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_f = "%d %d\n";
+	int32_t c_3 = 3;
+	int32_t c_4 = 4;
+	int32_t c_0 = 0;
+	l_1 = START(l_5);
+	int32_t d_1, l_2 = CALL/1(l_1, c_t, c_3);
+	int32_t d_2, l_3 = CALL/1(l_2, c_t, c_4);
+	int32_t d_3, l_4 = CALL/3(l_3, c_p, c_f, d_1, d_2);
+	l_5 = RETURN(l_4, c_0);
+}
+--EXPECT--
+2469146 2469228
