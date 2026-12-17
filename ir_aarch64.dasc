@@ -58,7 +58,7 @@ IR_ALWAYS_INLINE ir_mem ir_mem_add(ir_ctx *ctx, ir_mem mem, int32_t offset)
 {
 	intptr_t long_offset = (intptr_t)IR_MEM_OFFSET(mem) + (intptr_t)offset;
 
-	if (UNEXPECTED(offset > 0x7fffffff)) {
+	if (UNEXPECTED(long_offset > 0x7fffffff)) {
 		IR_ASSERT(0 && "fused offset is too large");
 		ctx->status = IR_ERROR_FUSION;
 	}
