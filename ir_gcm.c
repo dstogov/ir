@@ -1061,6 +1061,18 @@ static void ir_schedule_print_list(const ir_ctx *ctx, uint32_t b, const ir_ref *
 }
 #endif
 
+static void ir_schedule_move_before(ir_ref *_next, ir_ref *_prev, ir_ref ref, ir_ref before)
+{
+	/* remove "ref" */
+	_prev[_next[ref]] = _prev[ref];
+	_next[_prev[ref]] = _next[ref];
+	/* insert before "before" */
+	_prev[ref] = _prev[before];
+	_next[ref] = before;
+	_next[_prev[before]] = ref;
+	_prev[before] = ref;
+}
+
 /* Simple Stable Topological Sort */
 static void ir_schedule_topsort(const ir_ctx *ctx, uint32_t b, const ir_block *bb,
                                 ir_ref *_xlat, ir_ref *_next, ir_ref *_prev,
@@ -1139,6 +1151,23 @@ restart:
 		_xlat[i] = *insns_count;
 		*insns_count += ir_insn_inputs_to_len(n);
 		IR_ASSERT(_next[i] != IR_UNUSED);
+
+		if (insn->op >= IR_ADD_OV && insn->op <= IR_MUL_OV) {
+			/* Keep OVERFLOW right after it, or after a STORE of it (x86 fuses them) */
+			ir_ref next = _next[i];
+			const ir_insn *next_insn = &ctx->ir_base[next];
+
+			if ((next_insn->op == IR_STORE || next_insn->op == IR_VSTORE)
+			 && next_insn->op3 == i
+			 && (IR_IS_CONST_REF(next_insn->op2) || _xlat[next_insn->op2])) {
+				next = _next[next];
+			}
+			for (j = ctx->use_lists[i].count, p = &ctx->use_edges[ctx->use_lists[i].refs]; j > 0; p++, j--) {
+				if (ctx->ir_base[*p].op == IR_OVERFLOW && ctx->cfg_map[*p] == b && !_xlat[*p] && *p != next) {
+					ir_schedule_move_before(_next, _prev, *p, next);
+				}
+			}
+		}
 		i = _next[i];
 	}
 }
