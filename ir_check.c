@@ -198,15 +198,29 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			return NULL;
 		case IR_ADD:
 		case IR_SUB:
+			if (input_type == type) {
+				/* pass */
+			} else if (type == IR_ADDR
+					&& (j == 2 || insn->op == IR_ADD)
+					&& IR_IS_TYPE_INT(input_type)
+					&& ir_type_size[input_type] == ir_type_size[IR_ADDR]
+					&& ctx->ir_base[(j == 1) ? insn->op2 : insn->op1].type == IR_ADDR) {
+				/* ADDR = ADD(ADDR, SIZE_T), ADDR = ADD(SIZE_T, ADDR), ADDR = SUB(ADDR, SIZE_T) */
+			} else if (input_type == IR_ADDR
+					&& insn->op == IR_SUB
+					&& IR_IS_TYPE_INT(type)
+					&& ir_type_size[type] == ir_type_size[IR_ADDR]
+					&& ctx->ir_base[(j == 1) ? insn->op2 : insn->op1].type == IR_ADDR) {
+				/* SIZE_T = SUB(ADDR, ADDR) */
+			} else {
+				return "a compatible type";
+			}
+			return NULL;
 		case IR_MUL:
 		case IR_OR:
 		case IR_AND:
 		case IR_XOR:
-			// TODO: As exception we should support only 3 cases:
-			// ADDR = ADDR + [u]intptr_t
-			// ADDR = ADDR - [u]intptr_t
-			// [u]intptr_t = ADDR - ADDR
-			// ???
+			/* addr may mix with [u]intptr_t to support tagged pointers */
 			if (!ir_check_types_compatible(input_type, type)) return "the same type as result";
 			return NULL;
 		case IR_DIV:
