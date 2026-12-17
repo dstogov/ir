@@ -46,13 +46,19 @@ static void ir_resolve_label_syms(ir_ctx *ctx)
 	}
 }
 
+/* plain char is unsigned on Linux AArch64, but IR_CHAR is signed */
+static const char *ir_emit_c_scalar_type_name(ir_type type)
+{
+	return type == IR_CHAR ? "signed char" : ir_type_cname[type];
+}
+
 static void ir_emit_c_type_name(ir_type type, FILE *f)
 {
 	if (IR_IS_TYPE_VECTOR(type)) {
 		fprintf(f, "%s __attribute__((__vector_size__(%d)))",
-			ir_type_cname[IR_VECTOR_BASE_TYPE(type)], IR_VECTOR_SIZE(type));
+			ir_emit_c_scalar_type_name(IR_VECTOR_BASE_TYPE(type)), IR_VECTOR_SIZE(type));
 	} else {
-		fprintf(f, "%s", ir_type_cname[type]);
+		fprintf(f, "%s", ir_emit_c_scalar_type_name(type));
 	}
 }
 
