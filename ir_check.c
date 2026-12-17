@@ -967,7 +967,12 @@ bool ir_check(const ir_ctx *ctx)
 				}
 				IR_FALLTHROUGH;
 			case IR_CALL:
-				if (n < 2 || insn->op2 <= -ctx->consts_count || insn->op2 >= ctx->insns_count) {
+				if (n < 2) {
+					fprintf(stderr, "ir_base[%d] %s must have a target\n", i, ir_op_name[insn->op]);
+					ok = 0;
+					break;
+				}
+				if (insn->op2 <= -ctx->consts_count || insn->op2 >= ctx->insns_count) {
 					/* invalid operand (already reported) */
 					break;
 				}
