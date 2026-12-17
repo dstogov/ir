@@ -1,0 +1,27 @@
+--TEST--
+001: char constants are printed as C char literals or signed numbers
+--CODE--
+{
+	char c_1 = 97;
+	char c_2 = 92;
+	char c_3 = 39;
+	char c_4 = 10;
+	char c_5 = 0;
+	char c_6 = 127;
+	char c_7 = -128;
+	char c_8 = -1;
+	char c_9 = 9;
+	char c_10 = 1;
+	uintptr_t c_11 = func use(char, char, char, char, char): void;
+	l_1 = START(l_4);
+	l_2 = CALL/5(l_1, c_11, c_1, c_2, c_3, c_4, c_5);
+	l_3 = CALL/5(l_2, c_11, c_6, c_7, c_8, c_9, c_10);
+	l_4 = RETURN(l_3, null);
+}
+--EXPECT--
+void test(void)
+{
+	use('a', '\\', '\'', 10, 0);
+	use(127, -128, -1, 9, 1);
+	return;
+}
