@@ -914,7 +914,7 @@ int ir_compute_live_ranges(ir_ctx *ctx)
 				int32_t v;
 				uint32_t use_flags = IR_USE_FLAGS(def_flags, j);
 
-				if (input > 0) {
+				if (input > 0 && IR_OPND_KIND(flags, j) == IR_OPND_DATA) {
 					v = ctx->vregs[input];
 					if (v > 0) {
 						use_pos = IR_USE_LIVE_POS_FROM_REF(ref);
@@ -1658,7 +1658,7 @@ int ir_compute_live_ranges(ir_ctx *ctx)
 				int32_t v;
 				uint32_t use_flags = IR_USE_FLAGS(def_flags, j);
 
-				if (input > 0) {
+				if (input > 0 && IR_OPND_KIND(flags, j) == IR_OPND_DATA) {
 					v = ctx->vregs[input];
 					if (v > 0) {
 						use_pos = IR_USE_LIVE_POS_FROM_REF(ref);
