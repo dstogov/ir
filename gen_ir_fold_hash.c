@@ -255,8 +255,11 @@ int main(int argc, char **argv)
 
 	IR_OPS(IR_OP_ADD)
 
-	ir_strtab_lookup(&strtab, "C_INTPTR",  sizeof("C_INTPTR") - 1, IR_C_INTPTR + 1);
-	ir_strtab_lookup(&strtab, "C_UINTPTR", sizeof("C_IINTPTR") - 1, IR_C_UINTPTR + 1);
+#define ADD_OP_ALIAS(name) \
+    ir_strtab_lookup(&strtab, #name, sizeof(#name) - 1, IR_ ## name + 1)
+
+	ADD_OP_ALIAS(C_INTPTR);
+	ADD_OP_ALIAS(C_UINTPTR);
 
 	while (fgets(buf, sizeof(buf) - 1, f)) {
 		size_t len = strlen(buf);
