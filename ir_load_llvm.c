@@ -1613,9 +1613,9 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		ir_type op_type = llvm2ir_type(ctx, LLVMTypeOf(LLVMGetOperand(insn, 0)));
 		ir_ref a = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), op_type);
 		ir_ref b = llvm2ir_op(ctx, LLVMGetOperand(insn, 1), op_type);
-		ir_ref ref;
-
-		ref = ir_SUB(IR_I8, ir_BITCAST(IR_I8, ir_GT(a, b)), ir_BITCAST(IR_I8, ir_LT(a, b)));
+		ir_ref lt = ir_BITCAST(IR_I8, ir_LT(a, b));
+		ir_ref gt = ir_BITCAST(IR_I8, ir_GT(a, b));
+		ir_ref ref = ir_SUB(IR_I8, gt, lt);
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		if (ir_type_size[type] > 1) {
@@ -1630,9 +1630,10 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		ir_type op_type = llvm2ir_type(ctx, LLVMTypeOf(LLVMGetOperand(insn, 0)));
 		ir_ref a = llvm2ir_op(ctx, LLVMGetOperand(insn, 0), op_type);
 		ir_ref b = llvm2ir_op(ctx, LLVMGetOperand(insn, 1), op_type);
-		ir_ref ref;
+		ir_ref lt = ir_BITCAST(IR_I8, ir_ULT(a, b));
+		ir_ref gt = ir_BITCAST(IR_I8, ir_UGT(a, b));
+		ir_ref ref = ir_SUB(IR_I8, gt, lt);
 
-		ref = ir_SUB(IR_I8, ir_BITCAST(IR_I8, ir_UGT(a, b)), ir_BITCAST(IR_I8, ir_ULT(a, b)));
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		if (ir_type_size[type] > 1) {
