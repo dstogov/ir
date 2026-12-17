@@ -2679,7 +2679,7 @@ static void ir_emit_prologue(ir_ctx *ctx)
 				ir_emit_load_imm_int(ctx, IR_ADDR, IR_REG_INT_TMP, ctx->call_stack_size);
 				|	sub sp, sp, Rx(IR_REG_INT_TMP)
 			}
-}
+		}
 	} else if (ctx->stack_frame_size + ctx->call_stack_size) {
 		if (ctx->fixed_stack_red_zone) {
 			IR_ASSERT(ctx->stack_frame_size + ctx->call_stack_size <= ctx->fixed_stack_red_zone);
