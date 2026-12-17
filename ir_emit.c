@@ -767,7 +767,7 @@ static void _print_dessa_op(ir_ctx *ctx, ir_mem *mem_slots, const char *op, ir_r
 
 static void ir_emit_dessa_move(ir_ctx *ctx, ir_mem *mem_slots,
                                ir_type type, ir_ref to, ir_ref from,
-                               ir_reg tmp_reg, ir_reg tmp_fp_reg)
+                               ir_reg tmp_reg, ir_reg tmp_fp_reg, uint32_t tmp_stack)
 {
 	ir_mem mem_from, mem_to;
 
@@ -803,10 +803,16 @@ static void ir_emit_dessa_move(ir_ctx *ctx, ir_mem *mem_slots,
 		} else {
 			DESSA_LOG("MOVE", from, "->", to, type);
 			mem_from = mem_slots[from - IR_REG_NUM];
+			if (tmp_stack && IR_MEM_BASE(mem_from) == IR_REG_STACK_POINTER) {
+				mem_from = IR_MEM_ADD(mem_from, tmp_stack);
+			}
 			ir_emit_load_mem(ctx, type, to, mem_from);
 		}
 	} else {
 		mem_to = mem_slots[to - IR_REG_NUM];
+		if (tmp_stack && IR_MEM_BASE(mem_to) == IR_REG_STACK_POINTER) {
+			mem_to = IR_MEM_ADD(mem_to, tmp_stack);
+		}
 		if (IR_IS_CONST_REF(from)) {
 			if (-from < ctx->consts_count) {
 				/* constant reference */
@@ -854,6 +860,9 @@ static void ir_emit_dessa_move(ir_ctx *ctx, ir_mem *mem_slots,
 			ir_emit_store_mem(ctx, type, mem_to, from);
 		} else {
 			mem_from = mem_slots[from - IR_REG_NUM];
+			if (tmp_stack && IR_MEM_BASE(mem_from) == IR_REG_STACK_POINTER) {
+				mem_from = IR_MEM_ADD(mem_from, tmp_stack);
+			}
 			IR_ASSERT(IR_MEM_VAL(mem_to) != IR_MEM_VAL(mem_from));
 			ir_reg tmp = IR_IS_TYPE_INT(type) ?  tmp_reg : tmp_fp_reg;
 			IR_ASSERT(tmp != IR_REG_NONE);
@@ -865,14 +874,35 @@ static void ir_emit_dessa_move(ir_ctx *ctx, ir_mem *mem_slots,
 	}
 }
 
+IR_ALWAYS_INLINE ir_mem ir_dessa_get_tmp_spill_slot(ir_ctx *ctx, ir_type type, uint32_t *tmp_stack_ptr)
+{
+	ir_common_backend_data *data = ctx->data;
+	uint32_t red_zone = (data->ra_data.cc) ? data->ra_data.cc->red_zone : 0;
+	uint32_t size = ir_get_type_size(type);
+
+	size = IR_ALIGNED_SIZE(size, 16);
+	if (red_zone < size) {
+		uint32_t tmp_stack = *tmp_stack_ptr;
+
+		if (tmp_stack < size) {
+			ir_stack_alloca(ctx, size - tmp_stack);
+			*tmp_stack_ptr = size;
+		}
+		return IR_MEM_BO(IR_REG_STACK_POINTER, 0);
+    } else {
+		return IR_MEM_BO(IR_REG_STACK_POINTER, (0 - size));
+	}
+}
+
 IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int32_t *pred, int32_t *loc,
                                              int8_t *types, ir_bitset todo, int32_t root,
-                                             ir_reg tmp_reg, ir_reg tmp_fp_reg)
+                                             ir_reg tmp_reg, ir_reg tmp_fp_reg, uint32_t *tmp_stack_ptr)
 {
 	ir_ref from;
 	ir_mem tmp_spill_slot;
 	ir_type type;
 	int32_t to = root;
+	uint32_t tmp_stack = *tmp_stack_ptr;
 
 	IR_MEM_VAL(tmp_spill_slot) = 0;
 	IR_ASSERT(!IR_IS_CONST_REF(to));
@@ -924,7 +954,12 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 		if (to < IR_REG_NUM) {
 			ir_emit_mov(ctx, type, tmp_reg, to);
 		} else {
-			ir_emit_load_mem_int(ctx, type, tmp_reg, mem_slots[to - IR_REG_NUM]);
+			ir_mem mem_from = mem_slots[to - IR_REG_NUM];
+
+			if (tmp_stack && IR_MEM_BASE(mem_from) == IR_REG_STACK_POINTER) {
+				mem_from = IR_MEM_ADD(mem_from, tmp_stack);
+			}
+			ir_emit_load_mem_int(ctx, type, tmp_reg, mem_from);
 		}
 	} else {
 #ifdef IR_HAVE_SWAP_FP
@@ -946,7 +981,12 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 		if (to < IR_REG_NUM) {
 			ir_emit_fp_mov(ctx, type, tmp_fp_reg, to);
 		} else {
-			ir_emit_load_mem_fp(ctx, type, tmp_fp_reg, mem_slots[to - IR_REG_NUM]);
+			ir_mem mem_from = mem_slots[to - IR_REG_NUM];
+
+			if (tmp_stack && IR_MEM_BASE(mem_from) == IR_REG_STACK_POINTER) {
+				mem_from = IR_MEM_ADD(mem_from, tmp_stack);
+			}
+			ir_emit_load_mem_fp(ctx, type, tmp_fp_reg, mem_from);
 		}
 	}
 
@@ -966,12 +1006,13 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 			if (!IR_MEM_VAL(tmp_spill_slot)) {
 				/* Free a register, saving it in a temporary spill slot */
 				DESSA_LOG_EX("MOVE", tmp, "->", DESSA_STACK, type, "free TMP");
-				tmp_spill_slot = IR_MEM_BO(IR_REG_STACK_POINTER, -16);
+				tmp_spill_slot = ir_dessa_get_tmp_spill_slot(ctx, type, &tmp_stack);
+				*tmp_stack_ptr = tmp_stack;
 				ir_emit_store_mem(ctx, type, tmp_spill_slot, tmp);
 			}
-			ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg);
+			ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg, tmp_stack);
 		} else {
-			ir_emit_dessa_move(ctx, mem_slots, type, to, r, IR_REG_NONE, IR_REG_NONE);
+			ir_emit_dessa_move(ctx, mem_slots, type, to, r, IR_REG_NONE, IR_REG_NONE, tmp_stack);
 		}
 		ir_bitset_excl(todo, to);
 		loc[from] = to;
@@ -984,7 +1025,7 @@ IR_ALWAYS_INLINE void ir_dessa_resolve_cycle(ir_ctx *ctx, ir_mem *mem_slots, int
 		DESSA_LOG_EX("MOVE", DESSA_STACK, "->", reg, type, "restore TMP");
 		ir_emit_load_mem(ctx, type, reg, tmp_spill_slot);
 	}
-	ir_emit_dessa_move(ctx, mem_slots, type, to, loc[from], IR_REG_NONE, IR_REG_NONE);
+	ir_emit_dessa_move(ctx, mem_slots, type, to, loc[from], IR_REG_NONE, IR_REG_NONE, tmp_stack);
 	ir_bitset_excl(todo, to);
 	loc[from] = to;
 }
@@ -999,13 +1040,14 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 	ir_type type;
 	uint32_t len;
 	ir_bitset todo, ready, srcs, visited;
+	uint32_t tmp_stack = 0;
 
 	if (count == 1) {
 		to = copies[0].to;
 		from = copies[0].from;
 		IR_ASSERT(from != to);
 		type = copies[0].type;
-		ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg);
+		ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg, tmp_stack);
 		return 1;
 	}
 
@@ -1049,19 +1091,28 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 		ir_bitset_excl(ready, tmp_fp_reg);
 	}
 	while ((to = ir_bitset_pop_first(ready, len)) >= 0) {
+		count--;
 		ir_bitset_excl(todo, to);
 		type = types[to];
 		from = pred[to];
 		if (IR_IS_CONST_REF(from)) {
-			ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg);
+			ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg, tmp_stack);
 		} else {
 			int32_t r = loc[from];
-			ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg);
+			ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg, tmp_stack);
 			loc[from] = to;
 			if (from == r && ir_bitset_in(todo, from) && from != tmp_reg && from != tmp_fp_reg) {
 				ir_bitset_incl(ready, from);
 			}
 		}
+	}
+
+	if (count == 0) {
+		IR_ASSERT(ir_bitset_empty(todo, len));
+
+		ir_mem_free(todo);
+		ir_mem_free(loc);
+		return 1;
 	}
 
 	/* then we resolve all "windmill axles" - cycles (this requres temporary registers) */
@@ -1080,7 +1131,7 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 			if (ir_bitset_in(visited, to)) {
 				/* We found a cycle. Resolve it. */
 				ir_bitset_incl(visited, to);
-				ir_dessa_resolve_cycle(ctx, mem_slots, pred, loc, types, todo, to, tmp_reg, tmp_fp_reg);
+				ir_dessa_resolve_cycle(ctx, mem_slots, pred, loc, types, todo, to, tmp_reg, tmp_fp_reg, &tmp_stack);
 				break;
 			}
 			ir_bitset_incl(visited, to);
@@ -1113,11 +1164,11 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 					if (!IR_MEM_VAL(tmp_spill_slot)) {
 						/* Free a register, saving it in a temporary spill slot */
 						DESSA_LOG_EX("MOVE", tmp_fp_reg, "->", DESSA_STACK, tmp_type, "free TMP");
-						tmp_spill_slot = IR_MEM_BO(IR_REG_STACK_POINTER, -16);
+						tmp_spill_slot = ir_dessa_get_tmp_spill_slot(ctx, tmp_type, &tmp_stack);
 						ir_emit_store_mem(ctx, tmp_type, tmp_spill_slot, tmp_fp_reg);
 					}
 				}
-				ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg);
+				ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg, tmp_stack);
 			} else {
 				int32_t r = loc[from];
 
@@ -1126,11 +1177,11 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 					if (!IR_MEM_VAL(tmp_spill_slot)) {
 						/* Free a register, saving it in a temporary spill slot */
 						DESSA_LOG_EX("MOVE", tmp_fp_reg, "->", DESSA_STACK, tmp_type, "frss TMP");
-						tmp_spill_slot = IR_MEM_BO(IR_REG_STACK_POINTER, -16);
+						tmp_spill_slot = ir_dessa_get_tmp_spill_slot(ctx, tmp_type, &tmp_stack);
 						ir_emit_store_mem(ctx, tmp_type, tmp_spill_slot, tmp_fp_reg);
 					}
 				}
-				ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg);
+				ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg, tmp_stack);
 				loc[from] = to;
 				if (from == r && ir_bitset_in(todo, from)) {
 					ir_bitset_incl(ready, from);
@@ -1168,11 +1219,11 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 					if (!IR_MEM_VAL(tmp_spill_slot)) {
 						/* Free a register, saving it in a temporary spill slot */
 						DESSA_LOG_EX("MOVE", tmp_reg, "->", DESSA_STACK, tmp_type, "free TMP");
-						tmp_spill_slot = IR_MEM_BO(IR_REG_STACK_POINTER, -16);
+						tmp_spill_slot = ir_dessa_get_tmp_spill_slot(ctx, tmp_type, &tmp_stack);
 						ir_emit_store_mem(ctx, tmp_type, tmp_spill_slot, tmp_reg);
 					}
 				}
-				ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg);
+				ir_emit_dessa_move(ctx, mem_slots, type, to, from, tmp_reg, tmp_fp_reg, tmp_stack);
 			} else {
 				int32_t r = loc[from];
 
@@ -1181,11 +1232,11 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 					if (!IR_MEM_VAL(tmp_spill_slot)) {
 						/* Free a register, saving it in a temporary spill slot */
 						DESSA_LOG_EX("MOVE", tmp_reg, "->", DESSA_STACK, tmp_type, "free TMP");
-						tmp_spill_slot = IR_MEM_BO(IR_REG_STACK_POINTER, -16);
+						tmp_spill_slot = ir_dessa_get_tmp_spill_slot(ctx, tmp_type, &tmp_stack);
 						ir_emit_store_mem(ctx, tmp_type, tmp_spill_slot, tmp_reg);
 					}
 				}
-				ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg);
+				ir_emit_dessa_move(ctx, mem_slots, type, to, r, tmp_reg, tmp_fp_reg, tmp_stack);
 				loc[from] = to;
 				if (from == r && ir_bitset_in(todo, from)) {
 					ir_bitset_incl(ready, from);
@@ -1197,6 +1248,10 @@ static int ir_dessa_parallel_copy(ir_ctx *ctx, ir_dessa_copy *copies, int count,
 			DESSA_LOG_EX("MOVE", DESSA_STACK, "->", tmp_reg, tmp_type, "restore TMP");
 			ir_emit_load_mem(ctx, tmp_type, tmp_reg, tmp_spill_slot);
 		}
+	}
+
+	if (tmp_stack) {
+		ir_stack_free(ctx, tmp_stack);
 	}
 
 	IR_ASSERT(ir_bitset_empty(todo, len));

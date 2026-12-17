@@ -1553,6 +1553,7 @@ struct _ir_call_conv_dsc {
 	const int8_t *fp_param_regs;              /* registers for FP parameters */
 	const int8_t *vector_param_regs;          /* registers for SIMD vector parameters */
 	ir_regset     preserved_regs;             /* preserved or callee-saved registers */
+	uint32_t      red_zone;                   /* red zone: amount of stack below sp that may be safely used */
 };
 
 extern const ir_regset ir_scratch_regset[];

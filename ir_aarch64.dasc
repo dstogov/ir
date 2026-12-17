@@ -329,7 +329,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_sysv = {
 	(const int8_t[8]){IR_REG_V0, IR_REG_V1, IR_REG_V2, IR_REG_V3, IR_REG_V4, IR_REG_V5, IR_REG_V6, IR_REG_V7},
 	(const int8_t[8]){IR_REG_V0, IR_REG_V1, IR_REG_V2, IR_REG_V3, IR_REG_V4, IR_REG_V5, IR_REG_V6, IR_REG_V7},
 	IR_REGSET_INTERVAL(IR_REG_X19, IR_REG_X30) | IR_REGSET_INTERVAL(IR_REG_V8, IR_REG_V15),
-
+	0,           /* red zone                */
 };
 
 const ir_call_conv_dsc ir_call_conv_aarch64_darwin = {
@@ -355,7 +355,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_darwin = {
 	(const int8_t[8]){IR_REG_V0, IR_REG_V1, IR_REG_V2, IR_REG_V3, IR_REG_V4, IR_REG_V5, IR_REG_V6, IR_REG_V7},
 	(const int8_t[8]){IR_REG_V0, IR_REG_V1, IR_REG_V2, IR_REG_V3, IR_REG_V4, IR_REG_V5, IR_REG_V6, IR_REG_V7},
 	IR_REGSET_INTERVAL(IR_REG_X19, IR_REG_X30) | IR_REGSET_INTERVAL(IR_REG_V8, IR_REG_V15),
-
+	0,           /* red zone                */
 };
 
 const ir_call_conv_dsc ir_call_conv_aarch64_preserve_none = {
@@ -384,7 +384,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_preserve_none = {
 	(const int8_t[8]){IR_REG_V0, IR_REG_V1, IR_REG_V2, IR_REG_V3, IR_REG_V4, IR_REG_V5, IR_REG_V6, IR_REG_V7},
 	(const int8_t[8]){IR_REG_V0, IR_REG_V1, IR_REG_V2, IR_REG_V3, IR_REG_V4, IR_REG_V5, IR_REG_V6, IR_REG_V7},
 	IR_REGSET_EMPTY,
-
+	0,           /* red zone                */
 };
 
 #ifdef __APPLE__
@@ -2606,6 +2606,32 @@ static void ir_emit_fp_mov(ir_ctx *ctx, ir_type type, ir_reg dst, ir_reg src)
 	}
 }
 
+static void ir_stack_alloca(ir_ctx *ctx, int32_t size)
+{
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+
+	if (aarch64_may_encode_imm12(size)) {
+		|	sub sp, sp, #size
+	} else {
+		ir_emit_load_imm_int(ctx, IR_ADDR, IR_REG_INT_TMP, size);
+		|	sub sp, sp, Rx(IR_REG_INT_TMP)
+	}
+}
+
+static void ir_stack_free(ir_ctx *ctx, int32_t size)
+{
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+
+	if (aarch64_may_encode_imm12(size)) {
+		|	add sp, sp, #size
+	} else {
+		ir_emit_load_imm_int(ctx, IR_ADDR, IR_REG_INT_TMP, size);
+		|	add sp, sp, Rx(IR_REG_INT_TMP)
+	}
+}
+
 static void ir_emit_prologue(ir_ctx *ctx)
 {
 	ir_backend_data *data = ctx->data;
@@ -2637,7 +2663,7 @@ static void ir_emit_prologue(ir_ctx *ctx)
 				ir_emit_load_imm_int(ctx, IR_ADDR, IR_REG_INT_TMP, ctx->call_stack_size);
 				|	sub sp, sp, Rx(IR_REG_INT_TMP)
 			}
-		}
+}
 	} else if (ctx->stack_frame_size + ctx->call_stack_size) {
 		if (ctx->fixed_stack_red_zone) {
 			IR_ASSERT(ctx->stack_frame_size + ctx->call_stack_size <= ctx->fixed_stack_red_zone);

@@ -1481,6 +1481,7 @@ const ir_call_conv_dsc ir_call_conv_x86_64_ms = {
 	(const int8_t[4]){IR_REG_XMM0, IR_REG_XMM1, IR_REG_XMM2, IR_REG_XMM3},
 	IR_REGSET(IR_REG_RBX) | IR_REGSET(IR_REG_RBP) | IR_REGSET(IR_REG_RSI) | IR_REGSET(IR_REG_RDI) |
 		IR_REGSET_INTERVAL(IR_REG_R12, IR_REG_R15) | IR_REGSET_INTERVAL(IR_REG_XMM6, IR_REG_XMM15),
+	0,           /* red zone                */
 };
 
 const ir_call_conv_dsc ir_call_conv_x86_64_sysv = {
@@ -1508,7 +1509,7 @@ const ir_call_conv_dsc ir_call_conv_x86_64_sysv = {
 	(const int8_t[8]){IR_REG_XMM0, IR_REG_XMM1, IR_REG_XMM2, IR_REG_XMM3,
 	                  IR_REG_XMM4, IR_REG_XMM5, IR_REG_XMM6, IR_REG_XMM7},
 	IR_REGSET(IR_REG_RBX) | IR_REGSET(IR_REG_RBP) | IR_REGSET_INTERVAL(IR_REG_R12, IR_REG_R15),
-
+	128,          /* red zone                */
 };
 
 const ir_call_conv_dsc ir_call_conv_x86_64_preserve_none = {
@@ -1538,7 +1539,7 @@ const ir_call_conv_dsc ir_call_conv_x86_64_preserve_none = {
 	(const int8_t[8]){IR_REG_XMM0, IR_REG_XMM1, IR_REG_XMM2, IR_REG_XMM3,
 	                  IR_REG_XMM4, IR_REG_XMM5, IR_REG_XMM6, IR_REG_XMM7},
 	IR_REGSET(IR_REG_RBP),
-
+	128,          /* red zone                */
 };
 
 # ifdef _WIN64
@@ -1582,6 +1583,7 @@ const ir_call_conv_dsc ir_call_conv_x86_cdecl = {
 	NULL,
 	(const int8_t[3]){IR_REG_XMM0, IR_REG_XMM1, IR_REG_XMM2},
 	IR_REGSET(IR_REG_RBX) | IR_REGSET(IR_REG_RBP) | IR_REGSET(IR_REG_RSI) | IR_REGSET(IR_REG_RDI),
+	0,           /* red zone                */
 };
 
 const ir_call_conv_dsc ir_call_conv_x86_fastcall = {
@@ -1607,6 +1609,7 @@ const ir_call_conv_dsc ir_call_conv_x86_fastcall = {
 	NULL,
 	(const int8_t[3]){IR_REG_XMM0, IR_REG_XMM1, IR_REG_XMM2},
 	IR_REGSET(IR_REG_RBX) | IR_REGSET(IR_REG_RBP) | IR_REGSET(IR_REG_RSI) | IR_REGSET(IR_REG_RDI),
+	0,           /* red zone                */
 };
 
 # define ir_call_conv_default ir_call_conv_x86_cdecl
@@ -7155,6 +7158,14 @@ static void ir_stack_alloca(ir_ctx *ctx, int32_t size)
 	{
 		|	sub Ra(IR_REG_RSP), size
 	}
+}
+
+static void ir_stack_free(ir_ctx *ctx, int32_t size)
+{
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+
+	|	add Ra(IR_REG_RSP), size
 }
 
 static void ir_emit_prologue(ir_ctx *ctx)
