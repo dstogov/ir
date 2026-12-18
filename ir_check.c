@@ -191,7 +191,16 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 			return NULL;
 		case IR_COND:
 			if (j == 1) {
-				if (!IR_IS_TYPE_INT(input_type)) return "an integer";
+				if (IR_IS_TYPE_VECTOR(type)) {
+					if (!IR_IS_TYPE_VECTOR(input_type)
+					 || !IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(input_type))
+					 || ir_type_size[IR_VECTOR_BASE_TYPE(type)] != ir_type_size[IR_VECTOR_BASE_TYPE(input_type)]
+					 || IR_VECTOR_LENGTH(type) != IR_VECTOR_LENGTH(input_type)) {
+						return "a vector of integers of the same width and length as result vector";
+				    }
+				} else if (!IR_IS_TYPE_INT(input_type)) {
+					return "an integer";
+				}
 			} else {
 				if (input_type != type) return "the same type as result";
 			}

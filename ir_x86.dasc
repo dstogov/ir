@@ -1728,6 +1728,7 @@ const ir_call_conv_dsc ir_call_conv_x86_fastcall = {
 	_(VECTOR_FP2FP)        \
 	_(VECTOR_INT2FP)       \
 	_(VECTOR_FP2INT)       \
+	_(VECTOR_COND)         \
 	_(SHUFPD_11)           \
 	_(SHUFPD_22)           \
 	_(SHUFPD_12)           \
@@ -3312,6 +3313,35 @@ get_arg_hints:
 					&& IR_VECTOR_BASE_TYPE(insn->type) == IR_FLOAT
 					&& ir_type_size[IR_VECTOR_BASE_TYPE(ctx->ir_base[insn->op1].type)] < 4) {
 				constraints->tmp_regs[n] = IR_TMP_REG(2, ctx->ir_base[insn->op1].type, IR_LOAD_SUB_REF, IR_SAVE_SUB_REF);
+				n++;
+			}
+			break;
+		case IR_VECTOR_COND:
+			flags = IR_USE_MUST_BE_IN_REG | IR_OP1_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG | IR_OP3_MUST_BE_IN_REG;
+			insn = &ctx->ir_base[ref];
+			IR_ASSERT(IR_IS_TYPE_VECTOR(insn->type));
+
+			if (ctx->mflags & IR_X86_AVX) {
+				if (IR_VECTOR_SIZE(insn->type) == 32
+				 && (!(ctx->mflags & IR_X86_AVX2) && ir_type_size[IR_VECTOR_BASE_TYPE(insn->type)] < 4)) {
+					constraints->tmp_regs[n] = IR_TMP_REG(4, ctx->ir_base[insn->op1].type, IR_USE_SUB_REF, IR_SAVE_SUB_REF);
+					n++;
+				}
+			} else {
+				constraints->tmp_regs[n] = IR_TMP_REG(4, ctx->ir_base[insn->op1].type, IR_LOAD_SUB_REF, IR_SAVE_SUB_REF);
+				n++;
+			}
+
+			if (IR_IS_CONST_REF(insn->op1)) {
+				constraints->tmp_regs[n] = IR_TMP_REG(1, insn->type, IR_USE_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
+			if (IR_IS_CONST_REF(insn->op2)) {
+				constraints->tmp_regs[n] = IR_TMP_REG(2, insn->type, IR_USE_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
+			if (IR_IS_CONST_REF(insn->op3)) {
+				constraints->tmp_regs[n] = IR_TMP_REG(3, insn->type, IR_USE_SUB_REF, IR_DEF_SUB_REF);
 				n++;
 			}
 			break;
@@ -5334,6 +5364,11 @@ store_int:
 				return IR_IF_INT;
 			}
 		case IR_COND:
+#if IR_SIMD
+			if (IR_IS_TYPE_VECTOR(insn->type)) {
+				return IR_VECTOR_COND;
+			}
+#endif
 			if (!IR_IS_CONST_REF(insn->op1) && (ctx->use_lists[insn->op1].count == 1 || all_usages_are_fusable(ctx, insn->op1))) {
 				ir_insn *op1_insn = &ctx->ir_base[insn->op1];
 
@@ -27149,6 +27184,107 @@ static void ir_emit_vector_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_emit_store(ctx, insn->type, def, def_reg);
 	}
 }
+
+static void ir_emit_vector_cond(ir_ctx *ctx, ir_ref def, ir_insn *insn)
+{
+	ir_type type = insn->type;
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+	ir_reg def_reg = IR_REG_NUM(ctx->regs[def][0]);
+	ir_reg op1_reg = ctx->regs[def][1];
+	ir_reg op2_reg = ctx->regs[def][2];
+	ir_reg op3_reg = ctx->regs[def][3];
+	uint32_t width, element_size;
+
+	IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+	width = IR_VECTOR_SIZE(type);
+	element_size = ir_type_size[IR_VECTOR_BASE_TYPE(type)];
+
+	// TODO: COND with constant op1 may be implemented through PLENDPS/PLENDPD/PBLENDW/PBLENDD ???
+	// TODO: SSE4.1 may use BLENDVPS ???
+	// TODO: Fuze op2/op3 const/mem ???
+
+	IR_ASSERT(def_reg != IR_REG_NONE && op1_reg != IR_REG_NONE && op1_reg != IR_REG_NONE && op3_reg != IR_REG_NONE);
+
+	if (IR_REG_SPILLED(op1_reg)) {
+		op1_reg = IR_REG_NUM(op1_reg);
+		ir_emit_load(ctx, ctx->ir_base[insn->op1].type, op1_reg, insn->op1);
+	}
+	if (IR_REG_SPILLED(op2_reg)) {
+		op2_reg = IR_REG_NUM(op2_reg);
+		ir_emit_load(ctx, insn->type, op2_reg, insn->op2);
+	}
+	if (IR_REG_SPILLED(op3_reg)) {
+		op3_reg = IR_REG_NUM(op3_reg);
+		ir_emit_load(ctx, insn->type, op3_reg, insn->op3);
+	}
+
+	if (ctx->mflags & IR_X86_AVX) {
+		if (width == 32) {
+			if (element_size == 4) {
+				|	vblendvps ymm(def_reg-IR_REG_FP_FIRST), ymm(op3_reg-IR_REG_FP_FIRST), ymm(op2_reg-IR_REG_FP_FIRST), ymm(op1_reg-IR_REG_FP_FIRST)
+			} else if (element_size == 8) {
+				|	vblendvpd ymm(def_reg-IR_REG_FP_FIRST), ymm(op3_reg-IR_REG_FP_FIRST), ymm(op2_reg-IR_REG_FP_FIRST), ymm(op1_reg-IR_REG_FP_FIRST)
+			} else if (ctx->mflags & IR_X86_AVX2) {
+				IR_ASSERT(element_size == 1 || element_size == 2);
+				|	vpblendvb ymm(def_reg-IR_REG_FP_FIRST), ymm(op3_reg-IR_REG_FP_FIRST), ymm(op2_reg-IR_REG_FP_FIRST), ymm(op1_reg-IR_REG_FP_FIRST)
+			} else {
+				ir_reg tmp_reg = ctx->tmp_regs[def];
+
+				IR_ASSERT(tmp_reg != IR_REG_NONE && tmp_reg != def_reg);
+
+				if (tmp_reg != op1_reg && tmp_reg != op3_reg) {
+					|	vpand   ymm(tmp_reg-IR_REG_FP_FIRST), ymm(op1_reg-IR_REG_FP_FIRST), ymm(op2_reg-IR_REG_FP_FIRST)
+					|	vpandn  ymm(def_reg-IR_REG_FP_FIRST), ymm(op1_reg-IR_REG_FP_FIRST), ymm(op3_reg-IR_REG_FP_FIRST)
+				} else {
+					IR_ASSERT(def_reg != op1_reg && def_reg != op3_reg);
+					|	vpand   ymm(def_reg-IR_REG_FP_FIRST), ymm(op1_reg-IR_REG_FP_FIRST), ymm(op2_reg-IR_REG_FP_FIRST)
+					|	vpandn  ymm(tmp_reg-IR_REG_FP_FIRST), ymm(op1_reg-IR_REG_FP_FIRST), ymm(op3_reg-IR_REG_FP_FIRST)
+				}
+				|	vpor ymm(def_reg-IR_REG_FP_FIRST), ymm(def_reg-IR_REG_FP_FIRST), ymm(tmp_reg-IR_REG_FP_FIRST)
+			}
+		} else {
+			IR_ASSERT(width <= 16);
+			if (element_size == 4) {
+				|	vblendvps xmm(def_reg-IR_REG_FP_FIRST), xmm(op3_reg-IR_REG_FP_FIRST), xmm(op2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			} else if (element_size == 8) {
+				|	vblendvpd xmm(def_reg-IR_REG_FP_FIRST), xmm(op3_reg-IR_REG_FP_FIRST), xmm(op2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			} else {
+				IR_ASSERT(element_size == 1 || element_size == 2);
+				|	vpblendvb xmm(def_reg-IR_REG_FP_FIRST), xmm(op3_reg-IR_REG_FP_FIRST), xmm(op2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			}
+		}
+	} else {
+		ir_reg tmp_reg = ctx->tmp_regs[def];
+
+		IR_ASSERT(width <= 16);
+		IR_ASSERT(tmp_reg != IR_REG_NONE && tmp_reg != def_reg && tmp_reg != op1_reg && tmp_reg != op2_reg && tmp_reg != op3_reg);
+		if (def_reg == op1_reg) {
+			|	movdqa xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			|	pand   xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op2_reg-IR_REG_FP_FIRST)
+			|	pandn  xmm(def_reg-IR_REG_FP_FIRST), xmm(op3_reg-IR_REG_FP_FIRST)
+		} else if (def_reg == op2_reg) {
+			|	movdqa xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			|	pand   xmm(op2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			|	pandn  xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op3_reg-IR_REG_FP_FIRST)
+		} else if (def_reg == op3_reg) {
+			|	movdqa xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			|	pandn  xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op3_reg-IR_REG_FP_FIRST)
+			|	movdqa xmm(def_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			|	pand   xmm(def_reg-IR_REG_FP_FIRST), xmm(op2_reg-IR_REG_FP_FIRST)
+		} else {
+			|	movdqa xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			|	movdqa xmm(def_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
+			|	pand   xmm(tmp_reg-IR_REG_FP_FIRST), xmm(op2_reg-IR_REG_FP_FIRST)
+			|	pandn  xmm(def_reg-IR_REG_FP_FIRST), xmm(op3_reg-IR_REG_FP_FIRST)
+		}
+		|	por xmm(def_reg-IR_REG_FP_FIRST), xmm(tmp_reg-IR_REG_FP_FIRST)
+	}
+
+	if (IR_REG_SPILLED(ctx->regs[def][0])) {
+		ir_emit_store(ctx, insn->type, def, def_reg);
+	}
+}
 #endif
 
 static void ir_emit_exitcall(ir_ctx *ctx, ir_ref def, ir_insn *insn)
@@ -28257,6 +28393,9 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 					break;
 				case IR_VECTOR_INT2FP:
 					ir_emit_vector_int2fp(ctx, i, insn);
+					break;
+				case IR_VECTOR_COND:
+					ir_emit_vector_cond(ctx, i, insn);
 					break;
 #endif
 #if IR_X86_I64

@@ -829,6 +829,15 @@ static void ir_emit_conditional_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		ir_emit_def_ref(ctx, f, def);
 		fprintf(f, "select i1 ");
 		ir_emit_ref(ctx, f, insn->op1);
+	} else if (IR_IS_TYPE_VECTOR(type)) {
+		fprintf(f, "\t%%t%d = trunc ", def);
+		ir_emit_llvm_type_name(ctx->ir_base[insn->op1].type, f);
+		fprintf(f, " ");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " to <%d x i1>\n", IR_VECTOR_LENGTH(type));
+
+		ir_emit_def_ref(ctx, f, def);
+		fprintf(f, "select <%d x i1> %%t%d", IR_VECTOR_LENGTH(type), def);
 	} else {
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		fprintf(f, "\t%%t%d = icmp ne %s ", def, ir_type_llvm_name[type]);
@@ -838,9 +847,13 @@ static void ir_emit_conditional_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		fprintf(f, "select i1 %%t%d", def);
 	}
 
-	fprintf(f, ", %s ", ir_type_llvm_name[insn->type]);
+	fprintf(f, ", ");
+	ir_emit_llvm_type_name(insn->type, f);
+	fprintf(f, " ");
 	ir_emit_ref(ctx, f, insn->op2);
-	fprintf(f, ", %s ", ir_type_llvm_name[insn->type]);
+	fprintf(f, ", ");
+	ir_emit_llvm_type_name(insn->type, f);
+	fprintf(f, " ");
 	ir_emit_ref(ctx, f, insn->op3);
 	fprintf(f, "\n");
 }

@@ -1,0 +1,19 @@
+--TEST--
+001: COND for vectors
+--CODE--
+func test(<int32_t*4>, <int32_t*4>, <int32_t*4>): <int32_t*4>
+{
+	l_1 = START(l_6);
+	<int32_t*4> d_2 = PARAM(l_1, "arg_1", 1);
+	<int32_t*4> d_3 = PARAM(l_1, "arg_2", 2);
+	<int32_t*4> d_4 = PARAM(l_1, "arg_3", 3);
+	<int32_t*4> d_5 = COND(d_2, d_3, d_4);
+	l_6 = RETURN(l_1, d_5);
+}
+--EXPECT--
+define <4 x i32> @test(<4 x i32> %d2, <4 x i32> %d3, <4 x i32> %d4)
+{
+	%t5 = trunc <4 x i32> %d2 to <4 x i1>
+	%d5 = select <4 x i1> %t5, <4 x i32> %d3, <4 x i32> %d4
+	ret <4 x i32> %d5
+}

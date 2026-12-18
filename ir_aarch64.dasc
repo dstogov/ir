@@ -455,6 +455,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_preserve_none = {
 	_(VECTOR_FP2FP)        \
 	_(VECTOR_FP2INT)       \
 	_(VECTOR_INT2FP)       \
+	_(VECTOR_COND)         \
 	_(SHUFFLE_DUP)         \
 	_(SHUFFLE_REV2)        \
 	_(SHUFFLE_EXT)         \
@@ -1057,6 +1058,9 @@ get_arg_hints:
 				n++;
 			}
 			break;
+		case IR_VECTOR_COND:
+			flags = IR_DEF_REUSES_OP1_REG | IR_USE_MUST_BE_IN_REG | IR_OP1_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG | IR_OP2_MUST_BE_IN_REG;
+			break;
 #endif
 	}
 	constraints->tmps_count = n;
@@ -1619,7 +1623,13 @@ binop_fp:
 				goto binop_fp;
 			}
 			break;
-//		case IR_COND:
+		case IR_COND:
+#if IR_SIMD
+			if (IR_IS_TYPE_VECTOR(insn->type)) {
+				return IR_VECTOR_COND;
+			}
+#endif
+			return IR_COND;
 		case IR_COPY:
 			if (IR_IS_TYPE_INT(insn->type)) {
 				return IR_COPY_INT | IR_MAY_REUSE;
@@ -9363,6 +9373,49 @@ static void ir_emit_vector_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		ir_emit_store(ctx, insn->type, def, def_reg);
 	}
 }
+
+static void ir_emit_vector_cond(ir_ctx *ctx, ir_ref def, ir_insn *insn)
+{
+	ir_type type = insn->type;
+	ir_backend_data *data = ctx->data;
+	dasm_State **Dst = &data->dasm_state;
+	ir_reg def_reg = IR_REG_NUM(ctx->regs[def][0]);
+	ir_reg op1_reg = ctx->regs[def][1];
+	ir_reg op2_reg = ctx->regs[def][2];
+	ir_reg op3_reg = ctx->regs[def][3];
+	uint32_t code;
+
+	IR_ASSERT(IR_IS_TYPE_VECTOR(type) && IR_VECTOR_SIZE(type) <= 16);
+
+	IR_ASSERT(def_reg != IR_REG_NONE && op1_reg != IR_REG_NONE && op1_reg != IR_REG_NONE && op3_reg != IR_REG_NONE);
+
+	if (IR_REG_SPILLED(op1_reg)) {
+		op1_reg = IR_REG_NUM(op1_reg);
+		ir_emit_load(ctx, ctx->ir_base[insn->op1].type, op1_reg, insn->op1);
+	}
+	if (IR_REG_SPILLED(op2_reg)) {
+		op2_reg = IR_REG_NUM(op2_reg);
+		ir_emit_load(ctx, insn->type, op2_reg, insn->op2);
+	}
+	if (IR_REG_SPILLED(op3_reg)) {
+		op3_reg = IR_REG_NUM(op3_reg);
+		ir_emit_load(ctx, insn->type, op3_reg, insn->op3);
+	}
+
+	if (def_reg != op1_reg) {
+		ir_emit_fp_mov(ctx, insn->type, def_reg, op1_reg);
+	}
+
+	/* bsl Rv(def_reg-IR_REG_FP_FIRST).d[lane], Rv(op2_reg-IR_REG_FP_FIRST).d[lane], Rv(op3_reg-IR_REG_FP_FIRST).d[lane] */
+	code = 0x6e601c00 | (def_reg-IR_REG_FP_FIRST) |
+		((op2_reg-IR_REG_FP_FIRST) << 5) | ((op3_reg-IR_REG_FP_FIRST) << 16);
+
+	|	.long code
+
+	if (IR_REG_SPILLED(ctx->regs[def][0])) {
+		ir_emit_store(ctx, insn->type, def, def_reg);
+	}
+}
 #endif
 
 static void ir_emit_exitcall(ir_ctx *ctx, ir_ref def, ir_insn *insn)
@@ -10085,6 +10138,9 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 					break;
 				case IR_VECTOR_INT2FP:
 					ir_emit_vector_int2fp(ctx, i, insn);
+					break;
+				case IR_VECTOR_COND:
+					ir_emit_vector_cond(ctx, i, insn);
 					break;
 #endif
 				default:
