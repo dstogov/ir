@@ -56,6 +56,16 @@ static void ir_emit_c_type_name(ir_type type, FILE *f)
 	}
 }
 
+/* plain char is unsigned on some targets (e.g. Linux AArch64), but IR_CHAR is signed */
+static void ir_emit_c_vreg_type_name(ir_type type, FILE *f)
+{
+	if (type == IR_CHAR) {
+		fprintf(f, "signed char");
+	} else {
+		ir_emit_c_type_name(type, f);
+	}
+}
+
 static bool ir_emit_c_call_conv(FILE *f, uint32_t flags)
 {
 	switch (flags & IR_CALL_CONV_MASK) {
@@ -1317,11 +1327,11 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_bitset_incl(vars, ctx->vregs[i]);
 					if (insn->op == IR_PARAM) {
 						fprintf(f, "\t");
-						ir_emit_c_type_name(insn->type, f);
+						ir_emit_c_vreg_type_name(insn->type, f);
 						fprintf(f, " d_%d = %s;\n", ctx->vregs[i], ir_get_str(ctx, insn->op2));
 					} else {
 						fprintf(f, "\t");
-						ir_emit_c_type_name(insn->type, f);
+						ir_emit_c_vreg_type_name(insn->type, f);
 						fprintf(f, " d_%d;\n", ctx->vregs[i]);
 					}
 				} else if (insn->op == IR_PARAM) {
