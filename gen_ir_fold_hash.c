@@ -257,11 +257,19 @@ int main(int argc, char **argv)
 	ir_strtab_lookup(&strtab, "C_INTPTR",  sizeof("C_INTPTR") - 1, IR_C_INTPTR + 1);
 	ir_strtab_lookup(&strtab, "C_UINTPTR", sizeof("C_UINTPTR") - 1, IR_C_UINTPTR + 1);
 
-	while (fgets(buf, sizeof(buf) - 1, f)) {
+	while (fgets(buf, sizeof(buf), f)) {
 		size_t len = strlen(buf);
-		if (len > 0 && (buf[len - 1] == '\r' || buf[len - 1] == '\n')) {
+		int has_eol = 0;
+		while (len > 0 && (buf[len - 1] == '\r' || buf[len - 1] == '\n')) {
 			buf[len - 1] = 0;
 			len--;
+			has_eol = 1;
+		}
+		if (!has_eol && !feof(f)) {
+			fprintf(stderr, "ERROR: Line %d is too long\n", line + 1);
+			return 1;
+		}
+		if (has_eol || len > 0) {
 			line++;
 		}
 		if (len >= sizeof("IR_FOLD(")-1
