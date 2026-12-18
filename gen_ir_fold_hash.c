@@ -57,12 +57,11 @@ int find_hash(uint32_t *mask, uint32_t count)
 	uint32_t n, r1, r2, i, h;
 
 	for (n = (count | 1); n < MAX_SLOTS; n += 2) {
-#if USE_SEMI_PERFECT_HASH
-		int semi_perfect = 0;
-#endif
-
 		for (r1 = 0; r1 < 31; r1++) {
 			for (r2 = 0; r2 < 32; r2++) {
+#if USE_SEMI_PERFECT_HASH
+				int semi_perfect = 0;
+#endif
 #if USE_SHL_HASH
 				memset(hash, 0, n * sizeof(uint32_t));
 				for (i = 0; i < count; i++) {
