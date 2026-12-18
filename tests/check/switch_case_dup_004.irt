@@ -1,0 +1,99 @@
+--TEST--
+Adjacent or empty CASE_VAL and CASE_RANGE values of a SWITCH do not overlap
+--CODE--
+func i(int32_t): int32_t
+{
+	int32_t c_1 = -3;
+	int32_t c_2 = -1;
+	int32_t c_3 = 0;
+	int32_t c_4 = 1;
+	int32_t c_5 = 2147483647;
+	l_1 = START(l_11);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = SWITCH(l_1, d_2);
+	l_4 = CASE_RANGE(l_3, c_1, c_2);
+	l_5 = END(l_4);
+	l_6 = CASE_VAL(l_3, c_3);
+	l_7 = END(l_6);
+	l_8 = CASE_RANGE(l_3, c_4, c_5);
+	l_9 = END(l_8);
+	l_10 = MERGE/3(l_5, l_7, l_9);
+	l_11 = RETURN(l_10, d_2);
+}
+func u(uint64_t): uint64_t
+{
+	uint64_t c_1 = 0;
+	uint64_t c_2 = 0x7fffffffffffffff;
+	uint64_t c_3 = 0x8000000000000000;
+	uint64_t c_4 = 0xffffffffffffffff;
+	l_1 = START(l_9);
+	uint64_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = SWITCH(l_1, d_2);
+	l_4 = CASE_RANGE(l_3, c_1, c_2);
+	l_5 = END(l_4);
+	l_6 = CASE_RANGE(l_3, c_3, c_4);
+	l_7 = END(l_6);
+	l_8 = MERGE/2(l_5, l_7);
+	l_9 = RETURN(l_8, d_2);
+}
+func d(int32_t): int32_t
+{
+	int32_t c_1 = 2;
+	int32_t c_2 = 1;
+	int32_t c_3 = -1;
+	int32_t c_4 = 0;
+	l_1 = START(l_11);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = SWITCH(l_1, d_2);
+	l_4 = CASE_VAL(l_3, c_1);
+	l_5 = END(l_4);
+	l_6 = CASE_VAL(l_3, c_2);
+	l_7 = END(l_6);
+	l_8 = CASE_RANGE(l_3, c_3, c_4);
+	l_9 = END(l_8);
+	l_10 = MERGE/3(l_5, l_7, l_9);
+	l_11 = RETURN(l_10, d_2);
+}
+func e(int32_t): int32_t
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 10;
+	int32_t c_3 = 5;
+	int32_t c_4 = 3;
+	l_1 = START(l_9);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = SWITCH(l_1, d_2);
+	l_4 = CASE_RANGE(l_3, c_1, c_2);
+	l_5 = END(l_4);
+	l_6 = CASE_RANGE(l_3, c_3, c_4);
+	l_7 = END(l_6);
+	l_8 = MERGE/2(l_5, l_7);
+	l_9 = RETURN(l_8, d_2);
+}
+func g(int32_t): int32_t
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 3;
+	int32_t c_3 = 2;
+	int32_t c_4 = 7;
+	int32_t c_5 = 5;
+	int32_t c_6 = 6;
+	l_1 = START(l_17);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = SWITCH(l_1, d_2);
+	l_4 = CASE_VAL(l_3, c_1);
+	l_5 = END(l_4);
+	l_6 = CASE_VAL(l_3, c_2);
+	l_7 = END(l_6);
+	l_8 = CASE_VAL(l_3, c_3);
+	l_9 = END(l_8);
+	l_10 = CASE_VAL(l_3, c_4);
+	l_11 = END(l_10);
+	l_12 = CASE_VAL(l_3, c_5);
+	l_13 = END(l_12);
+	l_14 = CASE_VAL(l_3, c_6);
+	l_15 = END(l_14);
+	l_16 = MERGE/6(l_5, l_7, l_9, l_11, l_13, l_15);
+	l_17 = RETURN(l_16, d_2);
+}
+--EXPECT--

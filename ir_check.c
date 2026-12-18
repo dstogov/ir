@@ -449,6 +449,219 @@ static bool ir_check_input(const ir_ctx *ctx, ir_ref i, const ir_insn *insn, int
 	return 1;
 }
 
+typedef struct _ir_check_case ir_check_case;
+
+struct _ir_check_case {
+	uint64_t       min;
+	uint64_t       max;
+	ir_check_case *parent;
+	ir_check_case *left;
+	ir_check_case *right;
+	uint8_t        color;
+};
+
+static bool ir_check_case_const(const ir_ctx *ctx, ir_ref ref)
+{
+	return IR_IS_CONST_REF(ref) && -ref < ctx->consts_count && IR_IS_TYPE_INT(ctx->ir_base[ref].op);
+}
+
+static uint64_t ir_check_case_key(const ir_ctx *ctx, ir_ref ref)
+{
+	const ir_insn *val = &ctx->ir_base[ref];
+
+	/* flipping the sign bit lets an unsigned comparison order signed values */
+	return IR_IS_TYPE_SIGNED(val->type) ? val->val.u64 ^ 0x8000000000000000 : val->val.u64;
+}
+
+/* Invalid case values are reported by ir_check_input(); an empty range matches nothing */
+static bool ir_check_case_bounds(const ir_ctx *ctx, ir_ref ref, uint64_t *min, uint64_t *max)
+{
+	const ir_insn *insn = &ctx->ir_base[ref];
+
+	if (insn->op == IR_CASE_VAL) {
+		if (!ir_check_case_const(ctx, insn->op2)) {
+			return 0;
+		}
+		*min = *max = ir_check_case_key(ctx, insn->op2);
+		return 1;
+	} else if (insn->op == IR_CASE_RANGE) {
+		if (!ir_check_case_const(ctx, insn->op2) || !ir_check_case_const(ctx, insn->op3)) {
+			return 0;
+		}
+		*min = ir_check_case_key(ctx, insn->op2);
+		*max = ir_check_case_key(ctx, insn->op3);
+		return *min <= *max;
+	}
+	return 0;
+}
+
+static void ir_check_case_rotate_left(ir_check_case **root, ir_check_case *p)
+{
+	ir_check_case *r = p->right;
+
+	p->right = r->left;
+	if (r->left) {
+		r->left->parent = p;
+	}
+	r->parent = p->parent;
+	if (!p->parent) {
+		*root = r;
+	} else if (p->parent->left == p) {
+		p->parent->left = r;
+	} else {
+		p->parent->right = r;
+	}
+	r->left = p;
+	p->parent = r;
+}
+
+static void ir_check_case_rotate_right(ir_check_case **root, ir_check_case *p)
+{
+	ir_check_case *l = p->left;
+
+	p->left = l->right;
+	if (l->right) {
+		l->right->parent = p;
+	}
+	l->parent = p->parent;
+	if (!p->parent) {
+		*root = l;
+	} else if (p->parent->right == p) {
+		p->parent->right = l;
+	} else {
+		p->parent->left = l;
+	}
+	l->right = p;
+	p->parent = l;
+}
+
+static void ir_check_case_balance(ir_check_case **root, ir_check_case *q)
+{
+	ir_check_case *p;
+
+	while (q->parent && q->parent->color == 1) {
+		if (q->parent == q->parent->parent->left) {
+			p = q->parent->parent->right;
+			if (p && p->color == 1) {
+				q->parent->color = 0;
+				p->color = 0;
+				q->parent->parent->color = 1;
+				q = q->parent->parent;
+			} else {
+				if (q == q->parent->right) {
+					q = q->parent;
+					ir_check_case_rotate_left(root, q);
+				}
+				q->parent->color = 0;
+				q->parent->parent->color = 1;
+				ir_check_case_rotate_right(root, q->parent->parent);
+			}
+		} else {
+			p = q->parent->parent->left;
+			if (p && p->color == 1) {
+				q->parent->color = 0;
+				p->color = 0;
+				q->parent->parent->color = 1;
+				q = q->parent->parent;
+			} else {
+				if (q == q->parent->left) {
+					q = q->parent;
+					ir_check_case_rotate_right(root, q);
+				}
+				q->parent->color = 0;
+				q->parent->parent->color = 1;
+				ir_check_case_rotate_left(root, q->parent->parent);
+			}
+		}
+	}
+	(*root)->color = 0;
+}
+
+/* Adds [min, max] to a red-black tree of disjoint ranges, extending an adjacent range or linking the free node q */
+static ir_check_case *ir_check_case_add(ir_check_case **root, ir_check_case *q, uint64_t min, uint64_t max)
+{
+	ir_check_case *p = *root;
+
+	if (p) {
+		while (1) {
+			if (min > p->min) {
+				if (min <= p->max) {
+					return NULL;
+				}
+				if (p->right) {
+					p = p->right;
+				} else if (min == p->max + 1) {
+					p->max = max;
+					return p;
+				} else {
+					p->right = q;
+					break;
+				}
+			} else if (min < p->min) {
+				if (max >= p->min) {
+					return NULL;
+				}
+				if (p->left) {
+					p = p->left;
+				} else if (max + 1 == p->min) {
+					p->min = min;
+					return p;
+				} else {
+					p->left = q;
+					break;
+				}
+			} else {
+				return NULL;
+			}
+		}
+	} else {
+		*root = q;
+	}
+	q->min = min;
+	q->max = max;
+	q->parent = p;
+	q->left = NULL;
+	q->right = NULL;
+	q->color = 1;
+	ir_check_case_balance(root, q);
+	return q;
+}
+
+static bool ir_check_switch_cases(const ir_ctx *ctx, ir_ref ref, const ir_use_list *use_list)
+{
+	ir_check_case *nodes = ir_mem_malloc(use_list->count * sizeof(ir_check_case));
+	ir_check_case *root = NULL, *node;
+	ir_ref *p, *q, n, count = 0;
+	uint64_t min, max, min2, max2;
+	bool ok = 1;
+
+	for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
+		if (!ir_check_case_bounds(ctx, *p, &min, &max)) {
+			continue;
+		}
+		node = ir_check_case_add(&root, &nodes[count], min, max);
+		if (node == &nodes[count]) {
+			count++;
+		} else if (!node) {
+			/* tree nodes don't keep their cases, so find the overlapped one */
+			for (q = &ctx->use_edges[use_list->refs]; q < p; q++) {
+				if (ir_check_case_bounds(ctx, *q, &min2, &max2) && min <= max2 && min2 <= max) {
+					break;
+				}
+			}
+			fprintf(stderr, "ir_base[%d].op (SWITCH) successors ir_base[%d] (%s) and ir_base[%d] (%s) must not both match ",
+				ref, *q, ir_op_name[ctx->ir_base[*q].op], *p, ir_op_name[ctx->ir_base[*p].op]);
+			/* the larger lower bound lies in both cases */
+			ir_print_const(ctx, &ctx->ir_base[ctx->ir_base[min2 > min ? *q : *p].op2], stderr, 0);
+			fprintf(stderr, "\n");
+			ok = 0;
+		}
+	}
+
+	ir_mem_free(nodes);
+	return ok;
+}
+
 static bool ir_check_terminators(const ir_ctx *ctx)
 {
 	ir_ref ref, count = 0;
@@ -1030,6 +1243,9 @@ bool ir_check(const ir_ctx *ctx)
 									i, *p, ir_op_name[succ]);
 								ok = 0;
 							}
+						}
+						if (use_list->count > 1 && !ir_check_switch_cases(ctx, i, use_list)) {
+							ok = 0;
 						}
 						if (count > 1) {
 							fprintf(stderr, "ir_base[%d].op (SWITCH) must have at most 1 CASE_DEFAULT (%d)\n", i, count);

@@ -1,0 +1,87 @@
+--TEST--
+Duplicate CASE_VAL values in a SWITCH large enough to rebalance the check
+--CODE--
+{
+	int32_t c_1 = 0;
+	int32_t c_2 = 2;
+	int32_t c_3 = 4;
+	int32_t c_4 = 6;
+	int32_t c_5 = 8;
+	int32_t c_6 = 10;
+	int32_t c_7 = 12;
+	int32_t c_8 = 14;
+	int32_t c_9 = 16;
+	int32_t c_10 = 18;
+	int32_t c_11 = 20;
+	int32_t c_12 = 22;
+	l_1 = START(l_53);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	l_3 = SWITCH(l_1, d_2);
+	l_4 = CASE_VAL(l_3, c_11);
+	l_5 = END(l_4);
+	l_6 = CASE_VAL(l_3, c_3);
+	l_7 = END(l_6);
+	l_8 = CASE_VAL(l_3, c_1);
+	l_9 = END(l_8);
+	l_10 = CASE_VAL(l_3, c_12);
+	l_11 = END(l_10);
+	l_12 = CASE_VAL(l_3, c_8);
+	l_13 = END(l_12);
+	l_14 = CASE_VAL(l_3, c_4);
+	l_15 = END(l_14);
+	l_16 = CASE_VAL(l_3, c_2);
+	l_17 = END(l_16);
+	l_18 = CASE_VAL(l_3, c_7);
+	l_19 = END(l_18);
+	l_20 = CASE_VAL(l_3, c_10);
+	l_21 = END(l_20);
+	l_22 = CASE_VAL(l_3, c_9);
+	l_23 = END(l_22);
+	l_24 = CASE_VAL(l_3, c_5);
+	l_25 = END(l_24);
+	l_26 = CASE_VAL(l_3, c_6);
+	l_27 = END(l_26);
+	l_28 = CASE_VAL(l_3, c_11);
+	l_29 = END(l_28);
+	l_30 = CASE_VAL(l_3, c_3);
+	l_31 = END(l_30);
+	l_32 = CASE_VAL(l_3, c_1);
+	l_33 = END(l_32);
+	l_34 = CASE_VAL(l_3, c_12);
+	l_35 = END(l_34);
+	l_36 = CASE_VAL(l_3, c_8);
+	l_37 = END(l_36);
+	l_38 = CASE_VAL(l_3, c_4);
+	l_39 = END(l_38);
+	l_40 = CASE_VAL(l_3, c_2);
+	l_41 = END(l_40);
+	l_42 = CASE_VAL(l_3, c_7);
+	l_43 = END(l_42);
+	l_44 = CASE_VAL(l_3, c_10);
+	l_45 = END(l_44);
+	l_46 = CASE_VAL(l_3, c_9);
+	l_47 = END(l_46);
+	l_48 = CASE_VAL(l_3, c_5);
+	l_49 = END(l_48);
+	l_50 = CASE_VAL(l_3, c_6);
+	l_51 = END(l_50);
+	l_52 = MERGE/24(l_5, l_7, l_9, l_11, l_13, l_15, l_17, l_19, l_21, l_23, l_25, l_27, l_29, l_31, l_33, l_35, l_37, l_39, l_41, l_43, l_45, l_47, l_49, l_51);
+	l_53 = RETURN(l_52, d_2);
+}
+--EXPECT--
+ir_base[3].op (SWITCH) successors ir_base[4] (CASE_VAL) and ir_base[28] (CASE_VAL) must not both match 20
+ir_base[3].op (SWITCH) successors ir_base[6] (CASE_VAL) and ir_base[30] (CASE_VAL) must not both match 4
+ir_base[3].op (SWITCH) successors ir_base[8] (CASE_VAL) and ir_base[32] (CASE_VAL) must not both match 0
+ir_base[3].op (SWITCH) successors ir_base[10] (CASE_VAL) and ir_base[34] (CASE_VAL) must not both match 22
+ir_base[3].op (SWITCH) successors ir_base[12] (CASE_VAL) and ir_base[36] (CASE_VAL) must not both match 14
+ir_base[3].op (SWITCH) successors ir_base[14] (CASE_VAL) and ir_base[38] (CASE_VAL) must not both match 6
+ir_base[3].op (SWITCH) successors ir_base[16] (CASE_VAL) and ir_base[40] (CASE_VAL) must not both match 2
+ir_base[3].op (SWITCH) successors ir_base[18] (CASE_VAL) and ir_base[42] (CASE_VAL) must not both match 12
+ir_base[3].op (SWITCH) successors ir_base[20] (CASE_VAL) and ir_base[44] (CASE_VAL) must not both match 18
+ir_base[3].op (SWITCH) successors ir_base[22] (CASE_VAL) and ir_base[46] (CASE_VAL) must not both match 16
+ir_base[3].op (SWITCH) successors ir_base[24] (CASE_VAL) and ir_base[48] (CASE_VAL) must not both match 8
+ir_base[3].op (SWITCH) successors ir_base[26] (CASE_VAL) and ir_base[50] (CASE_VAL) must not both match 10
+ERROR: IR check failed
+ERROR: function compilation failed at line 68
+
+exit code = 2
