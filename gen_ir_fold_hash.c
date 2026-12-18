@@ -69,8 +69,8 @@ int find_hash(uint32_t *mask, uint32_t count)
 					h = hash_shl2(mask[i] & 0x1fffff, r1, r2) % n;
 					if (hash[h]) {
 #if USE_SEMI_PERFECT_HASH
-						h++;
-						if (!hash[h]) {
+						if (h + 1 < n && !hash[h + 1]) {
+							h++;
 							hash[h] = mask[i];
 							semi_perfect = 1;
 							continue;
@@ -97,8 +97,8 @@ int find_hash(uint32_t *mask, uint32_t count)
 					h = hash_rol2(mask[i] & 0x1fffff, r1, r2) % n;
 					if (hash[h]) {
 #if USE_SEMI_PERFECT_HASH
-						h++;
-						if (!hash[h]) {
+						if (h + 1 < n && !hash[h + 1]) {
+							h++;
 							hash[h] = mask[i];
 							semi_perfect = 1;
 							continue;
