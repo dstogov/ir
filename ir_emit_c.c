@@ -46,19 +46,23 @@ static void ir_resolve_label_syms(ir_ctx *ctx)
 	}
 }
 
-/* plain char is unsigned on Linux AArch64, but IR_CHAR is signed */
-static const char *ir_emit_c_scalar_type_name(ir_type type)
-{
-	return type == IR_CHAR ? "signed char" : ir_type_cname[type];
-}
-
 static void ir_emit_c_type_name(ir_type type, FILE *f)
 {
 	if (IR_IS_TYPE_VECTOR(type)) {
 		fprintf(f, "%s __attribute__((__vector_size__(%d)))",
-			ir_emit_c_scalar_type_name(IR_VECTOR_BASE_TYPE(type)), IR_VECTOR_SIZE(type));
+			ir_type_cname[IR_VECTOR_BASE_TYPE(type)], IR_VECTOR_SIZE(type));
 	} else {
-		fprintf(f, "%s", ir_emit_c_scalar_type_name(type));
+		fprintf(f, "%s", ir_type_cname[type]);
+	}
+}
+
+/* plain char is unsigned on some targets (e.g. Linux AArch64), but IR_CHAR is signed */
+static void ir_emit_c_vreg_type_name(ir_type type, FILE *f)
+{
+	if (type == IR_CHAR) {
+		fprintf(f, "signed char");
+	} else {
+		ir_emit_c_type_name(type, f);
 	}
 }
 
@@ -1403,11 +1407,11 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_bitset_incl(vars, ctx->vregs[i]);
 					if (insn->op == IR_PARAM) {
 						fprintf(f, "\t");
-						ir_emit_c_type_name(insn->type, f);
+						ir_emit_c_vreg_type_name(insn->type, f);
 						fprintf(f, " d_%d = %s;\n", ctx->vregs[i], ir_get_str(ctx, insn->op2));
 					} else {
 						fprintf(f, "\t");
-						ir_emit_c_type_name(insn->type, f);
+						ir_emit_c_vreg_type_name(insn->type, f);
 						fprintf(f, " d_%d;\n", ctx->vregs[i]);
 					}
 				} else if (insn->op == IR_PARAM) {

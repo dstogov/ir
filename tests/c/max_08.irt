@@ -9,7 +9,7 @@
 	l_4 = RETURN(l_1, ret);
 }
 --EXPECT--
-signed char test(signed char x)
+char test(char x)
 {
 	signed char d_1 = x;
 	signed char d_2;
