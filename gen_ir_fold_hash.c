@@ -242,8 +242,8 @@ int main(int argc, char **argv)
 	char buf[4096];
 	FILE *f = stdin;
 	int line = 0;
-	int rules = 0;
-	int i;
+	uint32_t rules = 0;
+	uint32_t i;
 	uint32_t mask[MAX_RULES];
 	uint32_t rule[MAX_RULES];
 
@@ -270,7 +270,7 @@ int main(int argc, char **argv)
 				fprintf(stderr, "ERROR: Too many rules\n");
 				return 1;
 			}
-			i = parse_rule(buf);
+			i = (uint32_t)parse_rule(buf);
 			if (!i) {
 				fprintf(stderr, "ERROR: Incorrect '%s' rule on line %d\n", buf, line);
 				return 1;
