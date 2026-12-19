@@ -106,7 +106,10 @@ static ir_type llvm2ir_type(ir_ctx *ctx, LLVMTypeRef type)
 		case LLVMVectorTypeKind:
 			element_type = llvm2ir_type(ctx, LLVMGetElementType(type));
 			count = LLVMGetVectorSize(type);
-			if (!IR_IS_TYPE_SCALAR(element_type) || element_type == IR_ADDR) {
+			if (element_type == IR_ADDR) {
+				element_type = IR_SIZE_T;
+			}
+			if (!IR_IS_TYPE_SCALAR(element_type)) {
 				fprintf(stderr, "Unsupported LLVM vector base type\n");
 				IR_ASSERT(0);
 				if (ctx) {
