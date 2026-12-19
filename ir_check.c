@@ -391,6 +391,13 @@ static const char *ir_check_input_type(const ir_ctx *ctx, const ir_insn *insn, i
 				}
 			}
 			return NULL;
+		case IR_REDUCE:
+			if (IR_IS_TYPE_VECTOR(input_type)
+			 && IR_VECTOR_BASE_TYPE(input_type) != type
+			 && (IR_VECTOR_BASE_TYPE(input_type) != IR_I8 || type != IR_CHAR)) {
+				return "a vector compatible with result";
+			}
+			return NULL;
 		case IR_PROTO:
 		case IR_ARGVAL:
 		case IR_BLOCK_END:

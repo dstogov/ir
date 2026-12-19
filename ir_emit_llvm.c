@@ -1057,6 +1057,33 @@ static void ir_emit_shuffle(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	fprintf(f, "\n");
 }
 
+static void ir_emit_reduce(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
+{
+	const char *op = "?";
+	ir_type ret_type = insn->type;
+	ir_type type = ctx->ir_base[insn->op1].type;
+
+	switch (insn->op2) {
+		case IR_ADD: op = IR_IS_TYPE_INT(ret_type) ? "add" : "fadd"; break;
+		case IR_MUL: op = IR_IS_TYPE_INT(ret_type) ? "mul" : "fmul"; break;
+		case IR_AND: op = "and"; break;
+		case IR_OR:  op = "or"; break;
+		case IR_XOR: op = "xor"; break;
+		case IR_MIN: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smin" : "umin") : "minnum"; break;
+		case IR_MAX: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smax" : "umax") : "maxnum"; break;
+		default:
+			IR_ASSERT(0);
+	}
+
+	ir_emit_def_ref(ctx, f, def);
+	fprintf(f, "call %s @llvm.vector.reduce.%s.v%d%s(", ir_type_llvm_name[ret_type], op,
+		IR_VECTOR_LENGTH(type), ir_type_llvm_name[IR_VECTOR_BASE_TYPE(type)]);
+	ir_emit_llvm_type_name(type, f);
+	fprintf(f, " ");
+	ir_emit_ref(ctx, f, insn->op1);
+	fprintf(f, ")\n");
+}
+
 static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn *insn)
 {
 	ir_type type = ctx->ir_base[insn->op2].type;
@@ -1760,6 +1787,9 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 					break;
 				case IR_SHUFFLE:
 					ir_emit_shuffle(ctx, f, i, insn);
+					break;
+				case IR_REDUCE:
+					ir_emit_reduce(ctx, f, i, insn);
 					break;
 				case IR_TLS_ADDR:
 					ir_emit_tls_addr(ctx, f, i, insn);

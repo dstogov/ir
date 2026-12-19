@@ -289,6 +289,7 @@ typedef enum _ir_type {
  * alg - optional alignment
  * pro - function prototype
  * lbl - label used as value (a reference to constant): (BEGIN)
+ * opc - opcode (for REDUCE)
  *
  * The order of IR opcodes is carefully selected for efficient folding.
  * - foldable instruction go first
@@ -385,6 +386,7 @@ typedef enum _ir_type {
 	_(REPLACE,      d3,   def, def, def) /* set element of vector       */ \
 	_(SPLAT,        d1,   def, ___, ___) /* set all elements of vector  */ \
 	_(SHUFFLE,      d3,   def, def, def) /* shuffle elements of vectors */ \
+	_(REDUCE,       d1X1, def, opc, ___) /* reduce elemenents of vector */ \
 	\
 	/* data-flow and miscellaneous ops                                  */ \
 	_(VADDR,        d1,   var, ___, ___) /* load address of local var   */ \

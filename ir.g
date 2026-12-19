@@ -1058,8 +1058,19 @@ val(ir_parser_ctx *p, uint8_t op, uint32_t n, ir_ref *ref):
 	{uint32_t params_count;}
 	{uint8_t param_types[256];}
 	(	ID(&str, &len)
-		{if (!IR_IS_REF_OPND_KIND(kind)) yy_error("unexpected reference");}
-		{*ref = ir_use_var(p, n, str, len);}
+		{
+			if (!IR_IS_REF_OPND_KIND(kind)) {
+				if (kind == IR_OPND_OPC) {
+					ir_ref op = ir_strtab_find(&op_tab, str, (uint32_t)len);
+					if (!op) yy_error("invalid op");
+					*ref = op - 1;
+				} else {
+					yy_error("unexpected reference");
+				}
+			} else {
+				*ref = ir_use_var(p, n, str, len);
+			}
+		}
 	|   STRING(&str, &len)
 		{if (kind != IR_OPND_STR) yy_error("unexpected string");}
 		{*ref = ir_stringl(p->ctx, str, len);}

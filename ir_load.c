@@ -2382,8 +2382,17 @@ static int parse_val(int sym, ir_parser_ctx *p, uint8_t op, uint32_t n, ir_ref *
 	switch (sym) {
 		case YY_ID:
 			sym = parse_ID(sym, &str, &len);
-			if (!IR_IS_REF_OPND_KIND(kind)) yy_error("unexpected reference");
-			*ref = ir_use_var(p, n, str, len);
+			if (!IR_IS_REF_OPND_KIND(kind)) {
+				if (kind == IR_OPND_OPC) {
+					ir_ref op = ir_strtab_find(&op_tab, str, (uint32_t)len);
+					if (!op) yy_error("invalid op");
+					*ref = op - 1;
+				} else {
+					yy_error("unexpected reference");
+				}
+			} else {
+				*ref = ir_use_var(p, n, str, len);
+			}
 			break;
 		case YY_STRING:
 			sym = parse_STRING(sym, &str, &len);

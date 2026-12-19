@@ -976,6 +976,86 @@ static void ir_emit_shuffle(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	fprintf(f, ");\n");
 }
 
+static void ir_emit_reduce_minmax(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn, char op)
+{
+	ir_type ret_type = insn->type;
+	ir_type type = ctx->ir_base[insn->op1].type;
+	int i, n;
+
+	IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+	n = IR_VECTOR_LENGTH(type);
+	if (n == 1) {
+		ir_emit_def_ref(ctx, f, def);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[0];\n");
+	} else if (n == 2) {
+		ir_emit_def_ref(ctx, f, def);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[0] %c ", op);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[1] ? ");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[0] : ");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[1];\n");
+	} else {
+		fprintf(f, "\t%s t_%d_1 = ", ir_type_cname[ret_type], def);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[0] %c ", op);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[1] ? ");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[0] : ");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[1];\n");
+		for (i = 2; i < n - 1; i++) {
+			fprintf(f, "\t%s t_%d_%d = t_%d_%d %c ", ir_type_cname[ret_type], def, i, def, i - 1, op);
+			ir_emit_ref(ctx, f, insn->op1);
+			fprintf(f, "[%d] ? t_%d_%d : ", i, def, i - 1);
+			ir_emit_ref(ctx, f, insn->op1);
+			fprintf(f, "[%d];\n", i);
+		}
+		ir_emit_def_ref(ctx, f, def);
+		fprintf(f, "t_%d_%d %c ", def, i - 1, op);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[%d] ? t_%d_%d : ", i, def, i - 1);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[%d];\n", i);
+	}
+}
+
+static void ir_emit_reduce(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
+{
+	char op = '?';
+	ir_type type = ctx->ir_base[insn->op1].type;
+	int i, n;
+
+	switch (insn->op2) {
+		case IR_ADD: op = '+'; break;
+		case IR_MUL: op = '*'; break;
+		case IR_AND: op = '&'; break;
+		case IR_OR:  op = '|'; break;
+		case IR_XOR: op = '^'; break;
+		case IR_MIN: return ir_emit_reduce_minmax(ctx, f, def, insn, '<');
+		case IR_MAX: return ir_emit_reduce_minmax(ctx, f, def, insn, '>');
+		default:
+			IR_ASSERT(0);
+	}
+
+	IR_ASSERT(IR_IS_TYPE_VECTOR(type));
+	n = IR_VECTOR_LENGTH(type);
+
+	ir_emit_def_ref(ctx, f, def);
+	ir_emit_ref(ctx, f, insn->op1);
+	fprintf(f, "[0]");
+	for (i = 1; i < n; i++) {
+		fprintf(f, " %c ", op);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, "[%d]", i);
+	}
+	fprintf(f, ";\n");
+}
+
 static void ir_emit_convert_vector(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 {
 	ir_emit_def_ref(ctx, f, def);
@@ -1661,6 +1741,9 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					break;
 				case IR_SHUFFLE:
 					ir_emit_shuffle(ctx, f, i, insn);
+					break;
+				case IR_REDUCE:
+					ir_emit_reduce(ctx, f, i, insn);
 					break;
 				case IR_TLS_ADDR:
 					ir_emit_tls_addr(ctx, f, i, insn);

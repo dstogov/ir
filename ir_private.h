@@ -1064,6 +1064,7 @@ IR_ALWAYS_INLINE uint64_t ir_fix_int(ir_type type, uint64_t val)
 #define IR_OPND_NUM               0x8U
 #define IR_OPND_OPT               0x9U /* optional number (flags, branch propability, align, size+align) */
 #define IR_OPND_PROTO             0xaU
+#define IR_OPND_OPC               0xbU /* REDUCE opcode */
 
 #define IR_OP_FLAGS(op_flags, op1_flags, op2_flags, op3_flags) \
 	((op_flags) | ((op1_flags) << 20) | ((op2_flags) << 24) | ((op3_flags) << 28))
