@@ -1084,6 +1084,30 @@ static ir_ref llvm2ir_fp2i_sat(ir_ctx *ctx, ir_type src_type, ir_type dst_type, 
 	}
 }
 
+static ir_ref llvm2ir_reduce(ir_ctx *ctx, ir_type type, LLVMValueRef arg, ir_op op)
+{
+	ir_type arg_type = llvm2ir_type(ctx, LLVMTypeOf(arg));
+	ir_ref ref = llvm2ir_op(ctx, arg, arg_type);
+
+	IR_ASSERT(IR_IS_TYPE_VECTOR(arg_type));
+	IR_ASSERT(IR_VECTOR_BASE_TYPE(arg_type) == type);
+	return ir_REDUCE(type, ref, op);
+}
+
+static ir_ref llvm2ir_reduce_unsigned(ir_ctx *ctx, ir_type type, LLVMValueRef arg, ir_op op)
+{
+	ir_type arg_type = llvm2ir_type(ctx, LLVMTypeOf(arg));
+	ir_ref ref;
+
+	IR_ASSERT(IR_IS_TYPE_VECTOR(arg_type));
+	IR_ASSERT(IR_VECTOR_BASE_TYPE(arg_type) == type);
+	type = llvm2ir_unsigned_type(type);
+	arg_type = IR_MAKE_VECTOR_TYPE(type, IR_VECTOR_LENGTH(arg_type));
+	ref = llvm2ir_op(ctx, arg, arg_type);
+
+	return ir_REDUCE(type, ref, op);
+}
+
 static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftype, uint32_t count, const char *name, size_t name_len)
 {
 	ir_type type;
@@ -1659,6 +1683,58 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		/* The value passes through; a conditional branch on it gets a hint, see llvm2ir_unlikely_branch() */
 		IR_ASSERT(count == 2 || count == 3);
 		return llvm2ir_op(ctx, LLVMGetOperand(insn, 0), llvm2ir_type(ctx, LLVMGetReturnType(ftype)));
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.add.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_ADD);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.fadd.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_FP(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_ADD);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.mul.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MUL);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.fmul.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_FP(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MUL);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.and.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_AND);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.or.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_OR);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.xor.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_XOR);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.smin.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MIN);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.smax.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MAX);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.umin.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce_unsigned(ctx, type, LLVMGetOperand(insn, 0), IR_MIN);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.umax.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		return llvm2ir_reduce_unsigned(ctx, type, LLVMGetOperand(insn, 0), IR_MAX);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.minnum.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_FP(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MIN);
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.maxnum.")) {
+		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
+		IR_ASSERT(IR_IS_TYPE_FP(type));
+		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MAX);
 	} else {
 		fprintf(stderr, "Unsupported LLVM intrinsic: %s\n", name);
 		IR_ASSERT(0);
