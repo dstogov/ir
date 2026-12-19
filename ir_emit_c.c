@@ -1036,8 +1036,8 @@ static void ir_emit_reduce(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 		case IR_AND: op = '&'; break;
 		case IR_OR:  op = '|'; break;
 		case IR_XOR: op = '^'; break;
-		case IR_MIN: return ir_emit_reduce_minmax(ctx, f, def, insn, '<');
-		case IR_MAX: return ir_emit_reduce_minmax(ctx, f, def, insn, '>');
+		case IR_MIN: ir_emit_reduce_minmax(ctx, f, def, insn, '<'); return;
+		case IR_MAX: ir_emit_reduce_minmax(ctx, f, def, insn, '>'); return;
 		default:
 			IR_ASSERT(0);
 	}
