@@ -507,9 +507,21 @@ static ir_ref llvm2ir_unary_op(ir_ctx *ctx, LLVMValueRef expr, ir_op op)
 
 static ir_ref llvm2ir_binary_expr(ir_ctx *ctx, ir_op op, ir_type type, LLVMValueRef expr)
 {
-	return ir_fold2(ctx, IR_OPT(op, type),
-		llvm2ir_op(ctx, LLVMGetOperand(expr, 0), type),
-		llvm2ir_op(ctx, LLVMGetOperand(expr, 1), type));
+	ir_ref ref0 = llvm2ir_op(ctx, LLVMGetOperand(expr, 0), type);
+	ir_ref ref1 = llvm2ir_op(ctx, LLVMGetOperand(expr, 1), type);
+
+	return ir_fold2(ctx, IR_OPT(op, type), ref0, ref1);
+}
+
+static ir_ref llvm2ir_binary_expr_unsigned(ir_ctx *ctx, ir_op op, ir_type type, LLVMValueRef expr)
+{
+	ir_ref ref0, ref1;
+
+	type = llvm2ir_unsigned_type(type);
+	ref0 = llvm2ir_op(ctx, LLVMGetOperand(expr, 0), type);
+	ref1 = llvm2ir_op(ctx, LLVMGetOperand(expr, 1), type);
+
+	return ir_fold2(ctx, IR_OPT(op, type), ref0, ref1);
 }
 
 static ir_ref llvm2ir_binary_op(ir_ctx *ctx, LLVMOpcode opcode, LLVMValueRef expr, ir_op op)
@@ -1103,7 +1115,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
 		type = llvm2ir_unsigned_type(type);
-		return llvm2ir_binary_expr(ctx, IR_MAX, type, insn);
+		return llvm2ir_binary_expr_unsigned(ctx, IR_MAX, type, insn);
 	} else if (STR_START(name, name_len, "llvm.maxnum.")) {
 		IR_ASSERT(count == 2);
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
@@ -1120,7 +1132,7 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type) || (IR_IS_TYPE_VECTOR(type) && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type))));
 		type = llvm2ir_unsigned_type(type);
-		return llvm2ir_binary_expr(ctx, IR_MIN, type, insn);
+		return llvm2ir_binary_expr_unsigned(ctx, IR_MIN, type, insn);
 	} else if (STR_START(name, name_len, "llvm.minnum.")) {
 		IR_ASSERT(count == 2);
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
@@ -2290,6 +2302,13 @@ static ir_ref llvm2ir_auto_cast(ir_ctx *ctx, ir_ref ref, ir_type src_type, ir_ty
 			IR_ASSERT(IR_IS_TYPE_INT(src_type));
 			return ir_INT2FP(type, ref);
 		}
+	} else if (IR_IS_TYPE_VECTOR(type)
+	 && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(type)) && IR_VECTOR_BASE_TYPE(type) != IR_BOOL
+	 && IR_IS_TYPE_VECTOR(src_type)
+	 && IR_IS_TYPE_INT(IR_VECTOR_BASE_TYPE(src_type)) && IR_VECTOR_BASE_TYPE(src_type) != IR_BOOL
+	 && ir_type_size[IR_VECTOR_BASE_TYPE(type)] == ir_type_size[IR_VECTOR_BASE_TYPE(src_type)]
+	 && IR_VECTOR_LENGTH(type) == IR_VECTOR_LENGTH(src_type)) {
+		return ir_BITCAST(type, ref);
 	}
 	fprintf(stderr, "Unsupported LLVM value conversion\n");
 	IR_ASSERT(0);
