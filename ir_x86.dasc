@@ -5697,7 +5697,6 @@ store_int:
 #endif
 			return (ctx->mflags & IR_X86_BMI1) ? IR_BIT_COUNT : IR_CTPOP;
 		case IR_BITREVERSE:
-			ir_match_fuse_load(ctx, insn->op1, ref);
 #if IR_X86_I64
 			if (insn->type == IR_I64 || insn->type == IR_U64) {
 				return IR_TWO_REGS | IR_BITREVERSE_I64;
