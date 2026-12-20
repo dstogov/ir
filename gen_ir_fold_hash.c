@@ -133,7 +133,7 @@ static int find_op(const char *s, size_t len)
 	return ir_strtab_find(&strtab, s, (uint8_t)len) - 1;
 }
 
-static int parse_rule(const char *buf)
+static uint32_t parse_rule(const char *buf)
 {
 	const char *p = buf + sizeof("IR_FOLD(") - 1;
 	const char *q;
@@ -143,7 +143,7 @@ static int parse_rule(const char *buf)
 		p++;
 	}
 	if (*p < 'A' || *p > 'Z') {
-		return 0;
+		return (uint32_t)-1;
 	}
 	q = p + 1;
 	while ((*q >= 'A' && *q <= 'Z')
@@ -153,7 +153,7 @@ static int parse_rule(const char *buf)
 	}
 	op = find_op(p, q - p);
 	if (op < 0) {
-		return 0;
+		return (uint32_t)-1;
 	}
 	mask = op;
 
@@ -163,7 +163,7 @@ static int parse_rule(const char *buf)
 	if (*q == ')') {
 		return mask; /* unused operands */
 	} else if (*q != '(') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	p = q + 1;
@@ -181,11 +181,11 @@ static int parse_rule(const char *buf)
 		}
 		op = find_op(p, q - p);
 		if (op < 0) {
-			return 0;
+			return (uint32_t)-1;
 		}
 		mask |= op << 7;
 	} else {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	while (*q == ' ' || *q == '\t') {
@@ -194,7 +194,7 @@ static int parse_rule(const char *buf)
 	if (*q == ')') {
 		return mask; /* unused op2 */
 	} else if (*q != ',') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	p = q + 1;
@@ -212,18 +212,18 @@ static int parse_rule(const char *buf)
 		}
 		op = find_op(p, q - p);
 		if (op < 0) {
-			return 0;
+			return (uint32_t)-1;
 		}
 		mask |= op << 14;
 	} else {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	while (*q == ' ' || *q == '\t') {
 		q++;
 	}
 	if (*q != ')') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	q++;
@@ -231,7 +231,7 @@ static int parse_rule(const char *buf)
 		q++;
 	}
 	if (*q != ')') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	return mask;
@@ -270,14 +270,14 @@ int main(int argc, char **argv)
 				fprintf(stderr, "ERROR: Too many rules\n");
 				return 1;
 			}
-			i = parse_rule(buf);
-			if (!i) {
+			uint32_t m = parse_rule(buf);
+			if (m == (uint32_t)-1) {
 				fprintf(stderr, "ERROR: Incorrect '%s' rule on line %d\n", buf, line);
 				return 1;
 			}
 			// TODO: few masks may share the same rule ???
 			rule[rules] = line;
-			mask[rules] = i | (rules << 21);
+			mask[rules] = m | ((uint32_t)rules << 21);
 			rules++;
 		}
 	}
