@@ -14,6 +14,7 @@
 
 #define MAX_RULES 2048
 #define MAX_SLOTS (MAX_RULES * 4)
+#define MAX_FOLD_OP 128
 
 #define USE_SEMI_PERFECT_HASH 1
 #define USE_SHL_HASH 1
@@ -152,7 +153,7 @@ static int parse_rule(const char *buf)
 		q++;
 	}
 	op = find_op(p, q - p);
-	if (op < 0) {
+	if (op < 0 || op >= MAX_FOLD_OP) {
 		return 0;
 	}
 	mask = op;
@@ -180,7 +181,7 @@ static int parse_rule(const char *buf)
 			q++;
 		}
 		op = find_op(p, q - p);
-		if (op < 0) {
+		if (op < 0 || op >= MAX_FOLD_OP) {
 			return 0;
 		}
 		mask |= op << 7;
@@ -211,7 +212,7 @@ static int parse_rule(const char *buf)
 			q++;
 		}
 		op = find_op(p, q - p);
-		if (op < 0) {
+		if (op < 0 || op >= MAX_FOLD_OP) {
 			return 0;
 		}
 		mask |= op << 14;
