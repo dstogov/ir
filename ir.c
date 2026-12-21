@@ -2407,6 +2407,19 @@ static ir_alias ir_check_aliasing(const ir_ctx *ctx, ir_ref addr1, ir_ref addr2,
 	return IR_MAY_ALIAS;
 }
 
+static bool ir_var_has_vaddr(const ir_ctx *ctx, ir_ref var)
+{
+	ir_use_list *use_list = &ctx->use_lists[var];
+	ir_ref *p, n = use_list->count;
+
+	for (p = ctx->use_edges + use_list->refs; n > 0; p++, n--) {
+		if (ctx->ir_base[*p].op == IR_VADDR) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
 IR_ALWAYS_INLINE ir_ref ir_find_aliasing_load_i(const ir_ctx *ctx, ir_ref ref, ir_type type, ir_ref addr, ir_ref limit)
 {
 	const ir_insn *insn;
@@ -2467,9 +2480,12 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_load_i(const ir_ctx *ctx, ir_ref ref, i
 			if (!(proto->flags & (IR_CONST_FUNC|IR_PURE_FUNC))) {
 				break;
 			}
+		} else if (insn->op == IR_VSTORE || insn->op == IR_VSTORE_v) {
+			if (!ctx->use_lists || ir_var_has_vaddr(ctx, insn->op2)) {
+				break;
+			}
 		} else if (insn->op == IR_MERGE
 				|| insn->op == IR_LOOP_BEGIN
-				|| insn->op == IR_VSTORE
 				|| (insn->op == IR_BEGIN && insn->op2)) {
 			return IR_UNUSED;
 		}
@@ -2535,9 +2551,12 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vload_i(const ir_ctx *ctx, ir_ref ref, 
 			if (!(proto->flags & (IR_CONST_FUNC|IR_PURE_FUNC))) {
 				break;
 			}
+		} else if (insn->op == IR_STORE || insn->op == IR_STORE_v) {
+			if (!ctx->use_lists || ir_var_has_vaddr(ctx, var)) {
+				break;
+			}
 		} else if (insn->op == IR_MERGE
 				|| insn->op == IR_LOOP_BEGIN
-				|| insn->op == IR_STORE
 				|| (insn->op == IR_BEGIN && insn->op2)) {
 			break;
 		}
@@ -2635,6 +2654,10 @@ check_aliasing:
 			}
 		} else if (insn->op == IR_GUARD || insn->op == IR_GUARD_NOT) {
 			guarded = 1;
+		} else if (insn->op == IR_VLOAD || insn->op == IR_VLOAD_v || insn->op == IR_VSTORE || insn->op == IR_VSTORE_v) {
+			if (!ctx->use_lists || ir_var_has_vaddr(ctx, insn->op2)) {
+				break;
+			}
 		} else if (insn->op >= IR_START) {
 			if (insn->op == IR_BEGIN && insn->op1 && !insn->op2) {
 				/* skip END */
@@ -2737,8 +2760,14 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vstore_i(ir_ctx *ctx, ir_ref ref, ir_re
 			} else {
 				break;
 			}
-		} else if (insn->op == IR_CALL || insn->op == IR_LOAD || insn->op == IR_STORE) {
-			break;
+		} else if (insn->op == IR_CALL
+		 || insn->op == IR_LOAD
+		 || insn->op == IR_STORE
+		 || insn->op == IR_LOAD_v
+		 || insn->op == IR_STORE_v) {
+			if (!ctx->use_lists || ir_var_has_vaddr(ctx, var)) {
+				break;
+			}
 		}
 		next = ref;
 		ref = insn->op1;

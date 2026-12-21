@@ -1,0 +1,25 @@
+--TEST--
+Alias analysis misses accesses to a VAR through VADDR
+--CODE--
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        int32_t zero = 0;
+        int64_t init = 4294967299;
+        int32_t a = 11;
+        int32_t b = 22;
+        uintptr_t c4 = 4;
+        l_1 = START(l_ret);
+        int64_t v = VAR(l_1, "v");
+        uintptr_t p = VADDR(v);
+        uintptr_t hi = ADD(p, c4);
+        l_2 = VSTORE(l_1, v, init);
+        l_3 = STORE(l_2, hi, a);
+        int64_t x, l_4 = VLOAD(l_3, v);
+        l_5 = STORE(l_4, hi, b);
+        int32_t r, l_6 = CALL/2(l_5, pf, fmt, x);
+        l_ret = RETURN(l_6, zero);
+}
+--EXPECT--
+b00000003
