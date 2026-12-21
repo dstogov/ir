@@ -13733,7 +13733,7 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 #endif
 				if (val->val.u64 == 0) {
 					|	ASM_REG_REG_OP test, type, op2_reg, op2_reg
-				} else if (IR_IS_32BIT(type, val->val)) {
+				} else if (IR_IS_SIGNED_32BIT(val->val.i64)) {
 					|	ASM_REG_IMM_OP cmp, type, op2_reg, val->val.i32
 				} else {
 					IR_ASSERT(sizeof(void*) == 8);
@@ -13760,7 +13760,7 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 					}
 				} else
 #endif
-				if (IR_IS_32BIT(type, val->val)) {
+				if (IR_IS_SIGNED_32BIT(val->val.i64)) {
 					|	ASM_REG_IMM_OP cmp, type, op2_reg, val->val.i32
 					if (IR_IS_TYPE_SIGNED(type)) {
 						|	jl >1
@@ -13797,7 +13797,7 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 					|	jmp =>label
 				} else
 #endif
-				if (IR_IS_32BIT(type, val->val)) {
+				if (IR_IS_SIGNED_32BIT(val->val.i64)) {
 					|	ASM_REG_IMM_OP cmp, type, op2_reg, val->val.i32
 					if (IR_IS_TYPE_SIGNED(type)) {
 						|	jle =>label
