@@ -11347,6 +11347,7 @@ static void ir_emit_sext(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 
 static bool ir_result_is_zero_extended(ir_ctx *ctx, ir_reg reg, ir_ref ref)
 {
+repeat:
 	if (!IR_IS_CONST_REF(ref)) {
 		uint32_t rule = ctx->rules[ref] & IR_RULE_MASK;
 
@@ -11402,8 +11403,11 @@ static bool ir_result_is_zero_extended(ir_ctx *ctx, ir_reg reg, ir_ref ref)
 			case IR_AND_ZEXT:
 				return 1;
 			case IR_COPY_INT:
-			case IR_TRUNC:
 			case IR_BITCAST:
+				if (ctx->regs[ref][1] != reg) return 1;
+				ref = ctx->ir_base[ref].op1;
+				goto repeat;
+			case IR_TRUNC:
 				return IR_REG_NUM(ctx->regs[ref][1]) != reg;
 		}
 	}
@@ -11454,7 +11458,8 @@ static void ir_emit_zext_common(ir_ctx *ctx, ir_ref def, ir_insn *insn, ir_type 
 			IR_ASSERT(ir_type_size[dst_type] == 8);
 			IR_ASSERT(sizeof(void*) == 8);
 |.if X64
-			if (force || op1_reg != def_reg || !ir_result_is_zero_extended(ctx, def_reg, insn->op1)) {
+			if (force || op1_reg != def_reg ||
+					(!IR_REG_SPILLED(ctx->regs[def][1]) && !ir_result_is_zero_extended(ctx, def_reg, insn->op1))) {
 				|	mov Rd(def_reg), Rd(op1_reg)
 			}
 |.endif
@@ -13584,7 +13589,11 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 					} else {
 						|	movsxd Ra(op2_reg), Rd(op2_reg)
 					}
-				} else if (ctx->ir_base[insn->op2].op == IR_TRUNC && IR_REG_NUM(ctx->regs[insn->op2][1]) == op2_reg) {
+				} else if (!IR_REG_SPILLED(ctx->regs[def][2]) &&
+						(ctx->ir_base[insn->op2].op == IR_TRUNC ||
+							ctx->ir_base[insn->op2].op == IR_BITCAST ||
+							ctx->ir_base[insn->op2].op == IR_COPY_INT) &&
+						!ir_result_is_zero_extended(ctx, op2_reg, insn->op2)) {
 					/* Explicit zero extnsion need in very rare case. */
 					|	mov Rd(op2_reg), Rd(op2_reg)
 				}

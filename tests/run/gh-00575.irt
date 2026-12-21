@@ -1,0 +1,48 @@
+--TEST--
+x86: jump-table SWITCH on uint32_t uses the upper half of the register
+--CODE--
+func test(uint64_t): int32_t
+{
+        uint32_t c0 = 0;
+        int32_t r0 = 10;
+        uint32_t c1 = 1;
+        int32_t r1 = 11;
+        uint32_t c2 = 2;
+        int32_t r2 = 12;
+        uint32_t c3 = 3;
+        int32_t r3 = 13;
+        uint32_t c4 = 4;
+        int32_t r4 = 14;
+        int32_t rd = 99;
+        l_1 = START(l_d2);
+        uint64_t p = PARAM(l_1, "p", 1);
+        int32_t t = TRUNC(p);
+        uint32_t u = BITCAST(t);
+        l_2 = SWITCH(l_1, u);
+        l_a0 = CASE_VAL(l_2, c0);
+        l_b0 = RETURN(l_a0, r0);
+        l_a1 = CASE_VAL(l_2, c1);
+        l_b1 = RETURN(l_a1, r1, l_b0);
+        l_a2 = CASE_VAL(l_2, c2);
+        l_b2 = RETURN(l_a2, r2, l_b1);
+        l_a3 = CASE_VAL(l_2, c3);
+        l_b3 = RETURN(l_a3, r3, l_b2);
+        l_a4 = CASE_VAL(l_2, c4);
+        l_b4 = RETURN(l_a4, r4, l_b3);
+        l_d1 = CASE_DEFAULT(l_2);
+        l_d2 = RETURN(l_d1, rd, l_b4);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t): int32_t;
+        int32_t zero = 0;
+        uint64_t a0_0 = 4294967298;
+        l_1 = START(l_ret);
+        int32_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+12
