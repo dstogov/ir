@@ -5400,7 +5400,7 @@ store_int:
 							return IR_TWO_REGS | IR_COND_I64_CMP_FP;
 						}
 #endif
-						if ((op1_insn->op >= IR_LT && op1_insn->op <= IR_GT) &&
+						if ((op1_insn->op == IR_LT || op1_insn->op == IR_GT) &&
 								((op1_insn->op1 == insn->op2 && op1_insn->op2 == insn->op3) ||
 								 (op1_insn->op1 == insn->op3 && op1_insn->op2 == insn->op2))) {
 							return IR_COND_MIN_MAX_FP;

@@ -1,0 +1,28 @@
+--TEST--
+x86: COND(LE(a, b), a, b) returns the wrong negative zero
+--CODE--
+func test(double, double): uint64_t
+{
+        l_1 = START(l_2);
+        double a = PARAM(l_1, "a", 1);
+        double b = PARAM(l_1, "b", 2);
+        bool c = LE(a, b);
+        double m = COND(c, a, b);
+        uint64_t r = BITCAST(m);
+        l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(double, double): uint64_t;
+        int32_t zero = 0;
+        double a0_0 = 0.0;
+        double a0_1 = -0.0;
+        l_1 = START(l_ret);
+        uint64_t r0, l_c0 = CALL/2(l_1, f, a0_0, a0_1);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+0
