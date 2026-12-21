@@ -798,7 +798,7 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 			n = 1;
 			if (insn->inputs_count > 2) {
 				constraints->hints[2] = IR_REG_NONE;
-				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, constraints->hints);
+				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, proto, constraints->hints);
 				if (!IR_IS_CONST_REF(insn->op2)) {
 					constraints->tmp_regs[n] = IR_TMP_REG(1, IR_ADDR, IR_LOAD_SUB_REF, IR_USE_SUB_REF);
 					n++;
@@ -819,7 +819,7 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 				proto = ir_call_proto(ctx, insn);
 				cc = ir_get_call_conv_dsc(proto ? proto->flags : IR_CC_DEFAULT);
 				constraints->hints[2] = IR_REG_NONE;
-				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, constraints->hints);
+				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, proto, constraints->hints);
 				if ((ctx->flags & IR_FUNCTION)
 				 && (constraints->hints_count != insn->inputs_count + 1 || ir_has_stack_args(constraints))) {
 					/* Fallback to CALL */

@@ -2271,7 +2271,7 @@ op2_const:
 			if (insn->inputs_count > 2) {
 get_arg_hints:
 				constraints->hints[2] = IR_REG_NONE;
-				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, constraints->hints);
+				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, proto, constraints->hints);
 				if (!IR_IS_CONST_REF(insn->op2)) {
 					constraints->tmp_regs[n] = IR_TMP_REG(1, IR_ADDR, IR_LOAD_SUB_REF, IR_USE_SUB_REF);
 					n++;

@@ -232,7 +232,8 @@ static void ir_remap_param_spill_slot(ir_ctx *ctx, ir_ref param, int32_t spill_s
 	}
 }
 
-static int ir_get_args_regs(const ir_ctx *ctx, const ir_insn *insn, const ir_call_conv_dsc *cc, int8_t *regs)
+static int ir_get_args_regs(const ir_ctx *ctx, const ir_insn *insn,
+                            const ir_call_conv_dsc *cc, const ir_proto_t *proto, int8_t *regs)
 {
 	int j, n;
 	ir_type type;
@@ -245,6 +246,11 @@ static int ir_get_args_regs(const ir_ctx *ctx, const ir_insn *insn, const ir_cal
 
 	n = insn->inputs_count;
 	n = IR_MIN(n, IR_MAX_REG_ARGS + 2);
+
+	if (!cc->sysv_varargs && proto && (proto->flags & IR_VARARG_FUNC)) {
+		/* On APPLE "unnamed" arguments always passed through stack */
+		n = IR_MIN(n, proto->params_count + 2);
+	}
 	for (j = 3; j <= n; j++) {
 		ir_insn *arg = &ctx->ir_base[ir_insn_op(insn, j)];
 		type = arg->type;
