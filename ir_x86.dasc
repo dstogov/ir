@@ -11404,7 +11404,7 @@ static bool ir_result_is_zero_extended(ir_ctx *ctx, ir_reg reg, ir_ref ref)
 			case IR_COPY_INT:
 			case IR_TRUNC:
 			case IR_BITCAST:
-				return ctx->regs[ref][1] != reg;
+				return IR_REG_NUM(ctx->regs[ref][1]) != reg;
 		}
 	}
 

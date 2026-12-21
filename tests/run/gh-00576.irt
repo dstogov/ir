@@ -1,0 +1,32 @@
+--TEST--
+x86: ZEXT of a TRUNC keeps the upper bits with -O0
+--CODE--
+func h(): void
+{
+        l_1 = START(l_2);
+        l_2 = RETURN(l_1);
+}
+func test(int64_t): uint64_t
+{
+        uintptr_t h = func h(): void;
+        l_1 = START(l_3);
+        int64_t a = PARAM(l_1, "a", 1);
+        l_2 = CALL(l_1, h);
+        int32_t t = TRUNC(a);
+        uint64_t z = ZEXT(t);
+        l_3 = RETURN(l_2, z);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "0x%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int64_t): uint64_t;
+        int32_t zero = 0;
+        int64_t a0_0 = -9;
+        l_1 = START(l_ret);
+        uint64_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+0xfffffff7
