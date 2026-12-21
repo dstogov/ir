@@ -2331,7 +2331,9 @@ static ir_ref llvm2ir_const_expr(ir_ctx *ctx, LLVMValueRef expr)
 			return llvm2ir_cast_op(ctx, expr, IR_INT2FP, opcode);
 		case LLVMPtrToInt:
 		case LLVMIntToPtr:
+#if LLVM_VERSION_MAJOR >= 23
 		case LLVMPtrToAddr:
+#endif
 		case LLVMBitCast:
 			return llvm2ir_cast_op(ctx, expr, IR_BITCAST, opcode);
 		case LLVMICmp:
@@ -2953,7 +2955,9 @@ next:
 					break;
 				case LLVMPtrToInt:
 				case LLVMIntToPtr:
+#if LLVM_VERSION_MAJOR >= 23
 				case LLVMPtrToAddr:
+#endif
 				case LLVMBitCast:
 					llvm2ir_cast_op(ctx, insn, IR_BITCAST, opcode);
 					break;
