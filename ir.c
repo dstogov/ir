@@ -2268,7 +2268,7 @@ IR_ALWAYS_INLINE const ir_insn *ir_decompose_addr(const ir_ctx *ctx, ir_ref addr
 {
 	const ir_insn *insn = &ctx->ir_base[addr];
 	ir_ref idx = IR_UNUSED;
-	intptr_t off = 0;
+	uintptr_t off = 0;
 
 	while (1) {
 		if (insn->op == IR_ADD) {
@@ -2287,7 +2287,7 @@ IR_ALWAYS_INLINE const ir_insn *ir_decompose_addr(const ir_ctx *ctx, ir_ref addr
 				SWAP_REFS(op1, op2);
 		    }
 			if (IR_IS_CONST_REF(op2) && !IR_IS_SYM_CONST(op2_insn->op)) {
-				off += op2_insn->val.addr;
+				off += (uintptr_t)op2_insn->val.addr;
 				addr = op1;
 				insn = op1_insn;
 			} else if (!idx) {
@@ -2300,7 +2300,7 @@ IR_ALWAYS_INLINE const ir_insn *ir_decompose_addr(const ir_ctx *ctx, ir_ref addr
 		} else if (insn->op == IR_SUB
 		 && IR_IS_CONST_REF(insn->op2)
 		 && !IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op)) {
-			off -= ctx->ir_base[insn->op2].val.addr;
+			off -= (uintptr_t)ctx->ir_base[insn->op2].val.addr;
 			addr = insn->op1;
 			insn = &ctx->ir_base[insn->op1];
 		} else {
@@ -2315,7 +2315,7 @@ IR_ALWAYS_INLINE const ir_insn *ir_decompose_addr(const ir_ctx *ctx, ir_ref addr
 			if (insn->op == IR_ADD) {
 				if (IR_IS_CONST_REF(insn->op2)
 				 && !IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op)) {
-					off += ctx->ir_base[insn->op2].val.addr;
+					off += (uintptr_t)ctx->ir_base[insn->op2].val.addr;
 					idx = insn->op1;
 				} else {
 					break;
@@ -2323,7 +2323,7 @@ IR_ALWAYS_INLINE const ir_insn *ir_decompose_addr(const ir_ctx *ctx, ir_ref addr
 			} else if (insn->op == IR_SUB
 			 && IR_IS_CONST_REF(insn->op2)
 			 && !IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op)) {
-				off -= ctx->ir_base[insn->op2].val.addr;
+				off -= (uintptr_t)ctx->ir_base[insn->op2].val.addr;
 				idx = insn->op1;
 			} else {
 				break;
@@ -2334,7 +2334,7 @@ IR_ALWAYS_INLINE const ir_insn *ir_decompose_addr(const ir_ctx *ctx, ir_ref addr
 exit:
 	*base = addr;
 	*index = idx;
-	*offset = off;
+	*offset = (intptr_t)off;
 
 	return insn;
 }
