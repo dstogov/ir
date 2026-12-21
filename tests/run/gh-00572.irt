@@ -42,4 +42,3 @@ func main(): int32_t
 --EXPECT--
 1
 99
-

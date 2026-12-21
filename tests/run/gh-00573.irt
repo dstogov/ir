@@ -1,0 +1,67 @@
+--TEST--
+AArch64: reloading a spilled stack argument overwrites another call argument
+--CODE--
+func g0(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t): uint64_t
+{
+        l_1 = START(l_2);
+        uint64_t p0 = PARAM(l_1, "p0", 1);
+        uint64_t p1 = PARAM(l_1, "p1", 2);
+        uint64_t p2 = PARAM(l_1, "p2", 3);
+        uint64_t p3 = PARAM(l_1, "p3", 4);
+        uint64_t p4 = PARAM(l_1, "p4", 5);
+        uint64_t p5 = PARAM(l_1, "p5", 6);
+        uint64_t p6 = PARAM(l_1, "p6", 7);
+        uint64_t p7 = PARAM(l_1, "p7", 8);
+        uint64_t p8 = PARAM(l_1, "p8", 9);
+        l_2 = RETURN(l_1, p3);
+}
+func g1(uint64_t): uint64_t
+{
+        l_1 = START(l_2);
+        uint64_t p0 = PARAM(l_1, "p0", 1);
+        l_2 = RETURN(l_1, p0);
+}
+func test(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t): uint64_t
+{
+        uintptr_t f0 = func g0(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t): uint64_t;
+        uintptr_t f1 = func g1(uint64_t): uint64_t;
+        l_1 = START(l_ret);
+        uint64_t v0 = PARAM(l_1, "v0", 1);
+        uint64_t v1 = PARAM(l_1, "v1", 2);
+        uint64_t v2 = PARAM(l_1, "v2", 3);
+        uint64_t v3 = PARAM(l_1, "v3", 4);
+        uint64_t v4 = PARAM(l_1, "v4", 5);
+        uint64_t v5 = PARAM(l_1, "v5", 6);
+        uint64_t v6 = PARAM(l_1, "v6", 7);
+        uint64_t v7 = PARAM(l_1, "v7", 8);
+        uint64_t v8, l_c8 = CALL/1(l_1, f1, v0);
+        uint64_t v9, l_c9 = CALL/1(l_c8, f1, v7);
+        uint64_t v10, l_c10 = CALL/1(l_c9, f1, v3);
+        uint64_t v11, l_c11 = CALL/9(l_c10, f0, v9, v7, v6, v8, v6, v10, v8, v10, v0);
+        uint64_t v12, l_c12 = CALL/9(l_c11, f0, v3, v2, v5, v0, v6, v5, v1, v5, v10);
+        uint64_t v13, l_c13 = CALL/1(l_c12, f1, v12);
+        uint64_t rh1 = ADD(v4, v10);
+        uint64_t rh2 = ADD(rh1, v13);
+        l_ret = RETURN(l_c13, rh2);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t): uint64_t;
+        int32_t zero = 0;
+        uint64_t a0 = 1;
+        uint64_t a1 = 2;
+        uint64_t a2 = 3;
+        uint64_t a3 = 4;
+        uint64_t a4 = 5;
+        uint64_t a5 = 6;
+        uint64_t a6 = 7;
+        uint64_t a7 = 8;
+        l_1 = START(l_ret);
+        uint64_t r, l_2 = CALL/8(l_1, f, a0, a1, a2, a3, a4, a5, a6, a7);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_ret = RETURN(l_3, zero);
+}
+--EXPECT--
+a
