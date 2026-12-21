@@ -1,0 +1,29 @@
+--TEST--
+x86: INT2FP of a TRUNC overwrites the original value
+--CODE--
+func test(uint64_t, uintptr_t): uint64_t
+{
+        l_1 = START(l_3);
+        uint64_t p = PARAM(l_1, "p", 1);
+        uintptr_t q = PARAM(l_1, "q", 2);
+        uint8_t t = TRUNC(p);
+        double d = INT2FP(t);
+        l_2 = STORE(l_1, q, d);
+        l_3 = RETURN(l_2, p);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t, uintptr_t): uint64_t;
+        int32_t zero = 0;
+        int32_t sz = 16;
+        uint64_t a = 74565;
+        l_1 = START(l_ret);
+        uintptr_t b, l_2 = ALLOCA(l_1, sz);
+        uint64_t r, l_3 = CALL/2(l_2, f, a, b);
+        int32_t q, l_4 = CALL/2(l_3, pf, fmt, r);
+        l_ret = RETURN(l_4, zero);
+}
+--EXPECT--
+12345
