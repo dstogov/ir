@@ -1,0 +1,42 @@
+--TEST--
+AArch64: TAILCALL with stack arguments corrupts sp
+--CODE--
+func g(int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t): int64_t
+{
+        l_1 = START(l_2);
+        int64_t p1 = PARAM(l_1, "p1", 1);
+        int64_t p2 = PARAM(l_1, "p2", 2);
+        int64_t p3 = PARAM(l_1, "p3", 3);
+        int64_t p4 = PARAM(l_1, "p4", 4);
+        int64_t p5 = PARAM(l_1, "p5", 5);
+        int64_t p6 = PARAM(l_1, "p6", 6);
+        int64_t p7 = PARAM(l_1, "p7", 7);
+        int64_t p8 = PARAM(l_1, "p8", 8);
+        int64_t p9 = PARAM(l_1, "p9", 9);
+        l_2 = RETURN(l_1, p9);
+}
+func test(int64_t): int64_t
+{
+        uintptr_t g = func g(int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t): int64_t;
+        l_1 = START(l_5);
+        int64_t x = PARAM(l_1, "x", 1);
+        int64_t v = VAR(l_1, "v");
+        l_2 = VSTORE_v(l_1, v, x);
+        int64_t y, l_3 = VLOAD_v(l_2, v);
+        int64_t r, l_4 = TAILCALL/9(l_3, g, y, y, y, y, y, y, y, y, y);
+        l_5 = UNREACHABLE(l_4);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%lld\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int64_t): int64_t;
+        int32_t zero = 0;
+        int64_t a0_0 = 21;
+        l_1 = START(l_ret);
+        int64_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+21

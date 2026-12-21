@@ -490,6 +490,18 @@ const char *ir_rule_name[IR_LAST_OP] = {
 	NULL
 };
 
+static bool ir_has_stack_args(ir_target_constraints *constraints)
+{
+	uint8_t n = constraints->hints_count;
+	uint8_t i = 3;
+	for (i = 3; i < n; i++) {
+		if (constraints->hints[i] == IR_REG_NONE) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
 /* register allocation */
 int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *constraints)
 {
@@ -785,7 +797,12 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 			constraints->tmp_regs[0] = IR_SCRATCH_REG(cc->scratch_reg, IR_USE_SUB_REF, IR_DEF_SUB_REF);
 			n = 1;
 			if (insn->inputs_count > 2) {
-				goto get_arg_hints;
+				constraints->hints[2] = IR_REG_NONE;
+				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, constraints->hints);
+				if (!IR_IS_CONST_REF(insn->op2)) {
+					constraints->tmp_regs[n] = IR_TMP_REG(1, IR_ADDR, IR_LOAD_SUB_REF, IR_USE_SUB_REF);
+					n++;
+				}
 			}
 			flags = IR_USE_SHOULD_BE_IN_REG | IR_OP2_MUST_BE_IN_REG | IR_OP3_SHOULD_BE_IN_REG;
 			break;
@@ -799,9 +816,14 @@ int ir_get_target_constraints(ir_ctx *ctx, ir_ref ref, ir_target_constraints *co
 			if (insn->inputs_count > 2) {
 				proto = ir_call_proto(ctx, insn);
 				cc = ir_get_call_conv_dsc(proto ? proto->flags : IR_CC_DEFAULT);
-get_arg_hints:
 				constraints->hints[2] = IR_REG_NONE;
 				constraints->hints_count = ir_get_args_regs(ctx, insn, cc, constraints->hints);
+				if ((ctx->flags & IR_FUNCTION)
+				 && (constraints->hints_count != insn->inputs_count + 1 || ir_has_stack_args(constraints))) {
+					/* Fallback to CALL */
+					ctx->flags |= IR_USE_FRAME_POINTER;
+					ctx->flags2 |= IR_HAS_CALLS;
+				}
 				if (!IR_IS_CONST_REF(insn->op2)) {
 					constraints->tmp_regs[n] = IR_TMP_REG(1, IR_ADDR, IR_LOAD_SUB_REF, IR_USE_SUB_REF);
 					n++;
@@ -6544,11 +6566,7 @@ static int32_t ir_emit_arguments(ir_ctx *ctx, ir_ref def, ir_insn *insn, const i
 		} else {
 			ctx->call_stack_size += used_stack;
 			if (used_stack) {
-				if (op == IR_TAILCALL && !(ctx->flags & IR_USE_FRAME_POINTER)) {
-					ctx->flags |= IR_USE_FRAME_POINTER;
-					|	stp x29, x30, [sp, # (-(ctx->stack_frame_size+16))]!
-					|	mov x29, sp
-				}
+				IR_ASSERT(op != IR_TAILCALL || (ctx->flags & IR_USE_FRAME_POINTER));
 				if (aarch64_may_encode_imm12(used_stack)) {
 					|	sub sp, sp, #used_stack
 				} else {
