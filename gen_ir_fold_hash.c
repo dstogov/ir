@@ -29,7 +29,6 @@ void print_hash(uint32_t *mask, uint32_t count)
 	for (i = 0; i < count; i++) {
 		printf("\t0x%08x,\n", mask[i]);
 	}
-	printf("\t0x%08x\n", 0);
 	printf("};\n\n");
 }
 
@@ -53,7 +52,11 @@ static uint32_t hash_rol2(uint32_t mask, uint32_t r1, uint32_t r2)
 /* Find a perfect hash function */
 int find_hash(uint32_t *mask, uint32_t count)
 {
+#if USE_SEMI_PERFECT_HASH
+	uint32_t hash[MAX_SLOTS + 1];
+#else
 	uint32_t hash[MAX_SLOTS];
+#endif
 	uint32_t n, r1, r2, i, h;
 
 	for (n = (count | 1); n < MAX_SLOTS; n += 2) {
@@ -80,17 +83,24 @@ int find_hash(uint32_t *mask, uint32_t count)
 					hash[h] = mask[i];
 				}
 				if (i == count) {
-					print_hash(hash, n);
 #if USE_SEMI_PERFECT_HASH
 					if (semi_perfect) {
+						print_hash(hash, n + 1);
 						printf("#define IR_FOLD_SEMI_PERFECT_HASH\n\n");
+					} else {
+						print_hash(hash, n);
 					}
+#else
+					print_hash(hash, n);
 #endif
 					printf("static uint32_t _ir_fold_hashkey(uint32_t h)\n{\n\treturn (((h << %d) - h) << %d) %% %d;\n}\n", r1, r2, n);
 					return 1;
 				}
 #endif
 #if USE_ROL_HASH
+#if USE_SEMI_PERFECT_HASH
+				semi_perfect = 0;
+#endif
 				memset(hash, 0, n * sizeof(uint32_t));
 				for (i = 0; i < count; i++) {
 					h = hash_rol2(mask[i] & 0x1fffff, r1, r2) % n;
@@ -108,11 +118,15 @@ int find_hash(uint32_t *mask, uint32_t count)
 					hash[h] = mask[i];
 				}
 				if (i == count) {
-					print_hash(hash, n);
 #if USE_SEMI_PERFECT_HASH
 					if (semi_perfect) {
+						print_hash(hash, n + 1);
 						printf("#define IR_FOLD_SEMI_PERFECT_HASH\n\n");
+					} else {
+						print_hash(hash, n);
 					}
+#else
+					print_hash(hash, n);
 #endif
 					printf("static uint32_t _ir_fold_hashkey(uint32_t h)\n{\nreturn ir_rol32((ir_rol32(h, %d) - h), %d) %% %d;\n}\n", r1, r2, n);
 					return 1;
