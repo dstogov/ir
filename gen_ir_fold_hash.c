@@ -157,7 +157,7 @@ static int parse_rule(const char *buf)
 		p++;
 	}
 	if (*p < 'A' || *p > 'Z') {
-		return 0;
+		return (uint32_t)-1;
 	}
 	q = p + 1;
 	while ((*q >= 'A' && *q <= 'Z')
@@ -167,7 +167,7 @@ static int parse_rule(const char *buf)
 	}
 	op = find_op(p, q - p);
 	if (op < 0) {
-		return 0;
+		return (uint32_t)-1;
 	}
 	mask = op;
 
@@ -177,7 +177,7 @@ static int parse_rule(const char *buf)
 	if (*q == ')') {
 		return mask; /* unused operands */
 	} else if (*q != '(') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	p = q + 1;
@@ -195,11 +195,11 @@ static int parse_rule(const char *buf)
 		}
 		op = find_op(p, q - p);
 		if (op < 0) {
-			return 0;
+			return (uint32_t)-1;
 		}
 		mask |= op << 7;
 	} else {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	while (*q == ' ' || *q == '\t') {
@@ -208,7 +208,7 @@ static int parse_rule(const char *buf)
 	if (*q == ')') {
 		return mask; /* unused op2 */
 	} else if (*q != ',') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	p = q + 1;
@@ -226,18 +226,18 @@ static int parse_rule(const char *buf)
 		}
 		op = find_op(p, q - p);
 		if (op < 0) {
-			return 0;
+			return (uint32_t)-1;
 		}
 		mask |= op << 14;
 	} else {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	while (*q == ' ' || *q == '\t') {
 		q++;
 	}
 	if (*q != ')') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	q++;
@@ -245,7 +245,7 @@ static int parse_rule(const char *buf)
 		q++;
 	}
 	if (*q != ')') {
-		return 0;
+		return (uint32_t)-1;
 	}
 
 	return mask;
@@ -284,8 +284,8 @@ int main(int argc, char **argv)
 				fprintf(stderr, "ERROR: Too many rules\n");
 				return 1;
 			}
-			i = (uint32_t)parse_rule(buf);
-			if (!i) {
+			i = parse_rule(buf);
+			if (i == (uint32_t)-1) {
 				fprintf(stderr, "ERROR: Incorrect '%s' rule on line %d\n", buf, line);
 				return 1;
 			}
