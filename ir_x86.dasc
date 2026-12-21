@@ -15042,10 +15042,10 @@ static bool ir_emit_guard_jcc(ir_ctx *ctx, uint32_t b, ir_ref def, uint32_t next
 				|	ja &addr
 				break;
 			case IR_ORDERED:
-				|	jp &addr
+				|	jnp &addr
 				break;
 			case IR_UNORDERED:
-				|	jnp &addr
+				|	jp &addr
 				break;
 		}
 	}

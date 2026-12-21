@@ -1,0 +1,45 @@
+--TEST--
+x86: GUARD on ORDERED/UNORDERED is inverted
+--ARGS--
+--run
+--CODE--
+func side(double, double): int32_t
+{
+        int32_t c = 99;
+        l_1 = START(l_2);
+        double a = PARAM(l_1, "a", 1);
+        double b = PARAM(l_1, "b", 2);
+        l_2 = RETURN(l_1, c);
+}
+func test(double, double): int32_t
+{
+        uintptr_t ex = func side(double, double): int32_t;
+        int32_t c = 1;
+        l_1 = START(l_3);
+        double a = PARAM(l_1, "a", 1);
+        double b = PARAM(l_1, "b", 2);
+        bool o = ORDERED(a, b);
+        l_2 = GUARD(l_1, o, ex);
+        l_3 = RETURN(l_2, c);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(double, double): int32_t;
+        int32_t zero = 0;
+        double a0_0 = 1.5;
+        double a0_1 = 1.5;
+        double a1_0 = nan;
+        double a1_1 = 1.5;
+        l_1 = START(l_ret);
+        int32_t r0, l_c0 = CALL/2(l_1, f, a0_0, a0_1);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        int32_t r1, l_c1 = CALL/2(l_p0, f, a1_0, a1_1);
+        int32_t q1, l_p1 = CALL/2(l_c1, pf, fmt, r1);
+        l_ret = RETURN(l_p1, zero);
+}
+--EXPECT--
+1
+99
+
