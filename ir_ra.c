@@ -961,6 +961,10 @@ int ir_compute_live_ranges(ir_ctx *ctx)
 							ival = ir_add_live_range(ctx, v, IR_START_LIVE_POS_FROM_REF(bb->start), use_pos);
 						} else {
 							ival = ctx->live_intervals[v];
+							if (ival->end < use_pos) {
+								IR_ASSERT(IR_LIVE_POS_TO_REF(ival->end) == ref);
+								ival->end = ival->range.end = use_pos;
+							}
 						}
 						ir_add_use(ctx, ival, j, use_pos, reg, use_flags, hint_ref);
 					} else {
@@ -1705,6 +1709,10 @@ int ir_compute_live_ranges(ir_ctx *ctx)
 							ival = ir_add_live_range(ctx, v, IR_START_LIVE_POS_FROM_REF(bb->start), use_pos);
 						} else {
 							ival = ctx->live_intervals[v];
+							if (ival->end < use_pos) {
+								IR_ASSERT(IR_LIVE_POS_TO_REF(ival->end) == ref);
+								ival->end = ival->range.end = use_pos;
+							}
 						}
 						ir_add_use(ctx, ival, j, use_pos, reg, use_flags, hint_ref);
 					} else {

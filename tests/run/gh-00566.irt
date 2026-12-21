@@ -1,0 +1,28 @@
+--TEST--
+x86: DIV(y, y) and MOD(y, y) crash with SIGFPE
+--CODE--
+func test(uint64_t, uint64_t, uint64_t): uint64_t
+{
+        l_1 = START(l_2);
+        uint64_t a = PARAM(l_1, "a", 1);
+        uint64_t b = PARAM(l_1, "b", 2);
+        uint64_t y = PARAM(l_1, "y", 3);
+        uint64_t d = DIV(y, y);
+        l_2 = RETURN(l_1, d);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llu\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t, uint64_t, uint64_t): uint64_t;
+        int32_t zero = 0;
+        uint64_t a0_0 = 1;
+        uint64_t a0_1 = 2;
+        uint64_t a0_2 = 128;
+        l_1 = START(l_ret);
+        uint64_t r0, l_c0 = CALL/3(l_1, f, a0_0, a0_1, a0_2);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+1
