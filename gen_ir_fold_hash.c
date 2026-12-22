@@ -256,7 +256,8 @@ int main(int argc, char **argv)
 {
 	char buf[4096];
 	FILE *f = stdin;
-	int line = 0;
+	int line = 1;
+	bool new_line = 1;
 	uint32_t rules = 0;
 	uint32_t i;
 	uint32_t mask[MAX_RULES];
@@ -272,14 +273,10 @@ int main(int argc, char **argv)
 	ir_strtab_lookup(&strtab, "C_INTPTR",  sizeof("C_INTPTR") - 1, IR_C_INTPTR + 1);
 	ir_strtab_lookup(&strtab, "C_UINTPTR", sizeof("C_UINTPTR") - 1, IR_C_UINTPTR + 1);
 
-	while (fgets(buf, sizeof(buf) - 1, f)) {
+	while (fgets(buf, sizeof(buf), f)) {
 		size_t len = strlen(buf);
-		if (len > 0 && (buf[len - 1] == '\r' || buf[len - 1] == '\n')) {
-			buf[len - 1] = 0;
-			len--;
-			line++;
-		}
-		if (len >= sizeof("IR_FOLD(")-1
+		if (new_line
+		 && len >= sizeof("IR_FOLD(")-1
 		 && memcmp(buf, "IR_FOLD(", sizeof("IR_FOLD(")-1) == 0) {
 		    if (rules >= MAX_RULES) {
 				fprintf(stderr, "ERROR: Too many rules\n");
@@ -294,6 +291,12 @@ int main(int argc, char **argv)
 			rule[rules] = line;
 			mask[rules] = i | (rules << 21);
 			rules++;
+		}
+		if (len > 0 && (buf[len - 1] == '\r' || buf[len - 1] == '\n')) {
+			line++;
+			new_line = 1;
+		} else {
+			new_line = 0;
 		}
 	}
 	ir_strtab_free(&strtab);
