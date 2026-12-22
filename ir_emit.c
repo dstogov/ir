@@ -1462,13 +1462,6 @@ static void ir_emit_dessa_moves(ir_ctx *ctx, int b, ir_block *bb)
 }
 
 /* TAILCALL optimization */
-static bool ir_may_be_local_addr(ir_ctx *ctx, ir_insn *insn)
-{
-	if (insn->op == IR_PARAM) return 0;
-
-	return 1;
-}
-
 static bool ir_try_tailcall(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 {
 	ir_ref proto_ref = IR_UNUSED;
@@ -1508,18 +1501,6 @@ static bool ir_try_tailcall(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 
 	// TODO: "params_stack_size" must match the "args_stack_size"
 	if (params_stack_size) return 0;
-
-	/* check for passing addresses of local variable */
-	uint32_t n = insn->inputs_count;
-	for (uint32_t i = 3; i <= n; i++) {
-		ir_ref input = ir_insn_op(insn, i);
-		if (!IR_IS_CONST_REF(input) && ctx->ir_base[input].type == IR_ADDR) {
-			/* Passing addrss of local varible to TAILCALL is disallowd */
-			if (ir_may_be_local_addr(ctx, &ctx->ir_base[input])) {
-				return 0;
-			}
-		}
-	}
 
 #if defined(IR_TARGET_X64) || defined(IR_TARGET_X86)
 	if (!IR_IS_CONST_REF(insn->op2)) {
@@ -1658,6 +1639,114 @@ static size_t ir_calc_args_stack(const ir_ctx *ctx)
 	return stack_offset;
 }
 
+static bool ir_var_has_vaddr(const ir_ctx *ctx, ir_ref var)
+{
+	ir_use_list *use_list = &ctx->use_lists[var];
+	ir_ref *p, n = use_list->count;
+
+	for (p = ctx->use_edges + use_list->refs; n > 0; p++, n--) {
+		if (ctx->ir_base[*p].op == IR_VADDR) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static bool ir_may_be_captured(const ir_ctx *ctx, ir_ref ref)
+{
+	ir_use_list *use_list = &ctx->use_lists[ref];
+	ir_ref use, *p, n = use_list->count;
+	ir_insn *insn;
+
+	for (p = ctx->use_edges + use_list->refs; n > 0; p++, n--) {
+		use = *p;
+		insn = &ctx->ir_base[use];
+		if (insn->op == IR_STORE || insn->op == IR_STORE_v || insn->op == IR_VSTORE || insn->op == IR_VSTORE_v) {
+			if (insn->op3 == ref) return 1;
+		} else if (insn->op == IR_RSTORE) {
+			if (insn->op2 == ref) return 1;
+		} else if (insn->op == IR_CALL || insn->op == IR_TAILCALL) {
+			if (insn->op1 != ref && insn->op2 != ref) return 1;
+			if (ir_insn_find_op_ex(insn, 3, ref)) return 1;
+		} else if (insn->op == IR_PHI) {
+			// TODO: ???
+			return 1;
+		} else if (insn->op == IR_ADD
+		 || insn->op == IR_SUB
+		 || insn->op == IR_COPY
+		 || insn->op == IR_PI
+		 || insn->op == IR_BITCAST
+		 || insn->op == IR_ZEXT
+		 || insn->op == IR_SEXT
+		 || insn->op == IR_MIN
+		 || insn->op == IR_MAX
+		 || (insn->op == IR_COND && (insn->op2 == ref || insn->op3 == ref))) {
+			if (ir_may_be_captured(ctx, use)) {
+				return 1;
+			}
+		}
+	}
+
+	return 0;
+}
+
+static bool ir_may_have_captured_frame_refs(const ir_ctx *ctx)
+{
+	ir_use_list *use_list = &ctx->use_lists[1];
+	ir_ref n = use_list->count;
+	ir_block *bb;
+	ir_insn *insn;
+	ir_ref use, *p, start, ref;
+
+	if (n > 1) {
+		for (p = ctx->use_edges + use_list->refs; n > 0; p++, n--) {
+			use = *p;
+			insn = &ctx->ir_base[use];
+			if (insn->op == IR_VAR) {
+				if (ir_var_has_vaddr(ctx, use)) {
+					return 1;
+				}
+			}
+		}
+	}
+
+	if (ctx->flags2 & IR_HAS_ALLOCA) {
+		for (n = ctx->cfg_blocks_count, bb = ctx->cfg_blocks + 1; n > 0; bb++, n--) {
+			IR_ASSERT(!(bb->flags & IR_BB_UNREACHABLE));
+			start = bb->start;
+			ref = bb->end;
+			insn = &ctx->ir_base[ref];
+			ref = insn->op1;
+			while (ref != start) {
+				insn = &ctx->ir_base[ref];
+				if (insn->op == IR_ALLOCA) {
+					if (ir_may_be_captured(ctx, ref)) {
+						return 1;
+					}
+				}
+				ref = insn->op1;
+			}
+		}
+	} else {
+		bb = &ctx->cfg_blocks[1];
+		start = bb->start;
+		ref = bb->end;
+		insn = &ctx->ir_base[ref];
+		ref = insn->op1;
+		while (ref != start) {
+			insn = &ctx->ir_base[ref];
+			if (insn->op == IR_ALLOCA) {
+				if (ir_may_be_captured(ctx, ref)) {
+					return 1;
+				}
+			}
+			ref = insn->op1;
+		}
+	}
+
+	return 0;
+}
+
 static void ir_match_tailcalls(ir_ctx *ctx)
 {
 	ir_ref ref;
@@ -1674,6 +1763,7 @@ static void ir_match_tailcalls(ir_ctx *ctx)
 						args_stack_size = ir_calc_args_stack(ctx);
 						// TODO: "args_stack_size" must match the "params_stack_size"
 						if (args_stack_size) return;
+						if (ir_may_have_captured_frame_refs(ctx)) return;
 					}
 					if (ir_try_tailcall(ctx, insn->op1, &ctx->ir_base[insn->op1])) {
 						ctx->rules[ref] = IR_SKIPPED | IR_NOP;
@@ -1685,6 +1775,7 @@ static void ir_match_tailcalls(ir_ctx *ctx)
 						args_stack_size = ir_calc_args_stack(ctx);
 						// TODO: "args_stack_size" must match the "params_stack_size"
 						if (args_stack_size) return;
+						if (ir_may_have_captured_frame_refs(ctx)) return;
 					}
 					if (ir_try_tailcall(ctx, insn->op1, &ctx->ir_base[insn->op1])) {
 						ctx->rules[ref] = IR_SKIPPED | IR_NOP;
@@ -1695,6 +1786,7 @@ static void ir_match_tailcalls(ir_ctx *ctx)
 						args_stack_size = ir_calc_args_stack(ctx);
 						// TODO: "args_stack_size" must match the "params_stack_size"
 						if (args_stack_size) return;
+						if (ir_may_have_captured_frame_refs(ctx)) return;
 					}
 					if (ir_try_tailcalls(ctx, &ctx->ir_base[insn->op1])) {
 						ctx->rules[insn->op1] = IR_SKIPPED | IR_NOP;
@@ -1796,8 +1888,6 @@ int ir_match(ir_ctx *ctx)
 			if (!ctx->rules[ref]) {
 				IR_ASSERT(!IR_IS_SYM_CONST(ctx->ir_base[ctx->ir_base[ref].op2].op));
 				ctx->rules[ref] = IR_STATIC_ALLOCA;
-				ctx->flags |= IR_USE_FRAME_POINTER;
-				ctx->flags2 |= IR_HAS_ALLOCA;
 			}
 			ref = ir_next_control(ctx, ref);
 		}

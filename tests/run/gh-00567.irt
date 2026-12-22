@@ -1,0 +1,43 @@
+--TEST--
+Implicit tail call while the callee still uses the caller's ALLOCA
+--TARGET--
+*64-*
+--CODE--
+func callee(uint64_t): int32_t
+{
+        uintptr_t sz = 16;
+        int32_t seven = 7;
+        l_1 = START(l_5);
+        uint64_t u = PARAM(l_1, "u", 1);
+        uintptr_t q = BITCAST(u);
+        uintptr_t b, l_2 = ALLOCA(l_1, sz);
+        l_3 = STORE_v(l_2, b, seven);
+        int32_t r, l_4 = LOAD(l_3, q);
+        l_5 = RETURN(l_4, r);
+}
+func test(int32_t): int32_t
+{
+        uintptr_t sz = 16;
+        uintptr_t g = func callee(uint64_t): int32_t;
+        l_1 = START(l_5);
+        int32_t x = PARAM(l_1, "x", 1);
+        uintptr_t b, l_2 = ALLOCA(l_1, sz);
+        l_3 = STORE(l_2, b, x);
+        uint64_t u = BITCAST(b);
+        int32_t r, l_4 = CALL/1(l_3, g, u);
+        l_5 = RETURN(l_4, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t): int32_t;
+        int32_t zero = 0;
+        int32_t a0_0 = 42;
+        l_1 = START(l_ret);
+        int32_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+42
