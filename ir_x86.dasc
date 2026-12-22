@@ -5653,18 +5653,22 @@ store_int:
 			}
 #endif
 			ir_match_fuse_load(ctx, insn->op1, ref);
+#if 0
 #if IR_X86_I64
 			if (ctx->ir_base[insn->op1].type == IR_I64 || ctx->ir_base[insn->op1].type == IR_U64) {
 				return insn->op;
 			}
 #endif
+
 #ifdef IR_TARGET_X86
 			if (ir_type_size[insn->type] == 1) {
 				/* disable register reuse, becuse in 32-bit mode some 32-bit registers (%ebp) don't have 8-bit part */
 				return insn->op;
 			}
 #endif
-			return insn->op | IR_MAY_REUSE;
+			return insn->op | IR_MAY_REUSE; // reusing register for smaller value makes problems (GH-564, 574, 584)
+#endif
+			return insn->op;
 		case IR_PROTO:
 			ir_match_fuse_load(ctx, insn->op1, ref);
 			return insn->op | IR_MAY_REUSE;

@@ -1,0 +1,76 @@
+--TEST--
+x86: a spilled argument and its TRUNC passed to the same call
+--CODE--
+func h(uint64_t, uint32_t): uint64_t
+{
+        l_1 = START(l_2);
+        uint64_t a = PARAM(l_1, "a", 1);
+        uint32_t b = PARAM(l_1, "b", 2);
+        uint64_t z = ZEXT(b);
+        uint64_t s = XOR(a, z);
+        l_2 = RETURN(l_1, s);
+}
+func g(uint64_t, uint32_t): uint64_t
+{
+        l_1 = START(l_2);
+        uint64_t a = PARAM(l_1, "a", 1);
+        uint32_t b = PARAM(l_1, "b", 2);
+        uint64_t k = 0x0101010101010101;
+        l_2 = RETURN(l_1, k);
+}
+func test(uint64_t): uint64_t
+{
+        uintptr_t ph = func h(uint64_t, uint32_t): uint64_t;
+        uintptr_t pg = func g(uint64_t, uint32_t): uint64_t;
+        l_1 = START(l_ret);
+        uint64_t x = PARAM(l_1, "x", 1);
+        uint64_t c1 = 1000005;
+        uint64_t c2 = 1000007;
+        uint64_t c3 = 1000009;
+        uint64_t c4 = 1000011;
+        uint64_t c5 = 1000013;
+        uint64_t c6 = 1000015;
+        uint64_t c7 = 1000017;
+        uint64_t c8 = 1000019;
+        uint64_t c9 = 1000021;
+        uint64_t c10 = 1000023;
+        uint64_t y1 = MUL(x, c1);
+        uint64_t y2 = MUL(x, c2);
+        uint64_t y3 = MUL(x, c3);
+        uint64_t y4 = MUL(x, c4);
+        uint64_t y5 = MUL(x, c5);
+        uint64_t y6 = MUL(x, c6);
+        uint64_t y7 = MUL(x, c7);
+        uint64_t y8 = MUL(x, c8);
+        uint64_t y9 = MUL(x, c9);
+        uint64_t y10 = MUL(x, c10);
+        uint64_t r, l_2 = CALL/2(l_1, pg, x, x);
+        uint32_t t = TRUNC(r);
+        uint64_t r2, l_3 = CALL/2(l_2, pg, x, t);
+        uint64_t r3, l_4 = CALL/2(l_3, ph, r, t);
+        uint64_t s1 = ADD(r3, y1);
+        uint64_t s2 = ADD(s1, y2);
+        uint64_t s3 = ADD(s2, y3);
+        uint64_t s4 = ADD(s3, y4);
+        uint64_t s5 = ADD(s4, y5);
+        uint64_t s6 = ADD(s5, y6);
+        uint64_t s7 = ADD(s6, y7);
+        uint64_t s8 = ADD(s7, y8);
+        uint64_t s9 = ADD(s8, y9);
+        uint64_t s10 = ADD(s9, y10);
+        l_ret = RETURN(l_4, s10);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t): uint64_t;
+        int32_t zero = 0;
+        uint64_t a0_0 = 4886718345;
+        l_1 = START(l_ret);
+        uint64_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+1ae9e1210aaa96c
