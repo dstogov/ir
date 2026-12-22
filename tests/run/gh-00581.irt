@@ -1,0 +1,69 @@
+--TEST--
+SCCP: Quadratic worst-case complexity of _ir_estimated_control()
+--CODE--
+func test(int32_t, int32_t): int64_t
+{
+        int32_t c0 = 0;
+        int64_t c0l = 0;
+        l_1 = START(l_ret);
+        int32_t a = PARAM(l_1, "a", 1);
+        int32_t n = PARAM(l_1, "n", 2);
+        l_2 = END(l_1);
+        l_3 = LOOP_BEGIN(l_2, l_7);
+        int32_t i = PHI(l_3, c0, i2);
+        int64_t s = PHI(l_3, c0l, s2);
+        int32_t m1 = MUL(a, a);
+        int32_t m2 = MUL(m1, m1);
+        int32_t m3 = MUL(m2, m2);
+        int32_t m4 = MUL(m3, m3);
+        int32_t m5 = MUL(m4, m4);
+        int32_t m6 = MUL(m5, m5);
+        int32_t m7 = MUL(m6, m6);
+        int32_t m8 = MUL(m7, m7);
+        int32_t m9 = MUL(m8, m8);
+        int32_t m10 = MUL(m9, m9);
+        int32_t m11 = MUL(m10, m10);
+        int32_t m12 = MUL(m11, m11);
+        int32_t m13 = MUL(m12, m12);
+        int32_t m14 = MUL(m13, m13);
+        int32_t m15 = MUL(m14, m14);
+        int32_t m16 = MUL(m15, m15);
+        int32_t m17 = MUL(m16, m16);
+        int32_t m18 = MUL(m17, m17);
+        int32_t m19 = MUL(m18, m18);
+        int32_t m20 = MUL(m19, m19);
+        int32_t m21 = MUL(m20, m20);
+        int32_t m22 = MUL(m21, m21);
+        int32_t m23 = MUL(m22, m22);
+        int32_t m24 = MUL(m23, m23);
+        int32_t m25 = MUL(m24, m24);
+        int32_t m26 = MUL(m25, m25);
+        int32_t m27 = MUL(m26, m26);
+        int32_t m28 = MUL(m27, m27);
+        int32_t m29 = MUL(m28, m28);
+        int32_t m30 = MUL(m29, m29);
+        int32_t i2 = ADD(i, m30);
+        int64_t e = SEXT(i);
+        int64_t s2 = ADD(s, e);
+        bool c = LT(i2, n);
+        l_4 = IF(l_3, c);
+        l_5 = IF_TRUE(l_4);
+        l_7 = LOOP_END(l_5);
+        l_6 = IF_FALSE(l_4);
+        l_ret = RETURN(l_6, s2);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%lld\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t, int32_t): int64_t;
+        int32_t zero = 0;
+        int32_t a0_0 = 1;
+        int32_t a0_1 = 10;
+        l_1 = START(l_ret);
+        int64_t r0, l_c0 = CALL/2(l_1, f, a0_0, a0_1);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+45

@@ -2058,18 +2058,25 @@ static uint32_t _ir_estimated_control(const ir_ctx *ctx, ir_ref val, ir_ref loop
 	const ir_insn *insn;
 	const ir_ref *p;
 	ir_ref n, input, result, ctrl;
+	uint32_t *blocks = ctx->cfg_map;
 
 	if (val <= 0) { /* constant or IR_UNUSED */
 		return 1; /* IR_START */
 	}
 
+	if (blocks[val]) {
+		return val;
+	}
+
 	insn = &ctx->ir_base[val];
 	if (ir_op_flags[insn->op] & (IR_OP_FLAG_CONTROL|IR_OP_FLAG_MEM)) {
+		blocks[val] = val;
 		return val;
 	}
 
 	IR_ASSERT(ir_op_flags[insn->op] & IR_OP_FLAG_DATA);
 	if (IR_OPND_KIND(ir_op_flags[insn->op], 1) == IR_OPND_CONTROL_DEP) {
+		blocks[val] = insn->op1;
 		return insn->op1;
 	}
 
@@ -2080,21 +2087,28 @@ static uint32_t _ir_estimated_control(const ir_ctx *ctx, ir_ref val, ir_ref loop
 	for (; n > 0; p++, n--) {
 		input = *p;
 		ctrl = _ir_estimated_control(ctx, input, loop);
-		if (ctrl >= loop) return ctrl;
+		if (ctrl >= loop) {
+			blocks[val] = ctrl;
+			return ctrl;
+		}
 		if (ctrl > result) { // TODO: check dominance depth instead of order
 			result = ctrl;
 		}
 	}
+	blocks[val] = result;
 	return result;
 }
 
-static bool ir_is_loop_invariant(const ir_ctx *ctx, ir_ref ref, ir_ref loop)
+static bool ir_is_loop_invariant(ir_ctx *ctx, ir_ref ref, ir_ref loop)
 {
+	if (!ctx->cfg_map) {
+		ctx->cfg_map = ir_mem_calloc(ctx->insns_count, sizeof(uint32_t));
+	}
 	ref = _ir_estimated_control(ctx, ref, loop);
 	return ref < loop; // TODO: check dominance instead of order
 }
 
-static bool ir_is_cheaper_ext(const ir_ctx *ctx, ir_ref ref, ir_ref loop, ir_ref ext_ref, ir_op op)
+static bool ir_is_cheaper_ext(ir_ctx *ctx, ir_ref ref, ir_ref loop, ir_ref ext_ref, ir_op op)
 {
 	if (IR_IS_CONST_REF(ref)) {
 		return 1;
@@ -3927,7 +3941,9 @@ void ir_iter_opt(ir_ctx *ctx, ir_bitqueue *worklist)
 {
 	ir_ref i, val;
 	ir_insn *insn;
+	uint32_t *orig_cfg_map = ctx->cfg_map;
 
+	ctx->cfg_map = NULL;
 	ctx->iter_worklist = worklist;
 	while ((i = ir_bitqueue_pop(ctx->iter_worklist)) >= 0) {
 		insn = &ctx->ir_base[i];
@@ -4087,6 +4103,11 @@ remove_bitcast:
 		}
 	}
 	ctx->iter_worklist = NULL;
+
+	if (ctx->cfg_map) {
+		ir_mem_free(ctx->cfg_map);
+	}
+	ctx->cfg_map = orig_cfg_map;
 }
 
 void ir_iter_cleanup(ir_ctx *ctx)
