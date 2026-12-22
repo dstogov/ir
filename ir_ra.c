@@ -4820,13 +4820,17 @@ static void assign_regs(ir_ctx *ctx)
 					}
 				}
 			}
-			if (!(ctx->rules[ival->tmp_ref] & IR_FUSED)
-			 || ir_get_alocated_reg(ctx, ival->tmp_ref, ival->tmp_op_num) == reg) {
+			if (!(ctx->rules[ival->tmp_ref] & IR_FUSED)) {
 				ir_set_alocated_tmp_reg(ctx, ival->tmp_ref, ival->tmp_op_num, reg);
 			} else {
-				ref = IR_LIVE_POS_TO_REF(ival->end);
-				ctx->rules[ival->tmp_ref] |= IR_FUSED_REG;
-				ir_set_fused_reg(ctx, ref, ival->tmp_ref, ival->tmp_op_num, reg);
+				ir_reg old_reg = ir_get_alocated_reg(ctx, ival->tmp_ref, ival->tmp_op_num);
+				if (old_reg == IR_REG_NONE) {
+					ir_set_alocated_tmp_reg(ctx, ival->tmp_ref, ival->tmp_op_num, reg);
+				} else if (old_reg != reg) {
+					ref = IR_LIVE_POS_TO_REF(ival->end);
+					ctx->rules[ival->tmp_ref] |= IR_FUSED_REG;
+					ir_set_fused_reg(ctx, ref, ival->tmp_ref, ival->tmp_op_num, reg);
+				}
 			}
 			ival = ival->next;
 		} while (ival);

@@ -18422,7 +18422,7 @@ static void ir_emit_cond_i64_cmp_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 
 	if (ctx->ir_base[cmp_insn->op1].type == IR_I64 || ctx->ir_base[cmp_insn->op1].type == IR_U64) {
 		ir_reg tmp_reg = ctx->regs[def][1];
-		ir_reg tmp2_reg = ctx->regs[insn->op1][3];
+		ir_reg tmp2_reg;
 		ir_ref op1 = cmp_insn->op1;
 		ir_ref op2 = cmp_insn->op2;
 		ir_reg op1_reg, op2_reg;
@@ -18433,9 +18433,11 @@ static void ir_emit_cond_i64_cmp_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		if (UNEXPECTED(ctx->rules[insn->op1] & IR_FUSED_REG)) {
 			op1_reg = ir_get_fused_reg(ctx, def, insn->op1, 1);
 			op2_reg = ir_get_fused_reg(ctx, def, insn->op1, 2);
+			tmp2_reg = ir_get_fused_reg(ctx, def, insn->op1, 3);
 		} else {
 			op1_reg = ctx->regs[insn->op1][1];
 			op2_reg = ctx->regs[insn->op1][2];
+			tmp2_reg = ctx->regs[insn->op1][3];
 		}
 
 		if (op1_reg != IR_REG_NONE) {
