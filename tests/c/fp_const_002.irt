@@ -1,6 +1,9 @@
 --TEST--
 002: Negative zero constants
 --CODE--
+extern func fd(double): void;
+extern func ff(float): void;
+func test(): void
 {
 	uintptr_t c_1 = func fd(double): void;
 	uintptr_t c_2 = func ff(float): void;
@@ -12,6 +15,8 @@
 	l_4 = RETURN(l_3);
 }
 --EXPECT--
+extern void fd(double);
+extern void ff(float);
 void test(void)
 {
 	fd(-0.0);

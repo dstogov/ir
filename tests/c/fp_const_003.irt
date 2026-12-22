@@ -1,6 +1,9 @@
 --TEST--
 003: Integral floating point constants
 --CODE--
+extern func fd(double, double, double): void;
+extern func ff(float): void;
+func test(): void
 {
 	uintptr_t c_1 = func fd(double, double, double): void;
 	uintptr_t c_2 = func ff(float): void;
@@ -14,6 +17,8 @@
 	l_4 = RETURN(l_3);
 }
 --EXPECT--
+extern void fd(double, double, double);
+extern void ff(float);
 void test(void)
 {
 	fd(0.0, 16.0, -3.0);

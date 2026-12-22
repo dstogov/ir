@@ -1,6 +1,9 @@
 --TEST--
 004: Floating point constants that need a hex literal
 --CODE--
+extern func fd(double, double, double): void;
+extern func ff(float, float, float): void;
+func test(): void
 {
 	uintptr_t c_1 = func fd(double, double, double): void;
 	uintptr_t c_2 = func ff(float, float, float): void;
@@ -16,6 +19,8 @@
 	l_4 = RETURN(l_3);
 }
 --EXPECT--
+extern void fd(double, double, double);
+extern void ff(float, float, float);
 void test(void)
 {
 	fd(0.1, 1e+20, 0x1.3333333333334p-2);

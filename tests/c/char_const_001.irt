@@ -1,6 +1,8 @@
 --TEST--
 001: char constants are printed as C char literals or signed numbers
 --CODE--
+extern func use(char, char, char, char, char): void;
+func test(): void
 {
 	char c_1 = 97;
 	char c_2 = 92;
@@ -19,6 +21,7 @@
 	l_4 = RETURN(l_3, null);
 }
 --EXPECT--
+extern void use(char, char, char, char, char);
 void test(void)
 {
 	use('a', '\\', '\'', 10, 0);
