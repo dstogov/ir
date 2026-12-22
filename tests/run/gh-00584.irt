@@ -1,0 +1,21 @@
+--TEST--
+EXITCALL with an unused result crashes the compiler
+--CODE--
+func test(): void
+{
+        uintptr_t c_1 = func *0x1234(uintptr_t): int32_t;
+        l_1 = START(l_3);
+        int32_t d_2, l_2 = EXITCALL(l_1, c_1);
+        l_3 = RETURN(l_2);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "OK\n";
+        uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+        int32_t zero = 0;
+        l_1 = START(l_ret);
+        l_2 = CALL/1(l_1, printf, fmt);
+        l_ret = RETURN(l_2, zero);
+}
+--EXPECT--
+OK

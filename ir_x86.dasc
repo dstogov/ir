@@ -27330,8 +27330,6 @@ static void ir_emit_exitcall(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	dasm_State **Dst = &data->dasm_state;
 	ir_reg def_reg = IR_REG_NUM(ctx->regs[def][0]);
 
-	IR_ASSERT(def_reg != IR_REG_NONE);
-
 	|.if X64
 	|	sub rsp, 16*8+16*8+8 /* CPU regs + SSE regs */
 	|	mov aword [rsp+0*8], rax
@@ -27423,11 +27421,13 @@ static void ir_emit_exitcall(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	|	add esp, 8*4+8*8+16 /* CPU regs + SSE regs */
 	|.endif
 
-	if (def_reg != cc->int_ret_reg) {
-		ir_emit_mov(ctx, insn->type, def_reg, cc->int_ret_reg);
-	}
-	if (IR_REG_SPILLED(ctx->regs[def][0])) {
-		ir_emit_store(ctx, insn->type, def, def_reg);
+	if (def_reg != IR_REG_NONE) {
+		if (def_reg != cc->int_ret_reg) {
+			ir_emit_mov(ctx, insn->type, def_reg, cc->int_ret_reg);
+		}
+		if (IR_REG_SPILLED(ctx->regs[def][0])) {
+			ir_emit_store(ctx, insn->type, def, def_reg);
+		}
 	}
 }
 
