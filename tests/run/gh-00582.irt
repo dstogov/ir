@@ -1,0 +1,98 @@
+--TEST--
+Aarch64: Missing rigister constraint for SEXT/ZEXT leads to incorrect register allocation
+--CODE--
+func g(uint64_t, int32_t, uint32_t, int64_t, uint8_t, int16_t, uint64_t): uint64_t
+{
+        uint64_t k3 = 3;
+        l_1 = START(l_2);
+        uint64_t a0 = PARAM(l_1, "a0", 1);
+        int32_t a1 = PARAM(l_1, "a1", 2);
+        uint32_t a2 = PARAM(l_1, "a2", 3);
+        int64_t a3 = PARAM(l_1, "a3", 4);
+        uint8_t a4 = PARAM(l_1, "a4", 5);
+        int16_t a5 = PARAM(l_1, "a5", 6);
+        uint64_t a6 = PARAM(l_1, "a6", 7);
+        uint64_t e1 = SEXT(a1);
+        uint64_t e2 = ZEXT(a2);
+        uint64_t m = MUL(a6, k3);
+        uint64_t s1 = ADD(m, e1);
+        uint64_t s2 = ADD(s1, e2);
+        l_2 = RETURN(l_1, s2);
+}
+func test(uint64_t, uint16_t): uint64_t
+{
+        uintptr_t pg = func g(uint64_t, int32_t, uint32_t, int64_t, uint8_t, int16_t, uint64_t): uint64_t;
+        uint64_t c0 = 1000003;
+        uint64_t c1 = 1000005;
+        uint64_t c2 = 1000007;
+        uint64_t c3 = 1000009;
+        uint64_t c4 = 1000011;
+        uint64_t c5 = 1000013;
+        uint16_t k1 = 3;
+        uint64_t k0 = 0;
+        int64_t z_int64_t = 0;
+        int16_t z_int16_t = 0;
+        int32_t z_int32_t = 0;
+        uint32_t z_uint32_t = 0;
+        uint64_t z_uint64_t = 0;
+        uint8_t z_uint8_t = 0;
+        l_1 = START(l_ret);
+        uint64_t x = PARAM(l_1, "x", 1);
+        uint16_t p = PARAM(l_1, "p", 2);
+        uint64_t y0 = MUL(x, c0);
+        uint64_t y1 = MUL(x, c1);
+        uint64_t y2 = MUL(x, c2);
+        uint64_t y3 = MUL(x, c3);
+        uint64_t y4 = MUL(x, c4);
+        uint64_t y5 = MUL(x, c5);
+        uint32_t i0 = 0;
+        uint32_t i1 = 1;
+        uint32_t i3 = 3;
+        l_e = END(l_1);
+        l_lb = LOOP_BEGIN(l_e, l_le);
+        uint32_t li = PHI(l_lb, i0, li2);
+        uint16_t vp = PHI(l_lb, p, v);
+        uint16_t v = ADD(vp, k1);
+        uint32_t li2 = ADD(li, i1);
+        bool lc = ULT(li2, i3);
+        l_if = IF(l_lb, lc);
+        l_t = IF_TRUE(l_if);
+        l_le = LOOP_END(l_t);
+        l_f = IF_FALSE(l_if);
+        int32_t w0 = SEXT(v);
+        uint64_t r0, l_c0 = CALL/7(l_f, pg, z_uint64_t, w0, z_uint32_t, z_int64_t, z_uint8_t, z_int16_t, k0);
+        uint64_t r1, l_c1 = CALL/7(l_c0, pg, z_uint64_t, z_int32_t, z_uint32_t, z_int64_t, z_uint8_t, z_int16_t, r0);
+        uint64_t qr0 = MUL(r0, r0);
+        uint64_t qr1 = MUL(r1, r1);
+        uint32_t w2 = ZEXT(v);
+        uint64_t r2, l_c2 = CALL/7(l_c1, pg, z_uint64_t, z_int32_t, w2, z_int64_t, z_uint8_t, z_int16_t, r1);
+        uint64_t r3, l_c3 = CALL/7(l_c2, pg, z_uint64_t, z_int32_t, z_uint32_t, z_int64_t, z_uint8_t, z_int16_t, k0);
+        uint64_t r4, l_c4 = CALL/7(l_c3, pg, z_uint64_t, z_int32_t, z_uint32_t, z_int64_t, z_uint8_t, z_int16_t, k0);
+        uint64_t s0 = ADD(k0, qr0);
+        uint64_t s1 = ADD(s0, qr1);
+        uint64_t s2 = ADD(s1, r0);
+        uint64_t s3 = ADD(s2, r1);
+        uint64_t s4 = ADD(s3, r2);
+        uint64_t u0 = ADD(s4, y0);
+        uint64_t u1 = ADD(u0, y1);
+        uint64_t u2 = ADD(u1, y2);
+        uint64_t u3 = ADD(u2, y3);
+        uint64_t u4 = ADD(u3, y4);
+        uint64_t u5 = ADD(u4, y5);
+        l_ret = RETURN(l_c4, u5);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t, uint16_t): uint64_t;
+        int32_t zero = 0;
+        uint64_t a0_0 = 4886718345;
+        uint16_t a0_1 = 4660;
+        l_1 = START(l_ret);
+        uint64_t r0, l_c0 = CALL/2(l_1, f, a0_0, a0_1);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+682ae1546ffbe0
