@@ -1858,7 +1858,7 @@ static ir_ref ir_promote_i2i(ir_ctx *ctx, ir_type type, ir_ref ref, ir_ref use)
 				}
 
 				count = ctx->use_lists[ref].count;
-				ir_use_list_remove_all(ctx, ref, use);
+				ir_use_list_remove_one(ctx, ref, use);
 				if (ctx->use_lists[ref].count == 0) {
 					ir_use_list_replace_one(ctx, insn->op1, ref, use);
 					if (count > 1) {

@@ -1,0 +1,39 @@
+--TEST--
+SCCP: narrowing a PHI that uses the same value twice
+--CODE--
+func test(uint8_t, int32_t): uint8_t
+{
+        int32_t c0 = 0;
+        int32_t c1 = 1;
+        uint32_t c3 = 3;
+        l_1 = START(l_10);
+        uint8_t x = PARAM(l_1, "x", 1);
+        int32_t n = PARAM(l_1, "n", 2);
+        uint32_t z = ZEXT(x);
+        l_2 = SWITCH(l_1, n);
+        l_3 = CASE_VAL(l_2, c0);
+        l_4 = END(l_3);
+        l_5 = CASE_VAL(l_2, c1);
+        l_6 = END(l_5);
+        l_7 = CASE_DEFAULT(l_2);
+        l_8 = END(l_7);
+        l_9 = MERGE/3(l_4, l_6, l_8);
+        uint32_t p = PHI/3(l_9, c3, z, z);
+        uint8_t r = TRUNC(p);
+        l_10 = RETURN(l_9, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%hhu\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint8_t, int32_t): uint8_t;
+        int32_t zero = 0;
+        uint8_t a0_0 = 5;
+        int32_t a0_1 = 2;
+        l_1 = START(l_ret);
+        uint8_t r0, l_c0 = CALL/2(l_1, f, a0_0, a0_1);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+5
