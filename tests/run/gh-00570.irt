@@ -1,0 +1,38 @@
+--TEST--
+x86: SWITCH on uint64_t mishandles cases in [2^31, 2^32)
+--CODE--
+func test(uint64_t): int32_t
+{
+        uint64_t c0 = 0;
+        uint64_t c1 = 4294967295;
+        int32_t r0 = 100;
+        int32_t r1 = 101;
+        int32_t r2 = 102;
+        l_1 = START(l_8);
+        uint64_t x = PARAM(l_1, "x", 1);
+        l_2 = SWITCH(l_1, x);
+        l_3 = CASE_VAL(l_2, c0);
+        l_4 = RETURN(l_3, r0);
+        l_5 = CASE_VAL(l_2, c1);
+        l_6 = RETURN(l_5, r1, l_4);
+        l_7 = CASE_DEFAULT(l_2);
+        l_8 = RETURN(l_7, r2, l_6);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t): int32_t;
+        int32_t zero = 0;
+        uint64_t a0_0 = 4294967295;
+        uint64_t a1_0 = 18446744073709551615;
+        l_1 = START(l_ret);
+        int32_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        int32_t r1, l_c1 = CALL/1(l_p0, f, a1_0);
+        int32_t q1, l_p1 = CALL/2(l_c1, pf, fmt, r1);
+        l_ret = RETURN(l_p1, zero);
+}
+--EXPECT--
+101
+102
