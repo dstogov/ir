@@ -1,0 +1,26 @@
+--TEST--
+x86: ABS of a constant reads an unset register at -O0
+--CODE--
+func test(int64_t): int64_t
+{
+        int64_t c = 5;
+        l_1 = START(l_2);
+        int64_t p = PARAM(l_1, "p", 1);
+        int64_t a = ABS(c);
+        int64_t r = ADD(a, p);
+        l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%lld\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int64_t): int64_t;
+        int32_t zero = 0;
+        int64_t a0_0 = 1;
+        l_1 = START(l_ret);
+        int64_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+6
