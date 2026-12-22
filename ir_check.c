@@ -465,6 +465,154 @@ static bool ir_check_input(const ir_ctx *ctx, ir_ref i, const ir_insn *insn, int
 	return 1;
 }
 
+typedef struct _ir_check_case ir_check_case;
+
+/* Detect duplicate case labels through Red-Black Tree */
+struct _ir_check_case {
+	uint64_t       min;
+	uint64_t       max;
+	ir_check_case *parent;
+	ir_check_case *left;
+	ir_check_case *right;
+	uint8_t        color;
+};
+
+static void ir_check_case_rotate_left(ir_check_case **root, ir_check_case *p)
+{
+	ir_check_case *r = p->right;
+
+	p->right = r->left;
+	if (r->left) {
+		r->left->parent = p;
+	}
+	r->parent = p->parent;
+	if (!p->parent) {
+		*root = r;
+	} else if (p->parent->left == p) {
+		p->parent->left = r;
+	} else {
+		p->parent->right = r;
+	}
+	r->left = p;
+	p->parent = r;
+}
+
+static void ir_check_case_rotate_right(ir_check_case **root, ir_check_case *p)
+{
+	ir_check_case *l = p->left;
+
+	p->left = l->right;
+	if (l->right) {
+		l->right->parent = p;
+	}
+	l->parent = p->parent;
+	if (!p->parent) {
+		*root = l;
+	} else if (p->parent->right == p) {
+		p->parent->right = l;
+	} else {
+		p->parent->left = l;
+	}
+	l->right = p;
+	p->parent = l;
+}
+
+static void ir_check_case_balance(ir_check_case **root, ir_check_case *q)
+{
+	ir_check_case *p;
+
+	while (q->parent && q->parent->color == 1) {
+		if (q->parent == q->parent->parent->left) {
+			p = q->parent->parent->right;
+			if (p && p->color == 1) {
+				q->parent->color = 0;
+				p->color = 0;
+				q->parent->parent->color = 1;
+				q = q->parent->parent;
+			} else {
+				if (q == q->parent->right) {
+					q = q->parent;
+					ir_check_case_rotate_left(root, q);
+				}
+				q->parent->color = 0;
+				q->parent->parent->color = 1;
+				ir_check_case_rotate_right(root, q->parent->parent);
+			}
+		} else {
+			p = q->parent->parent->left;
+			if (p && p->color == 1) {
+				q->parent->color = 0;
+				p->color = 0;
+				q->parent->parent->color = 1;
+				q = q->parent->parent;
+			} else {
+				if (q == q->parent->left) {
+					q = q->parent;
+					ir_check_case_rotate_right(root, q);
+				}
+				q->parent->color = 0;
+				q->parent->parent->color = 1;
+				ir_check_case_rotate_left(root, q->parent->parent);
+			}
+		}
+	}
+	(*root)->color = 0;
+}
+
+/* Adds [min, max] to a red-black tree of disjoint ranges, extending an adjacent range or linking the free node q */
+static bool ir_check_case_add(ir_arena **arena, ir_check_case **root, uint64_t min, uint64_t max)
+{
+	ir_check_case *q, *p = *root;
+
+	if (p) {
+		while (1) {
+			if (min > p->min) {
+				if (min <= p->max) return 0;
+				if (p->right) {
+					p = p->right;
+				} else if (min == p->max + 1) {
+					p->max = max;
+					return p;
+				} else {
+					q = ir_arena_alloc(arena, sizeof(ir_check_case));
+					p->right = q;
+					break;
+				}
+			} else if (min < p->min) {
+				if (max >= p->min) return 0;
+				if (p->left) {
+					p = p->left;
+				} else if (max + 1 == p->min) {
+					p->min = min;
+					return p;
+				} else {
+					q = ir_arena_alloc(arena, sizeof(ir_check_case));
+					p->left = q;
+					break;
+				}
+			} else {
+				return 0;
+			}
+		}
+		q->min = min;
+		q->max = max;
+		q->parent = p;
+		q->left = NULL;
+		q->right = NULL;
+		q->color = 1;
+		ir_check_case_balance(root, q);
+	} else {
+		*root = p = ir_arena_alloc(arena, sizeof(ir_check_case));
+		p->min = min;
+		p->max = max;
+		p->parent = NULL;
+		p->left = NULL;
+		p->right = NULL;
+		p->color = 0;
+	}
+	return 1;
+}
+
 static bool ir_check_terminators(const ir_ctx *ctx)
 {
 	ir_ref ref, count = 0;
@@ -1034,22 +1182,64 @@ bool ir_check(const ir_ctx *ctx)
 						if (use_list->count < 1) {
 							fprintf(stderr, "ir_base[%d].op (SWITCH) must have at least 1 successor (%d)\n", i, use_list->count);
 							ok = 0;
-						}
-						count = 0;
-						for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
-							ir_op succ = ctx->ir_base[*p].op;
+						} else {
+							ir_type switch_type = ctx->ir_base[insn->op2].type;
+							/* flipping the sign bit lets an unsigned comparison order signed values */
+							uint64_t mask = IR_IS_TYPE_SIGNED(switch_type) ? 0x8000000000000000 : 0;
+							ir_check_case *root = NULL;
+							void *checkpoint;
 
-							if (succ == IR_CASE_DEFAULT) {
-								count++;
-							} else if (succ != IR_CASE_VAL && succ != IR_CASE_RANGE) {
-								fprintf(stderr, "ir_base[%d].op (SWITCH) successor ir_base[%d] (%s) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT\n",
-									i, *p, ir_op_name[succ]);
+							if (!check_ctx.arena) {
+								check_ctx.arena = ir_arena_create(4096);
+							}
+							checkpoint = ir_arena_checkpoint(check_ctx.arena);
+							count = 0;
+							for (p = &ctx->use_edges[use_list->refs], n = use_list->count; n > 0; p++, n--) {
+								ir_ref use = *p;
+								ir_insn *case_insn = &ctx->ir_base[use];
+
+								if (case_insn->op == IR_CASE_DEFAULT) {
+									count++;
+								} else if (case_insn->op == IR_CASE_VAL) {
+									if (IR_IS_CONST_REF(case_insn->op2)
+									 && -case_insn->op2 < ctx->consts_count
+									 && ctx->ir_base[case_insn->op2].type == switch_type) {
+										uint64_t val = ctx->ir_base[case_insn->op2].val.u64 ^ mask;
+
+										if (!ir_check_case_add(&check_ctx.arena, &root, val, val)) {
+											fprintf(stderr, "ir_base[%d] (CASE_VAL) duplicate case value\n", use);
+											ok = 0;
+										}
+									}
+								} else if (case_insn->op == IR_CASE_RANGE) {
+									if (IR_IS_CONST_REF(case_insn->op2)
+									 && -case_insn->op2 < ctx->consts_count
+									 && ctx->ir_base[case_insn->op2].type == switch_type
+									 && IR_IS_CONST_REF(case_insn->op3)
+									 && -case_insn->op3 < ctx->consts_count
+									 && ctx->ir_base[case_insn->op3].type == switch_type) {
+										uint64_t min_val = ctx->ir_base[case_insn->op2].val.u64 ^ mask;
+										uint64_t max_val = ctx->ir_base[case_insn->op3].val.u64 ^ mask;
+
+										if (min_val > max_val) {
+											ok = 0;
+											fprintf(stderr, "ir_base[%d] (CASE_RANGE) bad range (min > max)\n", use);
+										} else if (!ir_check_case_add(&check_ctx.arena, &root, min_val, max_val)) {
+											fprintf(stderr, "ir_base[%d] (CASE_RANGE) duplicate case values\n", use);
+											ok = 0;
+										}
+									}
+								} else {
+									fprintf(stderr, "ir_base[%d].op (SWITCH) successor ir_base[%d] (%s) must be CASE_VAL, CASE_RANGE or CASE_DEFAULT\n",
+										i, *p, ir_op_name[case_insn->op]);
+									ok = 0;
+								}
+							}
+							if (count > 1) {
+								fprintf(stderr, "ir_base[%d].op (SWITCH) must have at most 1 CASE_DEFAULT (%d)\n", i, count);
 								ok = 0;
 							}
-						}
-						if (count > 1) {
-							fprintf(stderr, "ir_base[%d].op (SWITCH) must have at most 1 CASE_DEFAULT (%d)\n", i, count);
-							ok = 0;
+							ir_arena_release(&check_ctx.arena, checkpoint);
 						}
 						break;
 					case IR_IF:
