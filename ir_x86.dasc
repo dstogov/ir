@@ -9746,7 +9746,7 @@ static void ir_emit_test_int_common(ir_ctx *ctx, ir_ref root, ir_ref ref, ir_op 
 			} else if ((op == IR_EQ || op == IR_NE) && val == 0xffff) {
 				|	test Rw(op1_reg), Rw(op1_reg)
 			} else if ((op == IR_EQ || op == IR_NE) && val == -1) {
-				|	test Rd(op1_reg), Rd(op1_reg)
+				|	ASM_REG_REG_OP test, type, op1_reg, op1_reg
 			} else {
 				|	ASM_REG_IMM_OP test, type, op1_reg, val
 			}

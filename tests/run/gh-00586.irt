@@ -1,0 +1,31 @@
+--TEST--
+x86: IF(AND(x, -1)) tests only the low 32 bits at -O0
+--CODE--
+func test(uint64_t): int32_t
+{
+        uint64_t m = 18446744073709551615;
+        int32_t r0 = 0;
+        int32_t r1 = 1;
+        l_1 = START(l_6);
+        uint64_t x = PARAM(l_1, "x", 1);
+        uint64_t a = AND(x, m);
+        l_2 = IF(l_1, a);
+        l_3 = IF_TRUE(l_2);
+        l_4 = RETURN(l_3, r1);
+        l_5 = IF_FALSE(l_2);
+        l_6 = RETURN(l_5, r0, l_4);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t): int32_t;
+        int32_t zero = 0;
+        uint64_t a0_0 = 4294967296;
+        l_1 = START(l_ret);
+        int32_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+1
