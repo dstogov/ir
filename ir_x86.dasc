@@ -4972,7 +4972,9 @@ store_int:
 							     ctx->rules[op_insn->op2] == (IR_FUSED|IR_LOAD_INT))) {
 								ctx->rules[op_insn->op2] = ctx->ir_base[op_insn->op2].op == IR_VLOAD ? IR_VLOAD : IR_LOAD_INT;
 							}
-							if (insn->op3 == ref - 2 && !ctx->rules[ref - 1]) {
+							if (insn->op3 == ref - 2
+							 && ctx->ir_base[ref - 1].op == IR_OVERFLOW
+							 && !ctx->rules[ref - 1]) {
 								ctx->rules[ref - 1] = IR_MOVED | IR_OVERFLOW;
 							}
 							return IR_MEM_BINOP_INT;

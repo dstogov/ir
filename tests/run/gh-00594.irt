@@ -1,0 +1,35 @@
+--TEST--
+x86: an instruction before a fused read-modify-write STORE is dropped
+--CODE--
+func test(uintptr_t, int32_t, int32_t): int32_t
+{
+        int32_t c5 = 5;
+        l_1 = START(l_ret);
+        uintptr_t p = PARAM(l_1, "p", 1);
+        int32_t x = PARAM(l_1, "x", 2);
+        int32_t y = PARAM(l_1, "y", 3);
+        int32_t v, l_2 = LOAD(l_1, p);
+        int32_t w = ADD(v, c5);
+        int32_t a = MUL(x, y);
+        l_3 = STORE(l_2, p, w);
+        l_ret = RETURN(l_3, a);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t, int32_t, int32_t): int32_t;
+        uintptr_t sz = 16;
+        int32_t zero = 0;
+        int32_t m = 1;
+        int32_t a = 6;
+        int32_t b = 7;
+        l_1 = START(l_7);
+        uintptr_t buf, l_2 = ALLOCA(l_1, sz);
+        l_3 = STORE(l_2, buf, m);
+        int32_t r, l_4 = CALL/3(l_3, f, buf, a, b);
+        int32_t q, l_5 = CALL/2(l_4, pf, fmt, r);
+        l_7 = RETURN(l_5, zero);
+}
+--EXPECT--
+42
