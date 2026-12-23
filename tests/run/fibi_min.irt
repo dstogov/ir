@@ -1,6 +1,7 @@
 --TEST--
 FibI
 --CODE--
+func main(): int32_t
 {
 	int32_t c_0 = 0;
 	int32_t c_1 = 1;

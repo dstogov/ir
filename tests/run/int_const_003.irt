@@ -1,6 +1,7 @@
 --TEST--
 Character literal is extended from its type width
 --CODE--
+func main(): int32_t
 {
 	uint8_t c_1 = '\377';
 	uint8_t c_2 = 0;

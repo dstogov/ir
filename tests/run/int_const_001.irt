@@ -1,6 +1,7 @@
 --TEST--
 Decimal integer literal is extended from its type width
 --CODE--
+func main(): int32_t
 {
 	int8_t c_1 = 200;
 	int8_t c_2 = 0;
