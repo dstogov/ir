@@ -348,6 +348,24 @@ static void ir_emit_signed_cast(FILE *f, ir_type type)
 	}
 }
 
+static void ir_emit_signed_char_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
+{
+	/* Char constants are already printed as signed */
+	if (!IR_IS_CONST_REF(ref) && ctx->ir_base[ref].type == IR_CHAR) {
+		ir_emit_signed_cast(f, IR_CHAR);
+	}
+	ir_emit_ref(ctx, f, ref);
+}
+
+static void ir_emit_sign_dependent_binary_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, const char *op)
+{
+	ir_emit_def_ref(ctx, f, def);
+	ir_emit_signed_char_ref(ctx, f, insn->op1);
+	fprintf(f, " %s ", op);
+	ir_emit_signed_char_ref(ctx, f, insn->op2);
+	fprintf(f, ";\n");
+}
+
 static void ir_emit_unsigned_cast(FILE *f, ir_type type)
 {
 	if (!IR_IS_TYPE_UNSIGNED(type) && !IR_IS_TYPE_VECTOR(type)) {
@@ -720,7 +738,7 @@ static void ir_emit_bitcast(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 static void ir_emit_conv(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 {
 	ir_emit_def_ref(ctx, f, def);
-	ir_emit_ref(ctx, f, insn->op1);
+	ir_emit_signed_char_ref(ctx, f, insn->op1);
 	fprintf(f, ";\n");
 }
 
@@ -749,14 +767,14 @@ static void ir_emit_minmax_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		ir_emit_ref(ctx, f, insn->op2);
 		fprintf(f, ");\n");
 	} else {
-		ir_emit_ref(ctx, f, insn->op1);
+		ir_emit_signed_char_ref(ctx, f, insn->op1);
 		if (insn->op == IR_MIN) {
 			fprintf(f, " < ");
 		} else {
 			IR_ASSERT(insn->op == IR_MAX);
 			fprintf(f, " > ");
 		}
-		ir_emit_ref(ctx, f, insn->op2);
+		ir_emit_signed_char_ref(ctx, f, insn->op2);
 		fprintf(f, " ? ");
 		ir_emit_ref(ctx, f, insn->op1);
 		fprintf(f, " : ");
@@ -791,7 +809,7 @@ static void ir_emit_abs(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		fprintf(f, ");\n");
 	} else {
 		if (IR_IS_TYPE_SIGNED(type)) {
-			ir_emit_ref(ctx, f, insn->op1);
+			ir_emit_signed_char_ref(ctx, f, insn->op1);
 			fprintf(f, " < 0 ? -");
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, " : ");
@@ -828,15 +846,9 @@ static void ir_emit_overflow_math(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, 
 		ir_type_size[type] < 4 ? "" : (IR_IS_TYPE_SIGNED(type) ? "s" : "u"),
 		func,
 		ir_type_size[type] == 8 ? "ll" : "");
-	if (type == IR_CHAR) {
-		ir_emit_signed_cast(f, type);
-	}
-	ir_emit_ref(ctx, f, insn->op1);
+	ir_emit_signed_char_ref(ctx, f, insn->op1);
 	fprintf(f, ", ");
-	if (type == IR_CHAR) {
-		ir_emit_signed_cast(f, type);
-	}
-	ir_emit_ref(ctx, f, insn->op2);
+	ir_emit_signed_char_ref(ctx, f, insn->op2);
 	fprintf(f, ", %s&d_%d);\n", type == IR_CHAR ? "(int8_t*)" : "", ctx->vregs[def]);
 }
 
@@ -1078,7 +1090,7 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 	ir_insn *use_insn;
 
 	fprintf(f, "\tswitch (");
-	ir_emit_ref(ctx, f, insn->op2);
+	ir_emit_signed_char_ref(ctx, f, insn->op2);
 	fprintf(f, ") {\n");
 
 	bb = &ctx->cfg_blocks[b];
@@ -1150,7 +1162,7 @@ static void ir_emit_call(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 		if (ctx->ir_base[arg].op == IR_ARGVAL) {
 			arg = ctx->ir_base[arg].op1;
 		}
-		ir_emit_ref(ctx, f, arg);
+		ir_emit_signed_char_ref(ctx, f, arg);
 	}
 	fprintf(f, ");\n");
 }
@@ -1183,7 +1195,7 @@ static void ir_emit_tailcall(ir_ctx *ctx, FILE *f, ir_insn *insn)
 		if (j != 3) {
 			fprintf(f, ", ");
 		}
-		ir_emit_ref(ctx, f, ir_insn_op(insn, j));
+		ir_emit_signed_char_ref(ctx, f, ir_insn_op(insn, j));
 	}
 	fprintf(f, ");\n");
 	if (insn->type == IR_VOID) {
@@ -1474,10 +1486,10 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_emit_vload(ctx, f, i, insn);
 					break;
 				case IR_EQ:
-					ir_emit_binary_op(ctx, f, i, insn, "==");
+					ir_emit_sign_dependent_binary_op(ctx, f, i, insn, "==");
 					break;
 				case IR_NE:
-					ir_emit_binary_op(ctx, f, i, insn, "!=");
+					ir_emit_sign_dependent_binary_op(ctx, f, i, insn, "!=");
 					break;
 				case IR_LT:
 					ir_emit_signed_comparison_op(ctx, f, i, insn, "<");
@@ -1517,10 +1529,10 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_emit_binary_op(ctx, f, i, insn, "*");
 					break;
 				case IR_DIV:
-					ir_emit_binary_op(ctx, f, i, insn, "/");
+					ir_emit_sign_dependent_binary_op(ctx, f, i, insn, "/");
 					break;
 				case IR_MOD:
-					ir_emit_binary_op(ctx, f, i, insn, "%");
+					ir_emit_sign_dependent_binary_op(ctx, f, i, insn, "%");
 					break;
 				case IR_NEG:
 					ir_emit_unary_op(ctx, f, i, insn, "-");
