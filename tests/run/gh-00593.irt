@@ -1,0 +1,30 @@
+--TEST--
+x86: Incorrect load fusion
+--CODE--
+func test(uintptr_t): uint32_t
+{
+        l_1 = START(l_3);
+        uintptr_t p = PARAM(l_1, "p", 1);
+        uint32_t x, l_2 = LOAD(l_1, p);
+        int64_t z = ZEXT(x);
+        int64_t m = MUL(z, z);
+        uint32_t t = TRUNC(m);
+        l_3 = RETURN(l_2, t);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%u\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t): uint32_t;
+        int32_t zero = 0;
+        uintptr_t sz = 16;
+        uint32_t v = 7;
+        l_1 = START(l_6);
+        uintptr_t b, l_2 = ALLOCA(l_1, sz);
+        l_3 = STORE(l_2, b, v);
+        uint32_t r, l_4 = CALL/1(l_3, f, b);
+        int32_t q, l_5 = CALL/2(l_4, pf, fmt, r);
+        l_6 = RETURN(l_5, zero);
+}
+--EXPECT--
+49

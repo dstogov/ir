@@ -4082,10 +4082,14 @@ static uint32_t ir_match_insn(ir_ctx *ctx, ir_ref ref)
 									insn->op == IR_LT || insn->op == IR_GE))) {
 						/* v = BINOP(_, _); CMP(v, 0) => BINOP; SETCC */
 						if (ir_op_flags[op1_insn->op] & IR_OP_FLAG_COMMUTATIVE) {
-							ir_match_fuse_load_commutative_int(ctx, op1_insn, ref);
+							if (op1_insn->op1 != op1_insn->op2) {
+								ir_match_fuse_load_commutative_int(ctx, op1_insn, ref);
+							}
 							ctx->rules[insn->op1] = IR_BINOP_INT | IR_MAY_SWAP;
 						} else {
-							ir_match_fuse_load(ctx, op1_insn->op2, ref);
+							if (op1_insn->op1 != op1_insn->op2) {
+								ir_match_fuse_load(ctx, op1_insn->op2, ref);
+							}
 							ctx->rules[insn->op1] = IR_BINOP_INT;
 						}
 						return IR_SETCC_INT;
@@ -4344,10 +4348,14 @@ lea:
 				}
 binop_int:
 				if (ir_op_flags[insn->op] & IR_OP_FLAG_COMMUTATIVE) {
-					ir_match_fuse_load_commutative_int(ctx, insn, ref);
+					if (insn->op1 != insn->op2) {
+						ir_match_fuse_load_commutative_int(ctx, insn, ref);
+					}
 					return IR_BINOP_INT | IR_MAY_SWAP;
 				} else {
-					ir_match_fuse_load(ctx, insn->op2, ref);
+					if (insn->op1 != insn->op2) {
+						ir_match_fuse_load(ctx, insn->op2, ref);
+					}
 					return IR_BINOP_INT;
 				}
 #if IR_SIMD
