@@ -1,0 +1,21 @@
+--TEST--
+004: ADD_OV of chars checks for signed overflow
+--CODE--
+{
+	l_1 = START(l_4);
+	char x = PARAM(l_1, "x", 1);
+	char y = PARAM(l_1, "y", 2);
+	char ret = ADD_OV(x, y);
+	bool ov = OVERFLOW(ret);
+	l_4 = RETURN(l_1, ov);
+}
+--EXPECT--
+bool test(char x, char y)
+{
+	char d_1 = x;
+	char d_2 = y;
+	char d_3;
+	bool d_4;
+	d_4 = __builtin_add_overflow((int8_t)d_2, (int8_t)d_1, (int8_t*)&d_3);
+	return d_4;
+}

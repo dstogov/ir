@@ -56,16 +56,6 @@ static void ir_emit_c_type_name(ir_type type, FILE *f)
 	}
 }
 
-/* plain char is unsigned on some targets (e.g. Linux AArch64), but IR_CHAR is signed */
-static void ir_emit_c_vreg_type_name(ir_type type, FILE *f)
-{
-	if (type == IR_CHAR) {
-		fprintf(f, "signed char");
-	} else {
-		ir_emit_c_type_name(type, f);
-	}
-}
-
 static bool ir_emit_c_call_conv(FILE *f, uint32_t flags)
 {
 	switch (flags & IR_CALL_CONV_MASK) {
@@ -301,6 +291,10 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 	if (IR_IS_CONST_REF(ref)) {
 		ir_emit_c_const(ctx, &ctx->ir_base[ref], f);
 	} else {
+		if (ctx->ir_base[ref].type == IR_CHAR) {
+			/* IR_CHAR is signed, but plain char may be unsigned */
+			fprintf(f, "(int8_t)");
+		}
 		fprintf(f, "d_%d", ctx->vregs[ref]);
 	}
 }
@@ -840,9 +834,7 @@ static void ir_emit_overflow_math(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, 
 	ir_emit_ref(ctx, f, insn->op1);
 	fprintf(f, ", ");
 	ir_emit_ref(ctx, f, insn->op2);
-	fprintf(f, ", &");
-	ir_emit_ref(ctx, f, def);
-	fprintf(f, ");\n");
+	fprintf(f, ", %s&d_%d);\n", type == IR_CHAR ? "(int8_t*)" : "", ctx->vregs[def]);
 }
 
 static void ir_emit_if(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn *insn, uint32_t next_block)
@@ -1407,11 +1399,11 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_bitset_incl(vars, ctx->vregs[i]);
 					if (insn->op == IR_PARAM) {
 						fprintf(f, "\t");
-						ir_emit_c_vreg_type_name(insn->type, f);
+						ir_emit_c_type_name(insn->type, f);
 						fprintf(f, " d_%d = %s;\n", ctx->vregs[i], ir_get_str(ctx, insn->op2));
 					} else {
 						fprintf(f, "\t");
-						ir_emit_c_vreg_type_name(insn->type, f);
+						ir_emit_c_type_name(insn->type, f);
 						fprintf(f, " d_%d;\n", ctx->vregs[i]);
 					}
 				} else if (insn->op == IR_PARAM) {
