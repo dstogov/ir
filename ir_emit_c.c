@@ -980,8 +980,8 @@ static void ir_emit_shuffle(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 
 static void ir_emit_reduce_minmax(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn, char op)
 {
-	ir_type ret_type = insn->type;
 	ir_type type = ctx->ir_base[insn->op1].type;
+	ir_type elem_type = IR_VECTOR_BASE_TYPE(type);
 	int i, n;
 
 	IR_ASSERT(IR_IS_TYPE_VECTOR(type));
@@ -1001,7 +1001,7 @@ static void ir_emit_reduce_minmax(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *ins
 		ir_emit_ref(ctx, f, insn->op1);
 		fprintf(f, "[1];\n");
 	} else {
-		fprintf(f, "\t%s t_%d_1 = ", ir_type_cname[ret_type], def);
+		fprintf(f, "\t%s t_%d_1 = ", ir_type_cname[elem_type], def);
 		ir_emit_ref(ctx, f, insn->op1);
 		fprintf(f, "[0] %c ", op);
 		ir_emit_ref(ctx, f, insn->op1);
@@ -1011,7 +1011,7 @@ static void ir_emit_reduce_minmax(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *ins
 		ir_emit_ref(ctx, f, insn->op1);
 		fprintf(f, "[1];\n");
 		for (i = 2; i < n - 1; i++) {
-			fprintf(f, "\t%s t_%d_%d = t_%d_%d %c ", ir_type_cname[ret_type], def, i, def, i - 1, op);
+			fprintf(f, "\t%s t_%d_%d = t_%d_%d %c ", ir_type_cname[elem_type], def, i, def, i - 1, op);
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, "[%d] ? t_%d_%d : ", i, def, i - 1);
 			ir_emit_ref(ctx, f, insn->op1);
