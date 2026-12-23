@@ -11,6 +11,6 @@
 --EXPECT--
 define i1 @test(i32 %d2, i32 %d3)
 {
-	%d4 = icmp uge i32 %d3, %d2
+	%d4 = icmp sge i32 %d3, %d2
 	ret i1 %d4
 }
