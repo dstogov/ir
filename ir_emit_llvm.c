@@ -1515,16 +1515,16 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_emit_binary_op(ctx, f, i, insn, "icmp ne", NULL, "fcmp une");
 					break;
 				case IR_LT:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp slt", "icmp ult", "fcmp olt");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp slt", NULL, "fcmp olt");
 					break;
 				case IR_GE:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp sge", "icmp uge", "fcmp oge");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp sge", NULL, "fcmp oge");
 					break;
 				case IR_LE:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp sle", "icmp ule", "fcmp ole");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp sle", NULL, "fcmp ole");
 					break;
 				case IR_GT:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp sgt", "icmp ugt", "fcmp ogt");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp sgt", NULL, "fcmp ogt");
 					break;
 				case IR_ULT:
 					ir_emit_binary_op(ctx, f, i, insn, "icmp ult", NULL, "fcmp ult");
