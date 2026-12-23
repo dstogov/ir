@@ -1,0 +1,38 @@
+--TEST--
+EQ(SUB(a, b), 0) is folded to EQ of different types
+--CODE--
+func test(uintptr_t, int64_t): bool
+{
+        uintptr_t c0 = 0;
+        uintptr_t c1 = 1;
+        bool f = 0;
+        l_1 = START(l_ret);
+        uintptr_t p = PARAM(l_1, "p", 1);
+        int64_t x = PARAM(l_1, "x", 2);
+        l_2 = IF(l_1, f);
+        l_3 = IF_TRUE(l_2);
+        l_4 = END(l_3);
+        l_5 = IF_FALSE(l_2);
+        l_6 = END(l_5);
+        l_7 = MERGE(l_4, l_6);
+        uintptr_t z = PHI(l_7, c1, c0);
+        uintptr_t s = SUB(p, x);
+        bool r = EQ(s, z);
+        l_ret = RETURN(l_7, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%lld\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        int32_t zero = 0;
+        uintptr_t f = func test(uintptr_t, int64_t): bool;
+        uintptr_t a = 5;
+        int64_t b = 5;
+        l_1 = START(l_ret);
+        bool r, l_2 = CALL/2(l_1, f, a, b);
+        int64_t rz = ZEXT(r);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, rz);
+        l_ret = RETURN(l_3, zero);
+}
+--EXPECT--
+1

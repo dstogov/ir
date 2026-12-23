@@ -2411,9 +2411,11 @@ IR_FOLD(NE(SUB, C_ADDR))
 {
 	/* (a - b) == 0 => a == b */
 	if (ctx->use_lists && ctx->use_lists[op1].count == 1 && op2_insn->val.u64 == 0) {
-		op1 = op1_insn->op1;
-		op2 = op1_insn->op2;
-		IR_FOLD_RESTART;
+		if (ctx->ir_base[op1_insn->op1].type == ctx->ir_base[op1_insn->op2].type) {
+			op1 = op1_insn->op1;
+			op2 = op1_insn->op2;
+			IR_FOLD_RESTART;
+		}
 	}
 	IR_FOLD_NEXT;
 }
