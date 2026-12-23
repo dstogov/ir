@@ -291,10 +291,6 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 	if (IR_IS_CONST_REF(ref)) {
 		ir_emit_c_const(ctx, &ctx->ir_base[ref], f);
 	} else {
-		if (ctx->ir_base[ref].type == IR_CHAR) {
-			/* IR_CHAR is signed, but plain char may be unsigned */
-			fprintf(f, "(int8_t)");
-		}
 		fprintf(f, "d_%d", ctx->vregs[ref]);
 	}
 }
@@ -331,7 +327,8 @@ static void ir_emit_binary_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, cons
 
 static void ir_emit_signed_cast(FILE *f, ir_type type)
 {
-	if (!IR_IS_TYPE_SIGNED(type) && !IR_IS_TYPE_VECTOR(type)) {
+	/* IR_CHAR is signed, but plain char may be unsigned */
+	if ((!IR_IS_TYPE_SIGNED(type) || type == IR_CHAR) && !IR_IS_TYPE_VECTOR(type)) {
 		switch (ir_type_size[type]) {
 			default:
 				IR_ASSERT(0);
@@ -831,8 +828,14 @@ static void ir_emit_overflow_math(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, 
 		ir_type_size[type] < 4 ? "" : (IR_IS_TYPE_SIGNED(type) ? "s" : "u"),
 		func,
 		ir_type_size[type] == 8 ? "ll" : "");
+	if (type == IR_CHAR) {
+		ir_emit_signed_cast(f, type);
+	}
 	ir_emit_ref(ctx, f, insn->op1);
 	fprintf(f, ", ");
+	if (type == IR_CHAR) {
+		ir_emit_signed_cast(f, type);
+	}
 	ir_emit_ref(ctx, f, insn->op2);
 	fprintf(f, ", %s&d_%d);\n", type == IR_CHAR ? "(int8_t*)" : "", ctx->vregs[def]);
 }

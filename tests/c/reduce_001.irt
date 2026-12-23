@@ -15,5 +15,5 @@ char test(int8_t __attribute__((__vector_size__(4))) x)
 	int8_t t_3_1 = d_1[0] > d_1[1] ? d_1[0] : d_1[1];
 	int8_t t_3_2 = t_3_1 > d_1[2] ? t_3_1 : d_1[2];
 	d_2 = t_3_2 > d_1[3] ? t_3_2 : d_1[3];
-	return (int8_t)d_2;
+	return d_2;
 }
