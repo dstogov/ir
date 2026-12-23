@@ -1,0 +1,26 @@
+--TEST--
+SCCP: narrowing an instruction that uses the same value twice leaves a stale use
+--CODE--
+func test(uint32_t): uint32_t
+{
+        l_1 = START(l_2);
+        uint32_t x = PARAM(l_1, "x", 1);
+        int64_t z = ZEXT(x);
+        int64_t m = MUL(z, z);
+        uint32_t t = TRUNC(m);
+        l_2 = RETURN(l_1, t);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%u\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint32_t): uint32_t;
+        int32_t zero = 0;
+        uint32_t a0_0 = 7;
+        l_1 = START(l_ret);
+        uint32_t r0, l_c0 = CALL/1(l_1, f, a0_0);
+        int32_t q0, l_p0 = CALL/2(l_c0, pf, fmt, r0);
+        l_ret = RETURN(l_p0, zero);
+}
+--EXPECT--
+49

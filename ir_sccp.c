@@ -1894,6 +1894,7 @@ static ir_ref ir_promote_i2i(ir_ctx *ctx, ir_type type, ir_ref ref, ir_ref use)
 			case IR_XOR:
 			case IR_SHL:
 				if (insn->op1 == insn->op2) {
+					ir_use_list_remove_one(ctx, insn->op1, ref);
 					op = ir_promote_i2i(ctx, type, insn->op1, ref);
 					insn = &ctx->ir_base[ref];
 					insn->op2 = insn->op1 = op;
@@ -1916,6 +1917,7 @@ static ir_ref ir_promote_i2i(ir_ctx *ctx, ir_type type, ir_ref ref, ir_ref use)
 //				TODO: ???
 			case IR_COND:
 				if (insn->op2 == insn->op3) {
+					ir_use_list_remove_one(ctx, insn->op2, ref);
 					op = ir_promote_i2i(ctx, type, insn->op2, ref);
 					insn = &ctx->ir_base[ref];
 					insn->op3 = insn->op2 = op;
