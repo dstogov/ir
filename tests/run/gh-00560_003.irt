@@ -1,0 +1,42 @@
+--TEST--
+GH-560 003: GCM sinks OVERFLOW into another block, after a compare
+--CODE--
+func test(uint8_t, uint8_t): int32_t
+{
+        uint8_t c255 = 255;
+        uint8_t c10 = 10;
+        int32_t c1000 = 1000;
+        l_1 = START(l_6);
+        uint8_t x = PARAM(l_1, "x", 1);
+        uint8_t y = PARAM(l_1, "y", 2);
+        uint8_t a = ADD_OV(x, c255);
+        bool o = OVERFLOW(a);
+        bool c = ULT(y, c10);
+        l_2 = IF(l_1, c);
+        l_3 = IF_TRUE(l_2);
+        int32_t za = ZEXT(a);
+        l_4 = RETURN(l_3, za);
+        l_5 = IF_FALSE(l_2);
+        int32_t zo = ZEXT(o);
+        int32_t r = ADD(zo, c1000);
+        l_6 = RETURN(l_5, r, l_4);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d %d %d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint8_t, uint8_t): int32_t;
+        int32_t zero = 0;
+        uint8_t a0 = 0;
+        uint8_t a1 = 1;
+        uint8_t a5 = 5;
+        uint8_t a200 = 200;
+        l_1 = START(l_6);
+        int32_t r1, l_2 = CALL/2(l_1, f, a0, a200);
+        int32_t r2, l_3 = CALL/2(l_2, f, a1, a200);
+        int32_t r3, l_4 = CALL/2(l_3, f, a1, a5);
+        int32_t q, l_5 = CALL/4(l_4, pf, fmt, r1, r2, r3);
+        l_6 = RETURN(l_5, zero);
+}
+--EXPECT--
+1000 1001 0

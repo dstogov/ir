@@ -3548,7 +3548,19 @@ static bool ir_match_has_flags_deps(ir_ctx *ctx, ir_ref ref, ir_ref root)
 
 	while (pos > ref) {
 		if (ctx->ir_base[pos].op != IR_SNAPSHOT) {
-			return 1;
+			uint32_t rule = ctx->rules[pos];
+
+			if (!rule) {
+				ctx->rules[pos] = rule = ir_match_insn(ctx, pos);
+			}
+			if (!(rule & (IR_FUSED|IR_SKIPPED))
+			 && (rule & IR_RULE_MASK) != IR_STORE_INT
+			 && (rule & IR_RULE_MASK) != IR_STORE_FP
+			 && (rule & IR_RULE_MASK) != IR_VSTORE_INT
+			 && (rule & IR_RULE_MASK) != IR_VSTORE_FP
+			 && ((rule & IR_RULE_MASK) != IR_MEM_BINOP_INT || ref < ctx->ir_base[pos].op3)) {
+				return 1;
+			}
 		}
 		pos = ctx->prev_ref[pos];
 	}
@@ -4929,7 +4941,10 @@ store_int:
 				     (ctx->use_lists[insn->op3].count == 2
 				   && (ctx->ir_base[insn->op3].op == IR_ADD_OV ||
 				       ctx->ir_base[insn->op3].op == IR_SUB_OV)
-				   && insn->op3 == ref - 1 /* OVERFLOW must no be between ADD_OV and STORE */))) {
+				   && (insn->op3 == ref - 1 || /* OVERFLOW is not between ADD_OV and STORE */
+				    (insn->op3 == ref - 2
+				     && ctx->ir_base[ref - 1].op == IR_OVERFLOW
+				     && ctx->ir_base[ref - 1].op1 == insn->op3))))) {
 					ir_insn *op_insn = &ctx->ir_base[insn->op3];
 					uint32_t rule = ctx->rules[insn->op3];
 
@@ -4948,6 +4963,9 @@ store_int:
 							 && (ctx->rules[op_insn->op2] == (IR_FUSED|IR_SIMPLE|IR_LOAD) ||
 							     ctx->rules[op_insn->op2] == (IR_FUSED|IR_LOAD_INT))) {
 								ctx->rules[op_insn->op2] = ctx->ir_base[op_insn->op2].op == IR_VLOAD ? IR_VLOAD : IR_LOAD_INT;
+							}
+							if (insn->op3 == ref - 2 && !ctx->rules[ref - 1]) {
+								ctx->rules[ref - 1] = IR_MOVED | IR_OVERFLOW;
 							}
 							return IR_MEM_BINOP_INT;
 						} else if ((ir_op_flags[op_insn->op] & IR_OP_FLAG_COMMUTATIVE)
@@ -5272,7 +5290,9 @@ store_int:
 						ctx->rules[insn->op2] = IR_FUSED | IR_CMP_FP;
 						return IR_CMP_AND_BRANCH_FP;
 					}
-				} else if (op2_insn->op == IR_OVERFLOW && ir_in_same_block(ctx, insn->op2)) {
+				} else if (op2_insn->op == IR_OVERFLOW
+				 && ir_in_same_block(ctx, insn->op2)
+				 && !ir_match_has_flags_deps(ctx, insn->op2, ref)) {
 					/* c = OVERFLOW(_) ... IF(c) => SKIP_OVERFLOW ... OVERFLOW_AND_BRANCH */
 					ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_OVERFLOW;
 					return IR_OVERFLOW_AND_BRANCH;
@@ -5553,7 +5573,9 @@ store_int:
 						ctx->rules[insn->op2] = IR_FUSED | IR_CMP_FP;
 						return IR_GUARD_CMP_FP;
 					}
-				} else if (op2_insn->op == IR_OVERFLOW && ir_in_same_block(ctx, insn->op2)) {
+				} else if (op2_insn->op == IR_OVERFLOW
+				 && ir_in_same_block(ctx, insn->op2)
+				 && !ir_match_has_flags_deps(ctx, insn->op2, ref)) {
 					/* c = OVERFLOW(_) ... GUARD(c) => SKIP_OVERFLOW ... GUARD_OVERFLOW */
 					ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_OVERFLOW;
 					return IR_GUARD_OVERFLOW;
@@ -7840,6 +7862,12 @@ static void ir_emit_mem_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				|	ASM_MEM_REG_OP xor, type, mem, op2_reg
 				break;
 		}
+	}
+
+	if (op_insn->op >= IR_ADD_OV && op_insn->op <= IR_MUL_OV
+	 && insn->op3 == def - 2
+	 && ctx->rules[def - 1] == (IR_MOVED | IR_OVERFLOW)) {
+		ir_emit_overflow(ctx, def - 1, op_insn + 1);
 	}
 }
 
@@ -27944,7 +27972,7 @@ void *ir_emit_code(ir_ctx *ctx, size_t *size_ptr)
 		rule = ctx->rules + i;
 
 		while (i <= bb->end) {
-			if (!((*rule) & (IR_FUSED|IR_SKIPPED)))
+			if (!((*rule) & (IR_FUSED|IR_SKIPPED|IR_MOVED)))
 			switch ((*rule) & IR_RULE_MASK) {
 				case IR_VAR:
 				case IR_PARAM:

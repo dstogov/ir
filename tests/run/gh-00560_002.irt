@@ -1,0 +1,38 @@
+--TEST--
+GH-560 002: SUB_OV between ADD_OV and its OVERFLOW
+--ARGS--
+-O1 --run
+-O2 --run
+--CODE--
+func test(int32_t, int32_t, uintptr_t): int32_t
+{
+        l_1 = START(l_3);
+        int32_t x = PARAM(l_1, "x", 1);
+        int32_t y = PARAM(l_1, "y", 2);
+        uintptr_t p = PARAM(l_1, "p", 3);
+        int32_t a = ADD_OV(x, y);
+        int32_t s = SUB_OV(x, y);
+        bool o = OVERFLOW(a);
+        l_2 = STORE(l_1, p, s);
+        int32_t r = ZEXT(o);
+        l_3 = RETURN(l_2, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d %d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t, int32_t, uintptr_t): int32_t;
+        int32_t zero = 0;
+        uintptr_t size = 16;
+        int32_t max = 2147483647;
+        int32_t min = -2147483648;
+        int32_t one = 1;
+        l_1 = START(l_6);
+        uintptr_t buf, l_2 = ALLOCA(l_1, size);
+        int32_t r1, l_3 = CALL/3(l_2, f, max, one, buf);
+        int32_t r2, l_4 = CALL/3(l_3, f, min, one, buf);
+        int32_t q, l_5 = CALL/3(l_4, pf, fmt, r1, r2);
+        l_6 = RETURN(l_5, zero);
+}
+--EXPECT--
+1 0

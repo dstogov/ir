@@ -1357,6 +1357,33 @@ static uint32_t ir_match_shuffle(ir_ctx *ctx, const ir_insn *insn)
 }
 #endif
 
+static uint32_t ir_match_insn(ir_ctx *ctx, ir_ref ref);
+
+/* A naive check if anything that emits code, and so clobbers the flags, is
+ * scheduled between the flags setting instruction and the fusion root */
+static bool ir_match_has_flags_deps(ir_ctx *ctx, ir_ref ref, ir_ref root)
+{
+	ir_ref pos = ctx->prev_ref[root];
+
+	while (pos > ref) {
+		if (ctx->ir_base[pos].op != IR_SNAPSHOT) {
+			uint32_t rule = ctx->rules[pos];
+
+			if (!rule) {
+				ctx->rules[pos] = rule = ir_match_insn(ctx, pos);
+			}
+			if (!(rule & (IR_FUSED|IR_SKIPPED))
+			 && (rule & IR_RULE_MASK) != IR_STORE_INT
+			 && (rule & IR_RULE_MASK) != IR_STORE_FP
+			 && (rule & IR_RULE_MASK) != IR_VSTORE) {
+				return 1;
+			}
+		}
+		pos = ctx->prev_ref[pos];
+	}
+	return pos != ref;
+}
+
 static uint32_t ir_match_insn(ir_ctx *ctx, ir_ref ref)
 {
 	ir_insn *op2_insn;
@@ -1818,7 +1845,9 @@ binop_fp:
 						ctx->rules[insn->op2] = IR_FUSED | IR_CMP_FP;
 						return IR_CMP_AND_BRANCH_FP;
 					}
-				} else if (op2_insn->op == IR_OVERFLOW && ir_in_same_block(ctx, insn->op2)) {
+				} else if (op2_insn->op == IR_OVERFLOW
+				 && ir_in_same_block(ctx, insn->op2)
+				 && !ir_match_has_flags_deps(ctx, insn->op2, ref)) {
 					ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_OVERFLOW;
 					return IR_OVERFLOW_AND_BRANCH;
 				}
@@ -1837,7 +1866,9 @@ binop_fp:
 						ctx->rules[insn->op2] = IR_FUSED | IR_CMP_FP;
 						return IR_GUARD_CMP_FP;
 					}
-				} else if (op2_insn->op == IR_OVERFLOW && ir_in_same_block(ctx, insn->op2)) {
+				} else if (op2_insn->op == IR_OVERFLOW
+				 && ir_in_same_block(ctx, insn->op2)
+				 && !ir_match_has_flags_deps(ctx, insn->op2, ref)) {
 					ctx->rules[insn->op2] = IR_FUSED | IR_SIMPLE | IR_OVERFLOW;
 					return IR_GUARD_OVERFLOW;
 				}

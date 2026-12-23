@@ -1641,6 +1641,7 @@ IR_ALWAYS_INLINE int8_t ir_get_alocated_reg(const ir_ctx *ctx, ir_ref ref, int o
 #define IR_MAY_SWAP  (1U<<26) /* Allow swapping operands for better register allocation */
 #define IR_MAY_REUSE (1U<<25) /* Result may reuse register of the source */
 #define IR_TWO_REGS  (1U<<24) /* Result needs two registers (used for 64-bit integers on x86) */
+#define IR_MOVED     (1U<<23) /* Code emmision for OVERFLOW might need to be sunk below STORE */
 
 #define IR_STATIC_ALLOCA   (IR_SKIPPED | IR_FUSED | IR_SIMPLE | IR_ALLOCA)
 
