@@ -233,6 +233,11 @@ static bool ir_split_partially_dead_node(ir_ctx *ctx, ir_ref ref, uint32_t b)
 	uint32_t i;
 	ir_gcm_split_data *data = ctx->data;
 
+	if (ctx->ir_base[ref].op == IR_OVERFLOW) {
+		/* OVERFLOW must be handled toghether with related ADD/SUB/MUL_OV. Prefer not to split it. */
+		return 0;
+	}
+
 	IR_ASSERT(b > 0 && b <= ctx->cfg_blocks_count);
 
 	/* 1. Find a set of blocks where the node is TOTALLY_USEFUL (not PARTIALLY_DEAD)

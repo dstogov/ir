@@ -1,0 +1,50 @@
+--TEST--
+GCM: cloned OVERFLOW is not kept next to its ADD/SUB/MUL_OV
+--CODE--
+func test(int32_t, int32_t, int32_t): int32_t
+{
+        int32_t c0 = 0;
+        int32_t c1 = 1;
+        int32_t c2 = 2;
+        int32_t c10 = 10;
+        int32_t c20 = 20;
+        l_1 = START(l_ret);
+        int32_t x = PARAM(l_1, "x", 1);
+        int32_t y = PARAM(l_1, "y", 2);
+        int32_t s = PARAM(l_1, "s", 3);
+        int32_t a = ADD_OV(x, y);
+        bool o = OVERFLOW(a);
+        int32_t z = ZEXT(o);
+        l_2 = SWITCH(l_1, s);
+        l_3 = CASE_VAL(l_2, c1);
+        int32_t v1 = ADD(z, c10);
+        l_4 = END(l_3);
+        l_5 = CASE_VAL(l_2, c2);
+        int32_t v2 = ADD(z, c20);
+        l_6 = END(l_5);
+        l_7 = CASE_DEFAULT(l_2);
+        l_8 = END(l_7);
+        l_9 = MERGE/3(l_4, l_6, l_8);
+        int32_t p = PHI/3(l_9, v1, v2, c0);
+        int32_t r = XOR(p, a);
+        l_ret = RETURN(l_9, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d %d %d %d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t, int32_t, int32_t): int32_t;
+        int32_t zero = 0;
+        int32_t one = 1;
+        int32_t two = 2;
+        int32_t max = 2147483647;
+        l_1 = START(l_7);
+        int32_t r1, l_2 = CALL/3(l_1, f, max, one, one);
+        int32_t r2, l_3 = CALL/3(l_2, f, max, one, two);
+        int32_t r3, l_4 = CALL/3(l_3, f, one, one, one);
+        int32_t r4, l_5 = CALL/3(l_4, f, one, one, two);
+        int32_t q, l_6 = CALL/5(l_5, pf, fmt, r1, r2, r3, r4);
+        l_7 = RETURN(l_6, zero);
+}
+--EXPECT--
+-2147483637 -2147483627 8 22
