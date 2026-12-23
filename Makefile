@@ -6,6 +6,14 @@ BUILD      = release
 BUILD_DIR  = .
 SRC_DIR    = .
 HAVE_LLVM  = no
+
+
+ifdef TESTS
+  RUN_TESTS = $(TESTS)
+else
+  RUN_TESTS = $(SRC_DIR)/tests/run
+endif
+
 TESTS      = $(SRC_DIR)/tests
 LLVM_TESTS = $(SRC_DIR)/llvm_tests
 
@@ -161,6 +169,28 @@ test-ci: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
 validate-tests:
 	sh $(SRC_DIR)/tests/c/validate_tests.sh
 	sh $(SRC_DIR)/tests/llvm/validate_tests.sh
+
+# Convert IR to LLVM, compile using CLANG and run the generated executable
+test-emit-llvm: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
+	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) \
+		--force-args "--emit-llvm 2>tmp.ll && clang -w tmp.ll && ./a.out" \
+		--test-extension ".irt" --code-extension ".ir" $(RUN_TESTS)
+
+# Convert IR to C, compile using CLANG and run the generated executable
+CLANG_TEST_FLAGS = -w \
+		-Werror=implicit-function-declaration \
+		-Werror=int-conversion \
+		-include stdint.h \
+		-include stdbool.h \
+		-include stddef.h \
+		-include stdlib.h \
+		-include stdio.h \
+		-include math.h \
+
+test-emit-c: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
+	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) \
+		--force-args "--emit-c 2>tmp.c && clang $(CLANG_TEST_FLAGS) tmp.c && ./a.out" \
+		--test-extension ".irt" --code-extension ".ir" $(RUN_TESTS)
 
 clean:
 	rm -rf $(BUILD_DIR)/ir $(BUILD_DIR)/libir.a $(BUILD_DIR)/*.o \
