@@ -11,8 +11,8 @@
 --EXPECT--
 char test(char x)
 {
-	signed char d_1 = x;
-	signed char d_2;
-	d_2 = d_1 > -1 ? d_1 : -1;
-	return d_2;
+	char d_1 = x;
+	char d_2;
+	d_2 = (int8_t)d_1 > -1 ? (int8_t)d_1 : -1;
+	return (int8_t)d_2;
 }
