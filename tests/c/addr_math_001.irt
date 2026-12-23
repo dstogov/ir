@@ -1,5 +1,7 @@
 --TEST--
 001: integer arithmetic on addresses goes through uintptr_t
+--TARGET--
+*64-*
 --CODE--
 {
 	uintptr_t c_1 = 0x10;

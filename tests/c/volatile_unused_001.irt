@@ -13,9 +13,9 @@
 	l_7 = RETURN(l_6, c_0);
 }
 --EXPECT--
-int32_t test(uintptr_t a, int32_t x)
+int32_t test(void* a, int32_t x)
 {
-	uintptr_t d_1 = a;
+	uintptr_t d_1 = (uintptr_t)a;
 	int32_t d_2 = x;
 	int32_t y;
 	y = d_2;

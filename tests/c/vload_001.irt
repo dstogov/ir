@@ -26,7 +26,7 @@ int32_t test(void)
 	int32_t d_4;
 	x = 5;
 	d_1 = x;
-	d_2 = &x;
+	d_2 = (uintptr_t)&x;
 	*((int32_t*)d_2) = 7;
 	d_3 = x;
 	d_4 = d_1 - d_3;

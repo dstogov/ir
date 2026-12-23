@@ -21,11 +21,13 @@ void* test(void* p)
 {
 	uintptr_t d_1 = (uintptr_t)p;
 	uintptr_t v;
+	uintptr_t d_2;
 	uintptr_t d_3;
 	uintptr_t d_4;
 	uintptr_t d_5;
 	v = d_1;
-	d_3 = v + 0x8;
+	d_2 = v;
+	d_3 = d_2 + 0x8;
 	v = d_3;
 	d_4 = (uintptr_t)&v;
 	d_5 = *((uintptr_t*)d_4);

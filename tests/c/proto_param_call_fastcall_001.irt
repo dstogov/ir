@@ -15,9 +15,9 @@ x86
 	l_6 = RETURN(l_5, d_5);
 }
 --EXPECT--
-int32_t test(uintptr_t p, int32_t a)
+int32_t test(void* p, int32_t a)
 {
-	uintptr_t d_1 = p;
+	uintptr_t d_1 = (uintptr_t)p;
 	int32_t d_2 = a;
 	uintptr_t d_3;
 	int32_t d_4;

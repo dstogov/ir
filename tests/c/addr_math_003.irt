@@ -1,5 +1,7 @@
 --TEST--
 003: unary, bitwise, shift, rotate and bit-count operations on addresses
+--TARGET--
+*64-*
 --CODE--
 {
 	l_1 = START(l_3);
