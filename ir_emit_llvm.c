@@ -474,8 +474,8 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 			if (insn->val.addr == 0) {
 				fprintf(f, "null");
 			} else if (insn->op == IR_ADDR) {
-				fprintf(f, "u0x%" PRIxPTR, insn->val.addr);
-//				fprintf(f, "inttoptr(i64 u0x%" PRIxPTR " to ptr)", insn->val.addr);
+//???				fprintf(f, "u0x%" PRIxPTR, insn->val.addr);
+				fprintf(f, "inttoptr(i64 u0x%" PRIxPTR " to ptr)", insn->val.addr);
 			}
 		} else if (IR_IS_TYPE_FP(insn->type)) {
 			if (insn->type == IR_DOUBLE) {
@@ -572,7 +572,11 @@ static void ir_emit_unary_not(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		fprintf(f, "icmp eq %s ", ir_type_llvm_name[type]);
 		ir_emit_ref(ctx, f, insn->op1);
-		fprintf(f, ", 0\n");
+		if (type == IR_ADDR) {
+			fprintf(f, ", null\n");
+		} else {
+			fprintf(f, ", 0\n");
+		}
 	} else if (IR_IS_TYPE_INT(type)) {
 		IR_ASSERT(type == insn->type);
 		fprintf(f, "xor %s ", ir_type_llvm_name[type]);
@@ -1316,6 +1320,20 @@ static void ir_emit_ijmp(ir_ctx *ctx, FILE *f, uint32_t b, ir_insn *insn)
 
 static void ir_emit_alloca(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 {
+	if (ctx->ir_base[insn->op2].type == IR_ADDR) {
+		if (!IR_IS_CONST_REF(insn->op2)) {
+			fprintf(f, "\t%%t%d = ptrtoint ptr ", def);
+			ir_emit_ref(ctx, f, insn->op2);
+			fprintf(f, " to i64\n");
+			ir_emit_def_ref(ctx, f, def);
+			fprintf(f, "alloca i8, i64 %%t%d, align 16\n", def);
+		} else {
+			ir_emit_def_ref(ctx, f, def);
+			fprintf(f, "alloca i8, i64 %" PRIu64 ", align 16\n", ctx->ir_base[insn->op2].val.u64);
+		}
+		return;
+	}
+
 	ir_emit_def_ref(ctx, f, def);
 	fprintf(f, "alloca i8, %s ", ir_type_llvm_name[ctx->ir_base[insn->op2].type]);
 	ir_emit_ref(ctx, f, insn->op2);
