@@ -59,6 +59,7 @@ static const char *test_cmd = NULL;
 static const char *target = NULL;
 static const char *default_args = NULL;
 static const char *additional_args = NULL;
+static const char *force_args = NULL;
 static const char *diff_cmd = NULL;
 
 static const char *test_extension = NULL;
@@ -703,6 +704,7 @@ static void print_help(const char *exe_name)
 	    "  --target <target>        - skip tests that specifies different --TARGET--\n"
 	    "  --default-args <args>    - default <cmd> arguments (if --ARGS-- is missed)\n"
 	    "  --additional-args <args> - additional <cmd> arguments (always added at the end)\n"
+	    "  --force-args <args>      - ignore --ARGS-- sections and always use the provided value\n"
 	    "  --diff-cmd <cmd>         - diff command\n"
 	    "  --test-extension <ext>   - search test files with the given extension\n"
 	    "  --code-extension <ext>   - produce code files with the given extension\n"
@@ -750,7 +752,7 @@ int main(int argc, char **argv)
 	char **broken_tests = NULL;
 	char *args, *next_args;
 	const char *last_dir = NULL;
-	int default_args_len, args_len, last_dir_len = -1;
+	int default_args_len, force_args_len = 0, args_len, last_dir_len = -1;
 	test *rc = NULL, **rcs = NULL;
 	int rcs_count = 0, rcs_limit = 0;
 	int may_free;
@@ -763,6 +765,7 @@ int main(int argc, char **argv)
 		} else if (check_arg("--target",          &target,          argc, argv, &i, &bad_opt)) {
 		} else if (check_arg("--default-args",    &default_args,    argc, argv, &i, &bad_opt)) {
 		} else if (check_arg("--additional-args", &additional_args, argc, argv, &i, &bad_opt)) {
+		} else if (check_arg("--force-args",      &force_args,      argc, argv, &i, &bad_opt)) {
 		} else if (check_arg("--diff-cmd",        &diff_cmd,        argc, argv, &i, &bad_opt)) {
 		} else if (check_arg("--test-extension",  &test_extension,  argc, argv, &i, &bad_opt)) {
 		} else if (check_arg("--code-extension",  &code_extension,  argc, argv, &i, &bad_opt)) {
@@ -801,6 +804,9 @@ int main(int argc, char **argv)
 	}
 	if (!additional_args) {
 		additional_args = "";
+	}
+	if (force_args) {
+		force_args_len = strlen(force_args);
 	}
 
 	if (!code_extension) {
@@ -884,7 +890,10 @@ int main(int argc, char **argv)
 
 		may_free = 1;
 		next_args = NULL;
-		if (t->args) {
+		if (force_args) {
+			args = (char*)force_args;
+			args_len = force_args_len;
+		} else if (t->args) {
 			args = t->args;
 try_args:
 			next_args = strchr(args, '\n');
