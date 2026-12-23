@@ -1,5 +1,7 @@
 --TEST--
 EQ(SUB(a, b), 0) is folded to EQ of different types
+--TARGET--
+*64-*
 --CODE--
 func test(uintptr_t, int64_t): bool
 {
