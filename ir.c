@@ -2529,6 +2529,8 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_load_i(const ir_ctx *ctx, ir_ref ref, i
 			if (!(proto->flags & (IR_CONST_FUNC|IR_PURE_FUNC))) {
 				break;
 			}
+		} else if (insn->op == IR_EXITCALL) {
+			break;
 		} else if (insn->op == IR_VSTORE || insn->op == IR_VSTORE_v) {
 			if (!ctx->use_lists || ir_var_has_vaddr(ctx, insn->op2)) {
 				break;
@@ -2537,7 +2539,7 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_load_i(const ir_ctx *ctx, ir_ref ref, i
 				|| insn->op == IR_LOOP_BEGIN
 				|| (insn->op == IR_BEGIN && insn->op2)) {
 			return IR_UNUSED;
-		} else if (insn->op == IR_VA_ARG || insn->op == IR_VA_COPY) {
+		} else if (insn->op == IR_VA_ARG || insn->op == IR_VA_COPY || insn->op == IR_VA_START) {
 			if (insn->op2 == addr
 			 || ir_check_aliasing_mem(ctx, addr, type, insn->op2) != IR_NO_ALIAS) {
 				return IR_UNUSED;
@@ -2605,6 +2607,8 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vload_i(const ir_ctx *ctx, ir_ref ref, 
 			if (!(proto->flags & (IR_CONST_FUNC|IR_PURE_FUNC))) {
 				break;
 			}
+		} else if (insn->op == IR_EXITCALL) {
+			break;
 		} else if (insn->op == IR_STORE || insn->op == IR_STORE_v) {
 			if (!ctx->use_lists || ir_var_has_vaddr(ctx, var)) {
 				break;
@@ -2720,11 +2724,18 @@ check_aliasing:
 			} else {
 				break;
 			}
-		} else if (insn->op == IR_CALL) {
+		} else if (insn->op == IR_CALL || insn->op == IR_EXITCALL) {
 			break;
-		} else if (insn->op == IR_VA_ARG || insn->op == IR_VA_COPY) {
+		} else if (insn->op == IR_VA_ARG || insn->op == IR_VA_START) {
 			if (insn->op2 == addr
 			 || ir_check_aliasing_mem(ctx, addr, type, insn->op2) != IR_NO_ALIAS) {
+				break;
+			}
+		} else if (insn->op == IR_VA_COPY) {
+			if (insn->op2 == addr
+			 || insn->op3 == addr
+			 || ir_check_aliasing_mem(ctx, addr, type, insn->op2) != IR_NO_ALIAS
+			 || ir_check_aliasing_mem(ctx, addr, type, insn->op3) != IR_NO_ALIAS) {
 				break;
 			}
 		}
@@ -2820,6 +2831,7 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_vstore_i(ir_ctx *ctx, ir_ref ref, ir_re
 				break;
 			}
 		} else if (insn->op == IR_CALL
+		 || insn->op == IR_EXITCALL
 		 || insn->op == IR_LOAD
 		 || insn->op == IR_STORE
 		 || insn->op == IR_LOAD_v

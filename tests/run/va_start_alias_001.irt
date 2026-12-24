@@ -1,0 +1,36 @@
+--TEST--
+Load forwarding ignores that VA_START modifies the va_list
+--TARGET--
+x86*
+--CODE--
+func test(uint32_t, ...): int32_t
+{
+	uintptr_t sz = 32;
+	uint64_t z = 0;
+	l_1 = START(l_9);
+	uint32_t n = PARAM(l_1, "n", 1);
+	uintptr_t ap, l_2 = ALLOCA(l_1, sz);
+	l_s = STORE(l_2, ap, z);
+	uint64_t a, l_4 = LOAD(l_s, ap);
+	l_3 = VA_START(l_4, ap);
+	uint64_t b, l_6 = LOAD(l_3, ap);
+	l_7 = VA_END(l_6, ap);
+	bool e = EQ(a, b);
+	int32_t r = ZEXT(e);
+	l_9 = RETURN(l_7, r);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%d\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f = func test(uint32_t, ...): int32_t;
+	int32_t zero = 0;
+	uint32_t n = 1;
+	int32_t v = 7;
+	l_1 = START(l_4);
+	int32_t r, l_2 = CALL/2(l_1, f, n, v);
+	int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+	l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+0

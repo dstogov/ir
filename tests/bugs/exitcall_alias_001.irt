@@ -1,0 +1,60 @@
+--TEST--
+Load forwarding ignores that EXITCALL may modify memory
+--ARGS--
+-O1 --save
+-O2 --save
+--CODE--
+var slot[8] = {
+	uint64_t 0,
+};
+func helper(): int32_t
+{
+	int32_t z = 0;
+	uint64_t two = 2;
+	uintptr_t p = sym(slot);
+	l_1 = START(l_3);
+	l_2 = STORE(l_1, p, two);
+	l_3 = RETURN(l_2, z);
+}
+func test(): uint64_t
+{
+	uint64_t one = 1;
+	uintptr_t p = sym(slot);
+	uintptr_t h = func helper(): int32_t;
+	l_1 = START(l_6);
+	l_2 = STORE(l_1, p, one);
+	uint64_t a, l_3 = LOAD(l_2, p);
+	int32_t ign, l_4 = EXITCALL(l_3, h);
+	uint64_t b, l_5 = LOAD(l_4, p);
+	l_6 = RETURN(l_5, b);
+}
+--EXPECT--
+var slot[8] = {
+	uint64_t 0,
+};
+func helper(): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 0;
+	uint64_t c_5 = 2;
+	uintptr_t c_6 = sym(slot);
+	l_1 = START(l_3);
+	l_2 = STORE(l_1, c_6, c_5);
+	l_3 = RETURN(l_2, c_4);
+}
+func test(): uint64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uint64_t c_4 = 1;
+	uintptr_t c_5 = sym(slot);
+	uintptr_t c_6 = func helper(): int32_t;
+	l_1 = START(l_5);
+	l_2 = STORE(l_1, c_5, c_4);
+	int32_t d_3, l_3 = EXITCALL(l_2, c_6);
+	uint64_t d_4, l_4 = LOAD(l_3, c_5);
+	l_5 = RETURN(l_4, d_4);
+}
