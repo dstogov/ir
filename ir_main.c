@@ -933,10 +933,10 @@ static bool ir_loader_sym_data_str(ir_loader *loader, const char *str, size_t le
 		fprintf(l->dump_file, "\"");
 	}
 	if (l->dump & IR_DUMP_C) {
-		ir_emit_c_sym_data_str(l->data_pos, str, len, l->dump_file);
+		ir_emit_c_sym_data_str(l->data_pos, str, len, l->out_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		ir_emit_llvm_sym_data_str(l->data_pos, str, len, l->dump_file);
+		ir_emit_llvm_sym_data_str(l->data_pos, str, len, l->out_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		IR_ASSERT(l->data_start);
@@ -1028,10 +1028,10 @@ static bool ir_loader_sym_data_end(ir_loader *loader, uint32_t flags)
 		}
 	}
 	if (l->dump & IR_DUMP_C) {
-		ir_emit_c_sym_data_end(flags, l->dump_file);
+		ir_emit_c_sym_data_end(flags, l->out_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		ir_emit_llvm_sym_data_end(flags, l->dump_file);
+		ir_emit_llvm_sym_data_end(flags, l->out_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		if ((char*)l->data_start >= (char*)l->code_buffer.start
