@@ -177,19 +177,9 @@ test-emit-llvm: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
 		--test-extension ".irt" --code-extension ".ir" $(RUN_TESTS)
 
 # Convert IR to C, compile using CLANG and run the generated executable
-CLANG_TEST_FLAGS = -w \
-		-Werror=implicit-function-declaration \
-		-Werror=int-conversion \
-		-include stdint.h \
-		-include stdbool.h \
-		-include stddef.h \
-		-include stdlib.h \
-		-include stdio.h \
-		-include math.h \
-
 test-emit-c: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
 	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) \
-		--force-args "--emit-c 2>tmp.c && clang $(CLANG_TEST_FLAGS) tmp.c && ./a.out" \
+		--force-args "--emit-c -o tmp.c && clang -include _ir_c.h tmp.c -lm && ./a.out" \
 		--test-extension ".irt" --code-extension ".ir" $(RUN_TESTS)
 
 clean:
