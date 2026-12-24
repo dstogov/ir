@@ -1,6 +1,7 @@
 --TEST--
 A literal outside a fixed ALLOCA must not overflow the final x86-64 displacement
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func lit_first(uintptr_t): uint64_t
 {
 	uintptr_t c_64 = 64;

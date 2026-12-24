@@ -1,6 +1,7 @@
 --TEST--
 x86: jump-table SWITCH on int32_t sign-extends its operand in place
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t): uint64_t
 {
         int32_t c0 = 0;

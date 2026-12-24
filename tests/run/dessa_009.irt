@@ -1,6 +1,7 @@
 --TEST--
 DESSA 009: a copy on a loop's back edge must not overwrite a value in the upper half of its 8-byte destination slot
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

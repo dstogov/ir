@@ -1,6 +1,7 @@
 --TEST--
 Alias analysis misses accesses to a VAR through VADDR
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func main(): int32_t
 {
         uintptr_t fmt = "%llx\n";

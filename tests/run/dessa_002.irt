@@ -1,6 +1,7 @@
 --TEST--
 DESSA 002: FP temporary spill around a constant move in a blocked blade
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func h(double, double): double
 {
 	l_1 = START(l_5);

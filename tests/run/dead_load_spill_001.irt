@@ -1,6 +1,7 @@
 --TEST--
 -O0: a dead LOAD must not take the spill load of its address
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(uintptr_t, uintptr_t, uintptr_t): uintptr_t
 {
 	uintptr_t c_10 = 10;

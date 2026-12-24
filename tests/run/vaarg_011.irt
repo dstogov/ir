@@ -3,6 +3,7 @@ VA_ARG 011: unused 64-bit integer and double VA_ARGs still advance the va_list
 --TARGET--
 *64*
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test1(int32_t, ...): uint64_t
 {
 	int32_t c_1 = 32;

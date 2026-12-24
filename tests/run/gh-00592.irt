@@ -1,6 +1,7 @@
 --TEST--
 GCM: cloned OVERFLOW is not kept next to its ADD/SUB/MUL_OV
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t, int32_t, int32_t): int32_t
 {
         int32_t c0 = 0;

@@ -1,6 +1,7 @@
 --TEST--
 SCCP: Quadratic worst-case complexity of _ir_estimated_control()
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t, int32_t): int64_t
 {
         int32_t c0 = 0;

@@ -1,6 +1,7 @@
 --TEST--
 Constant folding 001: (x * c1) * c2 => x * (c1 * c2) truncates c1 * c2 to the type width
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func main(int32_t): int32_t
 {
 	int32_t c_0 = 0;

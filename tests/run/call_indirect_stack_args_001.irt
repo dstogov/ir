@@ -1,6 +1,7 @@
 --TEST--
 Indirect CALL through a loaded target whose spilled base is also a stack argument
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func helper(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t): uintptr_t
 {
 	uintptr_t c_k12 = 12;

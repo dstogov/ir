@@ -1,6 +1,7 @@
 --TEST--
 DESSA 008: a cycle of copies through stack slots reused by values of another register class
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

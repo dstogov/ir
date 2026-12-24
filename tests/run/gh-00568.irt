@@ -1,6 +1,7 @@
 --TEST--
 SCCP: narrowing a PHI that uses the same value twice
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint8_t, int32_t): uint8_t
 {
         int32_t c0 = 0;

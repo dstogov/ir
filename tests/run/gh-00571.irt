@@ -1,6 +1,7 @@
 --TEST--
 AArch64: TAILCALL with stack arguments corrupts sp
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t, int64_t): int64_t
 {
         l_1 = START(l_2);

@@ -1,6 +1,7 @@
 --TEST--
 FibI
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func main(): int32_t
 {
 	int32_t c_0 = 0;

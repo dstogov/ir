@@ -3,6 +3,7 @@ Implicit tail call while the callee still uses the caller's ALLOCA
 --TARGET--
 *64-*
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func callee(uint64_t): int32_t
 {
         uintptr_t sz = 16;

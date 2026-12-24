@@ -1,6 +1,7 @@
 --TEST--
 Vector FP2INT truncates toward zero
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func float4(uintptr_t): int32_t
 {
 	int32_t c_0 = 0;

@@ -1,6 +1,7 @@
 --TEST--
 x86: a spilled value reloaded for its TRUNC loses its upper bits
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g0(uint64_t): uint64_t
 {
         l_1 = START(l_2);

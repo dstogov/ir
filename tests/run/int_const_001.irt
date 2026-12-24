@@ -1,6 +1,7 @@
 --TEST--
 Decimal integer literal is extended from its type width
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func main(): int32_t
 {
 	int8_t c_1 = 200;

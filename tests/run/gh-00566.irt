@@ -1,6 +1,7 @@
 --TEST--
 x86: DIV(y, y) and MOD(y, y) crash with SIGFPE
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint64_t, uint64_t, uint64_t): uint64_t
 {
         l_1 = START(l_2);

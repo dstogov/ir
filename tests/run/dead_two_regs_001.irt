@@ -3,6 +3,7 @@ Dead 64-bit values whose only uses are dead on 32-bit x86
 --TARGET--
 x86
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test1(uint64_t, uint64_t): int32_t
 {
 	int32_t c_1 = 23;

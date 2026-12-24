@@ -3,6 +3,7 @@ Folding a no-op MUL/AND/OR/XOR changes the operand type
 --TARGET--
 *64-*
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uintptr_t): double
 {
         int64_t c = 1;

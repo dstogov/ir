@@ -1,6 +1,7 @@
 --TEST--
 DESSA 005: the cycle search must stop at a constant source
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	l_1 = START(l_5);

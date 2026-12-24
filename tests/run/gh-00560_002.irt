@@ -4,6 +4,7 @@ GH-560 002: SUB_OV between ADD_OV and its OVERFLOW
 -O1 --run
 -O2 --run
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t, int32_t, uintptr_t): int32_t
 {
         l_1 = START(l_3);

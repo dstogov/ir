@@ -1,6 +1,7 @@
 --TEST--
 Fast RA: a PHI input evicted for a DESSA temporary register must be read from its spill slot
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

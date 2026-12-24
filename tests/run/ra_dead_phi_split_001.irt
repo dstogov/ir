@@ -1,6 +1,7 @@
 --TEST--
 RA: dead PHI coalesced into a live interval breaks splitting of inactive intervals (FP registers)
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func f0(): double
 {
 	double c = 2;

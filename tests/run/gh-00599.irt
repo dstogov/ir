@@ -1,6 +1,7 @@
 --TEST--
 x86: a value used after MIN(x, x) or MAX(x, x) is read from an unloaded register at -O0
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t, int32_t): int32_t
 {
         l_1 = START(l_6);

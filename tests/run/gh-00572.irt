@@ -3,6 +3,7 @@ x86: GUARD on ORDERED/UNORDERED is inverted
 --ARGS--
 --run
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func side(double, double): int32_t
 {
         int32_t c = 99;

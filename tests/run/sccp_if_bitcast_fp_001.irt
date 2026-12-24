@@ -1,6 +1,7 @@
 --TEST--
 IF on the bits of a floating-point value keeps the BITCAST
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test_d(double): int32_t
 {
 	int32_t c_1 = 1;

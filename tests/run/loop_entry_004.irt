@@ -1,6 +1,7 @@
 --TEST--
 Loop invariant initialization in an irreducible loop entered after an entry
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func main(): int32_t
 {
 	int32_t c_1 = 0;

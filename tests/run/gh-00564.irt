@@ -1,6 +1,7 @@
 --TEST--
 x86: passing a value and its TRUNC to the same call loses the upper bits
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(uint32_t, uint32_t, uint16_t): uint32_t
 {
         l_1 = START(l_2);

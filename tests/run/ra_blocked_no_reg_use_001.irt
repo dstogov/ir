@@ -1,6 +1,7 @@
 --TEST--
 LSRA: a blocking interval without uses that need a register must be spilled, not skipped
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

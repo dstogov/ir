@@ -1,6 +1,7 @@
 --TEST--
 Signed DIV by INT64_MIN
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func div_min(int64_t): int64_t
 {
 	int64_t c = -9223372036854775808;

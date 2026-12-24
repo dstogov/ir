@@ -1,6 +1,7 @@
 --TEST--
 Vector FP2FP, FP2INT and INT2FP with a spilled source or result
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func nop(): int32_t
 {
 	int32_t c_0 = 0;

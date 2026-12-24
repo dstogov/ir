@@ -1,6 +1,7 @@
 --TEST--
 RA: Incorect regiser assignment for temporary register of fused instruction
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int64_t, int64_t, int64_t): int64_t
 {
         int64_t c = 0x123456789;

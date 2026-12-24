@@ -1,6 +1,7 @@
 --TEST--
 32-bit x86 -O0: the de-SSA temporary register must not hold a PHI input
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

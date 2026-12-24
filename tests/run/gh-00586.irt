@@ -1,6 +1,7 @@
 --TEST--
 x86: IF(AND(x, -1)) tests only the low 32 bits at -O0
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint64_t): int32_t
 {
         uint64_t m = 18446744073709551615;

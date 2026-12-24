@@ -1,6 +1,7 @@
 --TEST--
 Aarch64: Missing rigister constraint for SEXT/ZEXT leads to incorrect register allocation
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(uint64_t, int32_t, uint32_t, int64_t, uint8_t, int16_t, uint64_t): uint64_t
 {
         uint64_t k3 = 3;

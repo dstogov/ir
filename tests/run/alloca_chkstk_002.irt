@@ -1,6 +1,7 @@
 --TEST--
 A variable-size ALLOCA probes the new stack pages and keeps the values live across the probe
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func var_alloca(uintptr_t, int32_t): int32_t
 {
 	int32_t c_1 = 1;

@@ -1,6 +1,7 @@
 --TEST--
 SCCP: narrowing an instruction that uses the same value twice leaves a stale use
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint32_t): uint32_t
 {
         l_1 = START(l_2);

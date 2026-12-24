@@ -1,6 +1,7 @@
 --TEST--
 64-bit call result moved out of EAX:EDX into another register pair
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

@@ -5,6 +5,7 @@ x86*
 --ARGS--
 -O1 -mavx --run
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func nop(): void
 {
 	l_1 = START(l_2);

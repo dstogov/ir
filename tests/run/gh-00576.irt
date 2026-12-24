@@ -1,6 +1,7 @@
 --TEST--
 x86: ZEXT of a TRUNC keeps the upper bits with -O0
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func h(): void
 {
         l_1 = START(l_2);

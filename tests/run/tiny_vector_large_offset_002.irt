@@ -1,6 +1,7 @@
 --TEST--
 AArch64 2-byte vector stores preserve a large frame offset
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func main(): int32_t
 {
 	uintptr_t n = 8208;

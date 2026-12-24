@@ -1,6 +1,7 @@
 --TEST--
 002: CALL with a spilled value passed twice through the stack
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func h8(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t): uint64_t
 {
 	uint64_t c_3 = 3;

@@ -1,6 +1,7 @@
 --TEST--
 A large constant ALLOCA keeps the values live across its stack probe
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func entry_block(int32_t): int32_t
 {
 	uintptr_t c_size = 40000;

@@ -1,6 +1,7 @@
 --TEST--
 TAILCALL to a __fastcall function with stack arguments restores callee-saved registers
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func h(uintptr_t, uintptr_t, uintptr_t, uintptr_t): uintptr_t __fastcall
 {
 	uintptr_t c_10 = 10;

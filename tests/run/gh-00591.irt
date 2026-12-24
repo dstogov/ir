@@ -3,6 +3,7 @@ EQ(SUB(a, b), 0) is folded to EQ of different types
 --TARGET--
 *64-*
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uintptr_t, int64_t): bool
 {
         uintptr_t c0 = 0;

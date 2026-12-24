@@ -1,6 +1,7 @@
 --TEST--
 x86: COND(LE(a, b), a, b) returns the wrong negative zero
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(double, double): uint64_t
 {
         l_1 = START(l_2);

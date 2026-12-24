@@ -1,6 +1,7 @@
 --TEST--
 Fused memory shift: address setup must not overwrite the shift count
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func nop(): int32_t
 {
 	int32_t c_0 = 0;

@@ -3,6 +3,7 @@ DESSA 004: integer move in the FP temporary's blade must not clobber tmp_reg
 --TARGET--
 *64-*
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

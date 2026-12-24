@@ -1,6 +1,7 @@
 --TEST--
 x86: SWITCH on uint64_t mishandles cases in [2^31, 2^32)
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint64_t): int32_t
 {
         uint64_t c0 = 0;

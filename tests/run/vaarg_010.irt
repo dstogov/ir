@@ -1,6 +1,7 @@
 --TEST--
 VA_ARG 010: an unused pointer VA_ARG still advances the va_list
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t, ...): uintptr_t
 {
 	int32_t c_1 = 32;

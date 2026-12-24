@@ -1,6 +1,7 @@
 --TEST--
 GH-560 002: scheduler puts a compare between ADD_OV and OVERFLOW
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func ov_eq(int32_t, int32_t, uintptr_t): int32_t
 {
         int32_t c_0 = 0;

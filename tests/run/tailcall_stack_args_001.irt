@@ -1,6 +1,7 @@
 --TEST--
 TAILCALL with stack arguments aligns the stack for the call it falls back to
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func h(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t): uintptr_t
 {
 	uintptr_t c_15 = 15;

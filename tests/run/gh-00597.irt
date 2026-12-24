@@ -3,6 +3,7 @@ Load forwarding ignores that VA_ARG modifies the va_list
 --TARGET--
 x86*
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint32_t, ...): int32_t
 {
         uintptr_t sz = 32;

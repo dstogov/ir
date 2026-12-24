@@ -1,6 +1,7 @@
 --TEST--
 DESSA 010: copies of a double and a 64-bit integer on the same edge must not form one cycle through a shared stack slot
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

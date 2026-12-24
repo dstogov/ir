@@ -1,6 +1,7 @@
 --TEST--
 x86: a constant shift count that doesn't fit in 32 bits fails an assertion
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint64_t): uint64_t
 {
         uint64_t c = 4294967300;

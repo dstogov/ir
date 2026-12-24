@@ -1,6 +1,7 @@
 --TEST--
 Fast RA: taking a DESSA temporary register must not clear an operand of the next instruction
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

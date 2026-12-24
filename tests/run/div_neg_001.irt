@@ -1,6 +1,7 @@
 --TEST--
 DIV(NEG(x), c) with x = INT32_MIN
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func div_neg_c(int32_t): int32_t
 {
 	int32_t c = 10;

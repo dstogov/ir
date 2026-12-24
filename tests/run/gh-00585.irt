@@ -1,6 +1,7 @@
 --TEST--
 x86: ABS of a constant reads an unset register at -O0
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int64_t): int64_t
 {
         int64_t c = 5;

@@ -1,6 +1,7 @@
 --TEST--
 GH-560 003: GCM sinks OVERFLOW into another block, after a compare
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint8_t, uint8_t): int32_t
 {
         uint8_t c255 = 255;

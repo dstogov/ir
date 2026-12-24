@@ -1,6 +1,7 @@
 --TEST--
 Volatile accesses stop load forwarding and dead store elimination
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func load_fwd(uintptr_t): int32_t
 {
 	int32_t c_1 = 11;

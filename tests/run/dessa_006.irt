@@ -1,6 +1,7 @@
 --TEST--
 DESSA 006: a 64-bit copy split into halves must not overwrite a double that is still to be read
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

@@ -1,6 +1,7 @@
 --TEST--
 AArch64: an indirect TAILCALL target must survive a large-frame epilogue
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func target(int32_t): int32_t
 {
 	int32_t c_1000 = 1000;

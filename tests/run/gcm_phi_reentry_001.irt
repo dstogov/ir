@@ -1,6 +1,7 @@
 --TEST--
 GCM: a value computed in a loop from a PHI and reached before the PHI is scheduled once
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint32_t, uint32_t): uint32_t
 {
 	uint32_t c_0 = 0;

@@ -1,6 +1,7 @@
 --TEST--
 Callee-saved FP registers are restored from a large frame
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func helper(double): double
 {
 	double c_1 = 0.5;

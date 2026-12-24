@@ -1,6 +1,7 @@
 --TEST--
 x86: jump-table SWITCH on uint32_t uses the upper half of the register
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint64_t): int32_t
 {
         uint32_t c0 = 0;

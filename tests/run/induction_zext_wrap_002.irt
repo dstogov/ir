@@ -3,6 +3,7 @@ Induction variable used through ZEXT is not widened: a signed variable with ADD 
 --ARGS--
 -O2 --run
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t): uint64_t
 {
 	int32_t c_0 = 0;

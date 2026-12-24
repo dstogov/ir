@@ -1,6 +1,7 @@
 --TEST--
 16-bit MUL by a constant below -128
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func mul(int16_t): int32_t
 {
 	int16_t c = -200;

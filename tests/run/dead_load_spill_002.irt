@@ -1,6 +1,7 @@
 --TEST--
 A spill load attached to a dead LOAD must not be lost (linear scan)
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func nop(): int32_t
 {
 	int32_t c_0 = 0;

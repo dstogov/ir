@@ -1,6 +1,7 @@
 --TEST--
 SCCP: SEXT of a constant into a wider unsigned type is not canonical
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint32_t): uint32_t
 {
         uint32_t c_4 = 7;

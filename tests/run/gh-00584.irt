@@ -1,6 +1,7 @@
 --TEST--
 EXITCALL with an unused result crashes the compiler
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(): void
 {
         uintptr_t c_1 = func *0x1234(uintptr_t): int32_t;

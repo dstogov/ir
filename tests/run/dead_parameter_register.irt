@@ -1,6 +1,7 @@
 --TEST--
 Skipped-only register parameter must not require a pre-existing interval
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uintptr_t,uintptr_t,uintptr_t,uintptr_t,uintptr_t,uintptr_t,uintptr_t,uintptr_t,uintptr_t): int32_t
 {
     int32_t answer = 23;

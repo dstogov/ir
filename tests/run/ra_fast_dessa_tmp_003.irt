@@ -1,6 +1,7 @@
 --TEST--
 Fast RA: evicting an FP register for a DESSA temporary must not clear a 64-bit PHI input in a register pair
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

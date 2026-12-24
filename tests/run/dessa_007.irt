@@ -1,6 +1,7 @@
 --TEST--
 DESSA 007: a PHI in half of a freed 8-byte spill slot must not overwrite a value that is still to be read
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func g(double, uint64_t): double
 {
 	uint64_t c_1 = 65535;

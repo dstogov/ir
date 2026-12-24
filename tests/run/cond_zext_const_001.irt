@@ -1,6 +1,7 @@
 --TEST--
 SCCP: extending the constants of a COND may grow the constant table
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(bool): uint64_t
 {
 	uint32_t c_a = 2147483700;

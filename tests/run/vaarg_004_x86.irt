@@ -4,6 +4,7 @@ VA_ARG 004: va_arg() expanded on x86
 x86
 --CODE--
 extern func printf(uintptr_t, ...): int32_t;
+extern func printf(uintptr_t, ...): int32_t;
 func sum(int32_t, ...): int32_t
 {
 	uintptr_t c_1 = 0;
