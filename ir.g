@@ -1232,16 +1232,24 @@ int ir_load(ir_loader *loader, FILE *f) {
 	int ret;
 
 	pos = ftell(f);
-	fseek(f, 0, SEEK_END);
-	end = ftell(f);
-	fseek(f, pos, SEEK_SET);
+	if (pos < 0
+	 || fseek(f, 0, SEEK_END) != 0
+	 || (end = ftell(f)) < 0
+	 || end < pos
+	 || fseek(f, pos, SEEK_SET) != 0) {
+		fprintf(stderr, "ERROR: Cannot load IR file. Failed to determine file size.\n");
+		return 0;
+	}
 	yy_buf = ir_mem_malloc(end - pos + 1);
 	if (!yy_buf) {
 		fprintf(stderr, "ERROR: Cannot load IR file. Insufficient memory.\n");
 		return 0;
 	}
 	yy_end = yy_buf + (end - pos);
-	fread((void*)yy_buf, (end - pos), 1, f);
+	if ((end - pos) > 0 && fread((void*)yy_buf, (end - pos), 1, f) != 1) {
+		ir_mem_free((void*)yy_buf);
+		return 0;
+	}
 	*(unsigned char*)yy_end = 0;
 
 	if (setjmp(yy_jmp_buf) == 0) {
