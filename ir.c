@@ -3250,7 +3250,7 @@ ir_ref _ir_PHI_LIST(ir_ctx *ctx, ir_ref list)
 		for (i = 0; i < merge->inputs_count; i++) {
 			end = &ctx->ir_base[ops[i + 1]];
 			ir_set_op(ctx, phi, i + 2, end->op3);
-			end->op3 = IR_END;
+			end->op3 = IR_UNUSED;
 		}
 	}
 	return phi;
