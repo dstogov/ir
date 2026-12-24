@@ -6,8 +6,8 @@ x86*
 func test(uint32_t, ...): int32_t
 {
 	uintptr_t sz = 32;
-	uint64_t marker = 1311768467294899695;
-	uint64_t z = 0;
+	uintptr_t marker = 0x1234ABCD;
+	uintptr_t z = 0;
 	l_1 = START(l_9);
 	uint32_t n = PARAM(l_1, "n", 1);
 	uintptr_t ap, l_2 = ALLOCA(l_1, sz);
@@ -16,7 +16,7 @@ func test(uint32_t, ...): int32_t
 	l_s1 = STORE(l_3, ap, marker);
 	l_c = VA_COPY(l_s1, cp, ap);
 	l_s2 = STORE(l_c, ap, z);
-	uint64_t copied, l_4 = LOAD(l_s2, cp);
+	uintptr_t copied, l_4 = LOAD(l_s2, cp);
 	l_7 = VA_END(l_4, ap);
 	l_8 = VA_END(l_7, cp);
 	bool e = EQ(copied, marker);
