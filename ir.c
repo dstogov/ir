@@ -2420,7 +2420,7 @@ static ir_alias ir_check_aliasing_mem(const ir_ctx *ctx, ir_ref addr, ir_type ty
 	if (mem_insn->op != IR_ALLOCA
 	 || !IR_IS_CONST_REF(mem_insn->op2)
 	 || !IR_IS_TYPE_INT(ctx->ir_base[mem_insn->op2].type)
-	 || IR_IS_SYM_CONST(ctx->ir_base[mem_insn->op2].type)) {
+	 || IR_IS_SYM_CONST(ctx->ir_base[mem_insn->op2].op)) {
 		return IR_MAY_ALIAS;
 	}
 
