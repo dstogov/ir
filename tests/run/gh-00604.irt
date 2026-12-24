@@ -1,0 +1,25 @@
+--TEST--
+x86: a constant shift count that doesn't fit in 32 bits fails an assertion
+--CODE--
+func test(uint64_t): uint64_t
+{
+        uint64_t c = 4294967300;
+        l_1 = START(l_2);
+        uint64_t x = PARAM(l_1, "x", 1);
+        uint64_t r = SHL(x, c);
+        l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uint64_t): uint64_t;
+        int32_t zero = 0;
+        uint64_t a = 1;
+        l_1 = START(l_4);
+        uint64_t r, l_2 = CALL/1(l_1, f, a);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+10
