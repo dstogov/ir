@@ -1,0 +1,47 @@
+--TEST--
+x86: jump-table SWITCH on int32_t sign-extends its operand in place
+--CODE--
+func test(int32_t): uint64_t
+{
+        int32_t c0 = 0;
+        int32_t c1 = 1;
+        int32_t c2 = 2;
+        int32_t c3 = 3;
+        uint64_t k0 = 0;
+        uint64_t k1 = 256;
+        uint64_t k2 = 512;
+        uint64_t k3 = 4096;
+        l_1 = START(l_ret);
+        int32_t x = PARAM(l_1, "x", 1);
+        int32_t v = ADD(x, c1);
+        l_2 = SWITCH(l_1, v);
+        l_3 = CASE_VAL(l_2, c0);
+        l_4 = END(l_3);
+        l_5 = CASE_VAL(l_2, c1);
+        l_6 = END(l_5);
+        l_7 = CASE_VAL(l_2, c2);
+        l_8 = END(l_7);
+        l_9 = CASE_VAL(l_2, c3);
+        l_10 = END(l_9);
+        l_11 = CASE_DEFAULT(l_2);
+        l_12 = END(l_11);
+        l_13 = MERGE/5(l_4, l_6, l_8, l_10, l_12);
+        uint64_t p = PHI/5(l_13, k3, k1, k2, k3, k0);
+        uint64_t z = ZEXT(v);
+        uint64_t r = ADD(z, p);
+        l_ret = RETURN(l_13, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t): uint64_t;
+        int32_t zero = 0;
+        int32_t a = -2;
+        l_1 = START(l_4);
+        uint64_t r, l_2 = CALL/1(l_1, f, a);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+ffffffff

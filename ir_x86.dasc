@@ -2215,6 +2215,12 @@ op2_const:
 			/* we need a temporary regeset in case MIN CASE value is not zero or some CASE VAL can't fit into 32-bit */
 			constraints->tmp_regs[n] = IR_TMP_REG(3, IR_ADDR, IR_LOAD_SUB_REF, IR_DEF_SUB_REF);
 			n++;
+			IR_ASSERT(IR_IS_TYPE_INT(ctx->ir_base[insn->op2].type));
+			if (ir_type_size[ctx->ir_base[insn->op2].type] < sizeof(void*)) {
+				/* we need a temporary regeset to keep the ZEXT/SEXT value of argument */
+				constraints->tmp_regs[n] = IR_TMP_REG(1, IR_ADDR, IR_USE_SUB_REF, IR_DEF_SUB_REF);
+				n++;
+			}
 			break;
 		case IR_ARGVAL:
 			flags = IR_OP1_SHOULD_BE_IN_REG;
@@ -13542,6 +13548,7 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 	ir_val min, max;
 	ir_reg op2_reg = ctx->regs[def][2];
 	ir_reg tmp_reg = ctx->regs[def][3];
+	ir_reg ext_reg = ctx->regs[def][1];
 	bool has_case_range = 0;
 #if IR_X86_I64
 	ir_reg op2_reg_hi = IR_REG_NONE;
@@ -13643,36 +13650,44 @@ static void ir_emit_switch(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn)
 			default:
 				IR_ASSERT(0 && "Unsupported type size");
 			case 1:
+				IR_ASSERT(ext_reg != IR_REG_NONE);
 				if (IR_IS_TYPE_SIGNED(type)) {
-					|	movsx Ra(op2_reg), Rb(op2_reg)
+					|	movsx Ra(ext_reg), Rb(op2_reg)
 				} else {
-					|	movzx Ra(op2_reg), Rb(op2_reg)
+					|	movzx Ra(ext_reg), Rb(op2_reg)
 				}
+				op2_reg = ext_reg;
 				break;
 			case 2:
+				IR_ASSERT(ext_reg != IR_REG_NONE);
 				if (IR_IS_TYPE_SIGNED(type)) {
-					|	movsx Ra(op2_reg), Rw(op2_reg)
+					|	movsx Ra(ext_reg), Rw(op2_reg)
 				} else {
-					|	movzx Ra(op2_reg), Rw(op2_reg)
+					|	movzx Ra(ext_reg), Rw(op2_reg)
 				}
+				op2_reg = ext_reg;
 				break;
 			case 4:
 |.if X64
-				if (IR_IS_TYPE_SIGNED(type)) {
-					if (op2_reg == IR_REG_RAX) {
+||				IR_ASSERT(ext_reg != IR_REG_NONE);
+||				if (IR_IS_TYPE_SIGNED(type)) {
+||					if (op2_reg == IR_REG_RAX && ext_reg == IR_REG_RAX) {
 						|	cdqe
-					} else {
-						|	movsxd Ra(op2_reg), Rd(op2_reg)
-					}
-				} else if (!IR_REG_SPILLED(ctx->regs[def][2]) &&
-						(ctx->ir_base[insn->op2].op == IR_TRUNC ||
-							ctx->ir_base[insn->op2].op == IR_BITCAST ||
-							ctx->ir_base[insn->op2].op == IR_COPY_INT) &&
-						!ir_result_is_zero_extended(ctx, op2_reg, insn->op2)) {
-					/* Explicit zero extnsion need in very rare case. */
+||					} else {
+						|	movsxd Ra(ext_reg), Rd(op2_reg)
+||					}
+||				} else if (ext_reg != op2_reg) {
+					|	mov Rd(ext_reg), Rd(op2_reg)
+||				} else if (!IR_REG_SPILLED(ctx->regs[def][2]) &&
+||						(ctx->ir_base[insn->op2].op == IR_TRUNC ||
+||							ctx->ir_base[insn->op2].op == IR_BITCAST ||
+||							ctx->ir_base[insn->op2].op == IR_COPY_INT) &&
+||						!ir_result_is_zero_extended(ctx, op2_reg, insn->op2)) {
+||					/* Explicit zero extnsion need in very rare case. */
 					|	mov Rd(op2_reg), Rd(op2_reg)
-				}
-				break;
+||				}
+||				op2_reg = ext_reg;
+||				break;
 ||			case 8:
 |.endif
 				break;
