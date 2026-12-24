@@ -1,5 +1,7 @@
 --TEST--
 Folding a no-op MUL/AND/OR/XOR changes the operand type
+--TARGET--
+*64-*
 --CODE--
 func test(uintptr_t): double
 {
