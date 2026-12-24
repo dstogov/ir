@@ -14,9 +14,9 @@ x86
 --EXPECT--
 int32_t test(void)
 {
-	uintptr_t d_1;
+	ptr_t d_1;
 	int32_t d_2;
-	d_1 = (uintptr_t)((int32_t (__fastcall *)(int32_t))0x1234);
+	d_1 = (ptr_t)((int32_t (__fastcall *)(int32_t))((ptr_t)0x1234));
 	d_2 = ((int32_t (__fastcall *)(int32_t))d_1)(7);
 	return d_2;
 }
