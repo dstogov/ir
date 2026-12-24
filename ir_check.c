@@ -1316,7 +1316,11 @@ bool ir_check(const ir_ctx *ctx)
 									break;
 								}
 							}
-							if (count == 0 && (insn->op == IR_END || insn->op == IR_LOOP_END)) {
+							if (count == 0
+							 && (insn->op == IR_END || insn->op == IR_LOOP_END)
+							 && (!ctx->cfg_map
+							  || !ctx->cfg_map[i]
+							  || (ctx->cfg_blocks[!ctx->cfg_map[i]].flags & IR_BB_UNREACHABLE))) {
 								/* Dead block */
 								break;
 							}
