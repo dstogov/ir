@@ -2615,19 +2615,30 @@ static void yy_error_const_type(const char *kind, ir_type t) {
 
 int ir_load(ir_loader *loader, FILE *f) {
 	long pos, end;
+	size_t size;
 	int ret;
 
 	pos = ftell(f);
-	fseek(f, 0, SEEK_END);
-	end = ftell(f);
-	fseek(f, pos, SEEK_SET);
-	yy_buf = ir_mem_malloc(end - pos + 1);
+	if (pos < 0
+	 || fseek(f, 0, SEEK_END) != 0
+	 || (end = ftell(f)) < 0
+	 || end < pos
+	 || fseek(f, pos, SEEK_SET) != 0) {
+		fprintf(stderr, "ERROR: Cannot load IR file. Failed to determine file size.\n");
+		return 0;
+	}
+	size = (size_t)(end - pos);
+	yy_buf = ir_mem_malloc(size + 1);
 	if (!yy_buf) {
 		fprintf(stderr, "ERROR: Cannot load IR file. Insufficient memory.\n");
 		return 0;
 	}
-	yy_end = yy_buf + (end - pos);
-	fread((void*)yy_buf, (end - pos), 1, f);
+	yy_end = yy_buf + size;
+	if (size > 0 && fread((void*)yy_buf, size, 1, f) != 1) {
+		fprintf(stderr, "ERROR: Cannot load IR file. Failed to read file.\n");
+		ir_mem_free((void*)yy_buf);
+		return 0;
+	}
 	*(unsigned char*)yy_end = 0;
 
 	if (setjmp(yy_jmp_buf) == 0) {
