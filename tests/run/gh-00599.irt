@@ -1,0 +1,34 @@
+--TEST--
+x86: a value used after MIN(x, x) or MAX(x, x) is read from an unloaded register at -O0
+--CODE--
+func test(int32_t, int32_t): int32_t
+{
+        l_1 = START(l_6);
+        int32_t x = PARAM(l_1, "x", 1);
+        int32_t y = PARAM(l_1, "y", 2);
+        int32_t v = ADD(x, y);
+        int32_t u = SUB(x, y);
+        l_2 = END(l_1);
+        l_3 = BEGIN(l_2);
+        int32_t c = 3;
+        int32_t m = MIN(v, v);
+        int32_t k = MUL(v, c);
+        int32_t s = ADD(k, m);
+        int32_t r = ADD(s, u);
+        l_6 = RETURN(l_3, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t, int32_t): int32_t;
+        int32_t zero = 0;
+        int32_t a = 40;
+        int32_t b = 2;
+        l_1 = START(l_4);
+        int32_t r, l_2 = CALL/2(l_1, f, a, b);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+206
