@@ -2491,9 +2491,7 @@ IR_FOLD(SUB_OV(_, C_ADDR))
 			IR_FOLD_NEXT;
 		}
 		if (op1_insn->type != IR_OPT_TYPE(opt)) {
-			opt = IR_BITCAST | (opt & IR_OPT_TYPE_MASK);
-			op2 = IR_UNUSED;
-			IR_FOLD_RESTART;
+			IR_FOLD_DO_NAMED(bitcast_op1);
 		}
 		IR_FOLD_COPY(op1);
 	}
@@ -2514,14 +2512,26 @@ IR_FOLD(ADD(C_ADDR, _))
 	if (op1_insn->val.u64 == 0) {
 		/* 0 + a => a */
 		if (op2_insn->type != IR_OPT_TYPE(opt)) {
-			opt = IR_BITCAST | (opt & IR_OPT_TYPE_MASK);
-			op1 = op2;
-			op2 = IR_UNUSED;
-			IR_FOLD_RESTART;
+			IR_FOLD_DO_NAMED(bitcast_op2);
 		}
 		IR_FOLD_COPY(op2);
 	}
 	IR_FOLD_NEXT;
+}
+
+IR_FOLD_NAMED(bitcast_op1)
+{
+	opt = IR_BITCAST | (opt & IR_OPT_TYPE_MASK);
+	op2 = IR_UNUSED;
+	IR_FOLD_RESTART;
+}
+
+IR_FOLD_NAMED(bitcast_op2)
+{
+	opt = IR_BITCAST | (opt & IR_OPT_TYPE_MASK);
+	op1 = op2;
+	op2 = IR_UNUSED;
+	IR_FOLD_RESTART;
 }
 
 IR_FOLD(SUB(C_I8, _))
@@ -2804,8 +2814,10 @@ IR_FOLD(MUL(_, C_ADDR))
 {
 	if (op2_insn->val.u64 == 0) {
 		/* a * 0 => 0 */
+		IR_ASSERT(IR_OPT_TYPE(opt) == op2_insn->type);
 		IR_FOLD_COPY(op2);
 	} else if (op2_insn->val.u64 == 1) {
+		IR_ASSERT(IR_OPT_TYPE(opt) == op1_insn->type);
 		IR_FOLD_COPY(op1);
 	}
 	IR_FOLD_NEXT;
@@ -2818,9 +2830,15 @@ IR_FOLD(MUL(_, C_I64))
 {
 	if (op2_insn->val.i64 == 0) {
 		/* a * 0 => 0 */
+		if (op2_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op2);
+		}
 		IR_FOLD_COPY(op2);
 	} else if (op2_insn->val.i64 == 1) {
 		/* a * 1 => a */
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	} else if (op2_insn->val.i64 == -1 && op1_insn->type == IR_OPT_TYPE(opt)) {
 		/* a * -1 => -a */
@@ -2875,6 +2893,9 @@ IR_FOLD(DIV(_, C_U32))
 IR_FOLD(DIV(_, C_U64))
 {
 	if (op2_insn->val.u64 == 1) {
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	} else if (IR_IS_POWER_OF_TWO(op2_insn->val.u64)) {
 		/* a / C => a >> log2(C) ; C is power of 2 */
@@ -2893,6 +2914,9 @@ IR_FOLD(DIV(_, C_I64))
 {
 	if (op2_insn->val.i64 == 1) {
 		/* a / 1 => a */
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	} else if (op2_insn->val.i64 == -1) {
 		/* a / -1 => -a */
@@ -3016,8 +3040,14 @@ IR_FOLD(AND(_, C_I32))
 {
 	if (op2_insn->val.i32 == 0) {
 		/* a & 0 => 0 */
+		if (op2_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op2);
+		}
 		IR_FOLD_COPY(op2);
 	} else if (op2_insn->val.i32 == -1) {
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	}
 	IR_FOLD_NEXT;
@@ -3028,8 +3058,14 @@ IR_FOLD(AND(_, C_I64))
 {
 	if (op2_insn->val.i64 == 0) {
 		/* a & 0 => 0 */
+		if (op2_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op2);
+		}
 		IR_FOLD_COPY(op2);
 	} else if (op2_insn->val.i64 == -1) {
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	}
 	IR_FOLD_NEXT;
@@ -3070,8 +3106,14 @@ IR_FOLD(OR(_, C_I32))
 {
 	if (op2_insn->val.i32 == -1) {
 		/* a | 1 => 1 */
+		if (op2_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op2);
+		}
 		IR_FOLD_COPY(op2);
 	} else if (op2_insn->val.i32 == -0) {
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	}
 	IR_FOLD_NEXT;
@@ -3082,8 +3124,14 @@ IR_FOLD(OR(_, C_I64))
 {
 	if (op2_insn->val.i64 == -1) {
 		/* a | 1 => 1 */
+		if (op2_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op2);
+		}
 		IR_FOLD_COPY(op2);
 	} else if (op2_insn->val.i64 == 0) {
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	}
 	IR_FOLD_NEXT;
@@ -3138,6 +3186,9 @@ IR_FOLD(XOR(_, C_I32))
 {
 	if (op2_insn->val.i32 == 0) {
 		/* a ^ 0 => a */
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	} else if (op2_insn->val.i32 == -1 && op1_insn->type == IR_OPT_TYPE(opt)) {
 		/* a ^ 1 => ~a */
@@ -3153,6 +3204,9 @@ IR_FOLD(XOR(_, C_I64))
 {
 	if (op2_insn->val.i64 == 0) {
 		/* a ^ 0 => a */
+		if (op1_insn->type != IR_OPT_TYPE(opt)) {
+			IR_FOLD_DO_NAMED(bitcast_op1);
+		}
 		IR_FOLD_COPY(op1);
 	} else if (op2_insn->val.i64 == -1 && op1_insn->type == IR_OPT_TYPE(opt)) {
 		/* a ^ 1 => ~a */

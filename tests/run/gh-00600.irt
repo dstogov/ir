@@ -1,0 +1,26 @@
+--TEST--
+Folding a no-op MUL/AND/OR/XOR changes the operand type
+--CODE--
+func test(uintptr_t): double
+{
+        int64_t c = 1;
+        l_1 = START(l_2);
+        uintptr_t x = PARAM(l_1, "x", 1);
+        int64_t m = MUL(x, c);
+        double r = INT2FP(m);
+        l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%.0f\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t): double;
+        int32_t zero = 0;
+        uintptr_t v = 0xffffffffffffffff;
+        l_1 = START(l_4);
+        double r, l_2 = CALL/1(l_1, f, v);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+-1
