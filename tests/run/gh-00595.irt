@@ -1,0 +1,68 @@
+--TEST--
+GCM: a cloned ADD/SUB/MUL_OV is separated from its OVERFLOW
+--CODE--
+func test(int32_t, int32_t, uintptr_t, bool, bool): int32_t
+{
+        int32_t c0 = 0;
+        int32_t c1 = 1;
+        int32_t c3 = 3;
+        l_1 = START(l_ret);
+        int32_t x = PARAM(l_1, "x", 1);
+        int32_t y = PARAM(l_1, "y", 2);
+        uintptr_t p = PARAM(l_1, "p", 3);
+        bool s = PARAM(l_1, "s", 4);
+        bool t = PARAM(l_1, "t", 5);
+        int32_t a = ADD_OV(x, y);
+        bool o = OVERFLOW(a);
+        int32_t z = ZEXT(o);
+        l_2 = IF(l_1, s);
+        l_3 = IF_TRUE(l_2);
+        l_4 = IF(l_3, t);
+        l_5 = IF_TRUE(l_4);
+        l_6 = STORE(l_5, p, a);
+        l_7 = END(l_6);
+        l_8 = IF_FALSE(l_4);
+        l_9 = STORE(l_8, p, z);
+        l_10 = END(l_9);
+        l_11 = MERGE(l_7, l_10);
+        l_12 = END(l_11);
+        l_13 = IF_FALSE(l_2);
+        l_20 = END(l_13);
+        l_21 = LOOP_BEGIN(l_20, l_26);
+        int32_t i = PHI(l_21, c0, i2);
+        l_22 = STORE(l_21, p, i);
+        int32_t i2 = ADD(i, c1);
+        bool b = LT(i2, c3);
+        l_24 = IF(l_22, b);
+        l_25 = IF_TRUE(l_24);
+        l_26 = LOOP_END(l_25);
+        l_27 = IF_FALSE(l_24);
+        l_14 = END(l_27);
+        l_15 = MERGE(l_12, l_14);
+        int32_t r = XOR(a, c1);
+        l_ret = RETURN(l_15, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d %d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t, int32_t, uintptr_t, bool, bool): int32_t;
+        uintptr_t sz = 16;
+        int32_t zero = 0;
+        int32_t one = 1;
+        int32_t mx = 2147483647;
+        bool yes = 1;
+        bool no = 0;
+        l_1 = START(l_ret);
+        uintptr_t p, l_2 = ALLOCA(l_1, sz);
+        int32_t r1, l_3 = CALL/5(l_2, f, mx, one, p, yes, no);
+        int32_t v1, l_4 = LOAD(l_3, p);
+        int32_t q1, l_5 = CALL/3(l_4, pf, fmt, r1, v1);
+        int32_t r2, l_6 = CALL/5(l_5, f, one, one, p, yes, no);
+        int32_t v2, l_7 = LOAD(l_6, p);
+        int32_t q2, l_8 = CALL/3(l_7, pf, fmt, r2, v2);
+        l_ret = RETURN(l_8, zero);
+}
+--EXPECT--
+-2147483647 1
+3 0
