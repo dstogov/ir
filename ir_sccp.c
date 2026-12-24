@@ -2025,6 +2025,10 @@ static ir_ref ir_ext_const(ir_ctx *ctx, const ir_insn *val_insn, ir_op op, ir_ty
 			}
 			break;
 	}
+	if (op == IR_SEXT && ir_type_size[type] < 8 && !IR_IS_TYPE_SIGNED(type)) {
+		uint32_t shift = (8 - ir_type_size[type]) * 8;
+		new_val.u64 = (new_val.u64 << shift) >> shift;
+	}
 	return ir_const(ctx, new_val, type);
 }
 

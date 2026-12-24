@@ -1,0 +1,32 @@
+--TEST--
+SCCP: SEXT of a constant into a wider unsigned type is not canonical
+--CODE--
+func test(uint32_t): uint32_t
+{
+        uint32_t c_4 = 7;
+        uint32_t c_5 = 4294967289;
+        l_1 = START(l_25);
+        uint32_t d_5 = PARAM(l_1, "p3", 1);
+        bool d_15 = NE(d_5, c_5);
+        uint32_t d_16 = COND(d_15, c_5, c_4);
+        int16_t d_17 = TRUNC(d_16);
+        uint32_t d_18 = SEXT(d_17);
+        bool t = UGT(d_18, c_4);
+        uint32_t r = ZEXT(t);
+        uint32_t r2 = ADD(r, d_18);
+        l_25 = RETURN(l_1, r2);
+}
+func main(): int32_t
+{
+        uintptr_t f = func test(uint32_t): uint32_t;
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t fmt = "%u\n";
+        uint32_t a = 1;
+        int32_t zero = 0;
+        l_1 = START(l_4);
+        uint32_t r, l_2 = CALL/1(l_1, f, a);
+        int32_t z, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+4294967290
