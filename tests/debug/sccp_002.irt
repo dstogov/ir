@@ -49,12 +49,12 @@ SCCP 002
 }
 --EXPECT--
 test:
-	movslq %edi, %rdi
-	leaq -1(%rdi), %rax
+	movslq %edi, %rcx
+	leaq -1(%rcx), %rax
 	cmpq $2, %rax
 	ja .L5
 	leaq .L6(%rip), %rax
-	jmpq *-8(%rax, %rdi, 8)
+	jmpq *-8(%rax, %rcx, 8)
 .L1:
 	movl $1, %eax
 	jmp .L4
