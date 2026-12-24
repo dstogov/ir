@@ -1,5 +1,7 @@
 --TEST--
 Load forwarding ignores that VA_ARG modifies the va_list
+--TARGET--
+x86*
 --CODE--
 func test(uint32_t, ...): int32_t
 {
