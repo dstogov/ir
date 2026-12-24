@@ -2407,6 +2407,55 @@ static ir_alias ir_check_aliasing(const ir_ctx *ctx, ir_ref addr1, ir_ref addr2,
 	return IR_MAY_ALIAS;
 }
 
+static ir_alias ir_check_aliasing_mem(const ir_ctx *ctx, ir_ref addr, ir_type type, ir_ref mem)
+{
+	const ir_insn *insn, *mem_insn;
+	ir_ref base, index;
+	intptr_t offset;
+
+	/* this must be already check */
+	IR_ASSERT(addr != mem);
+
+	mem_insn = &ctx->ir_base[mem];
+	if (mem_insn->op != IR_ALLOCA
+	 || !IR_IS_CONST_REF(mem_insn->op2)
+	 || !IR_IS_TYPE_INT(ctx->ir_base[mem_insn->op2].type)
+	 || IR_IS_SYM_CONST(ctx->ir_base[mem_insn->op2].type)) {
+		return IR_MAY_ALIAS;
+	}
+
+	/* check if addresses overlap */
+	insn = ir_decompose_addr(ctx, addr, &base, &index, &offset);
+
+	if (base == mem) {
+		size_t size = ctx->ir_base[mem_insn->op2].val.u64;
+
+		if (index) {
+			return IR_MAY_ALIAS;
+		} else if (offset < 0) {
+			return (uintptr_t)-offset >= ir_get_type_size(type) ? IR_NO_ALIAS : IR_MUST_ALIAS;
+		} else {
+			return (uintptr_t)offset >= size ? IR_NO_ALIAS : IR_MUST_ALIAS;
+		}
+	}
+
+	/* check if addresses lay in different memory areas (e.g. local variables cannot alias with arguments) */
+	insn = ir_get_base_addr(ctx, insn);
+
+	if (insn == mem_insn) {
+		return IR_MAY_ALIAS;
+	}
+
+	if (insn->op == IR_ALLOCA
+	 || insn->op == IR_VADDR
+	 || insn->op == IR_SYM
+	 || insn->op == IR_PARAM) {
+		return IR_NO_ALIAS;
+	}
+
+	return IR_MAY_ALIAS;
+}
+
 static bool ir_var_has_vaddr(const ir_ctx *ctx, ir_ref var)
 {
 	ir_use_list *use_list = &ctx->use_lists[var];
@@ -2488,6 +2537,11 @@ IR_ALWAYS_INLINE ir_ref ir_find_aliasing_load_i(const ir_ctx *ctx, ir_ref ref, i
 				|| insn->op == IR_LOOP_BEGIN
 				|| (insn->op == IR_BEGIN && insn->op2)) {
 			return IR_UNUSED;
+		} else if (insn->op == IR_VA_ARG || insn->op == IR_VA_COPY) {
+			if (insn->op2 == addr
+			 || ir_check_aliasing_mem(ctx, addr, type, insn->op2) != IR_NO_ALIAS) {
+				return IR_UNUSED;
+			}
 		}
 		ref = insn->op1;
 	}
@@ -2668,6 +2722,11 @@ check_aliasing:
 			}
 		} else if (insn->op == IR_CALL) {
 			break;
+		} else if (insn->op == IR_VA_ARG || insn->op == IR_VA_COPY) {
+			if (insn->op2 == addr
+			 || ir_check_aliasing_mem(ctx, addr, type, insn->op2) != IR_NO_ALIAS) {
+				break;
+			}
 		}
 		next = ref;
 		ref = insn->op1;

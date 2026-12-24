@@ -3533,6 +3533,9 @@ static bool ir_match_has_mem_deps(ir_ctx *ctx, ir_ref ref, ir_ref root)
 				return 1;
 			} else if (insn->op == IR_CALL) {
 				return 1;
+			} else if (insn->op == IR_VA_ARG || insn->op == IR_VA_COPY) {
+				// TODO: check if LOAD and VA_ARG may alias
+				return 1;
 			}
 			pos = ctx->prev_ref[pos];
 		} while (ref != pos);
