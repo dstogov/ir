@@ -10,5 +10,5 @@
 --EXPECT--
 int32_t test(void)
 {
-	return ((int32_t (*)(void))0x1234)();
+	return ((int32_t (*)(void))((ptr_t)0x1234))();
 }

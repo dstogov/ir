@@ -12,6 +12,6 @@
 --EXPECT--
 void test(void)
 {
-	(uintptr_t)alloca(10);
+	alloca(10);
 	return;
 }

@@ -15,14 +15,7 @@ for t in $DIR/*.irt; do
 	$AWK 'found; /^--EXPECT--$/ {found=1}' $t > $DIR/tmp.c
 
 	$CC -fsyntax-only \
-		-Werror=implicit-function-declaration \
-		-Werror=int-conversion \
-		-include stdint.h \
-		-include stdbool.h \
-		-include stddef.h \
-		-include stdlib.h \
-		-include stdio.h \
-		-include math.h \
+		-include _ir_c.h \
 		$DIR/tmp.c
 
 	code=$?

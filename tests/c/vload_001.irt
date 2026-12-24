@@ -21,7 +21,7 @@ int32_t test(void)
 {
 	int32_t x;
 	int32_t d_1;
-	uintptr_t d_2;
+	ptr_t d_2;
 	int32_t d_3;
 	int32_t d_4;
 	x = 5;
