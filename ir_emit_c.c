@@ -273,6 +273,8 @@ static void ir_emit_c_const(ir_ctx *ctx, ir_insn *insn, FILE *f)
 	} else {
 		if (insn->op == IR_FUNC || insn->op == IR_SYM || insn->op == IR_LABEL) {
 			ir_emit_c_sym_name(ir_get_str(ctx, insn->val.name), f);
+		} else if (insn->op == IR_STR) {
+			ir_print_const(ctx, insn, f, true);
 		} else if (insn->type == IR_ADDR) {
 			fprintf(f, "((ptr_t)");
 			ir_print_const(ctx, insn, f, true);
