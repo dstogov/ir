@@ -1,7 +1,7 @@
 --TEST--
 ir_check: a reachable END without a successor is accepted
 --ARGS--
---dump-size
+--no-abort-on-error --verify-ir --dump-size
 --CODE--
 {
         l_1 = START(l_11);
@@ -19,6 +19,7 @@ ir_check: a reachable END without a successor is accepted
 --EXPECT--
 ir_base[5].op (END) must have 1 successor (0)
 ir_base[9].op (END) must have 1 successor (0)
-INTERNAL ERROR: IR check failed
+ERROR: IR check failed
+ERROR: function compilation failed at line 14
 
-termsig = 6
+exit code = 2
