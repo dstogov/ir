@@ -1,0 +1,30 @@
+--TEST--
+Folding with mixed ADDR and 64-bit operands produces invalid IR
+--TARGET--
+*64-*
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func test(int64_t): uint64_t
+{
+        uintptr_t c1 = 5;
+        l_1 = START(l_2);
+        int64_t x = PARAM(l_1, "x", 1);
+        uintptr_t a = ADD(x, c1);
+        uint64_t c2 = 2;
+        uint64_t r = SUB(a, c2);
+        l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%lld\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t, int32_t): int32_t;
+        int32_t zero = 0;
+        int64_t a = 0;
+        l_1 = START(l_4);
+        uint64_t r, l_2 = CALL/1(l_1, f, a);
+        l_3 = CALL/2(l_2, pf, fmt, r);
+        l_4 = RETURN(l_3, zero);
+}
+--EXPECT--
+3

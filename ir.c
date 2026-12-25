@@ -1143,6 +1143,22 @@ IR_ALWAYS_INLINE ir_ref _ir_fold_cast(ir_ctx *ctx, ir_ref ref, ir_type type)
 	}
 }
 
+IR_ALWAYS_INLINE bool ir_is_safe_folding(ir_ctx *ctx, uint32_t dst_opt, ir_type src_type)
+{
+	ir_type dst_type = IR_OPT_TYPE(dst_opt);
+
+	if (dst_type == src_type) {
+		return 1;
+	} else if (dst_type == IR_ADDR) {
+		IR_ASSERT(IR_IS_TYPE_INT(src_type));
+		return ir_type_size[src_type] == sizeof(void*);
+	} else if (src_type == IR_ADDR) {
+		IR_ASSERT(IR_IS_TYPE_INT(dst_type));
+		return ir_type_size[dst_type] == sizeof(void*);
+	}
+	return 0;
+}
+
 #define IR_FOLD(X)        IR_FOLD1(X, __LINE__)
 #define IR_FOLD1(X, Y)    IR_FOLD2(X, Y)
 #define IR_FOLD2(X, Y)    case IR_RULE_ ## Y:
