@@ -1,0 +1,17 @@
+--TEST--
+TLS_ADDR result must be uintptr_t
+--CODE--
+{
+	l_1 = START(l_5);
+	uintptr_t d_2, l_2 = TLS_ADDR(l_1, -1, 16);
+	double d_3, l_3 = TLS_ADDR(l_2, -1, 16);
+	int32_t d_4, l_4 = TLS_ADDR(l_3, -1, 16);
+	l_5 = RETURN(l_4);
+}
+--EXPECT--
+ir_base[3].type must be uintptr_t (instruction TLS_ADDR)
+ir_base[4].type must be uintptr_t (instruction TLS_ADDR)
+ERROR: IR check failed
+ERROR: function compilation failed at line 8
+
+exit code = 2

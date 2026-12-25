@@ -832,6 +832,9 @@ bool ir_check(const ir_ctx *ctx)
 				if (insn->type == IR_VOID) {
 					fprintf(stderr, "ir_base[%d].type must be set (instruction %s)\n", i, ir_op_name[insn->op]);
 					ok = 0;
+				} else if (insn->op == IR_TLS_ADDR && insn->type != IR_ADDR) {
+					fprintf(stderr, "ir_base[%d].type must be uintptr_t (instruction %s)\n", i, ir_op_name[insn->op]);
+					ok = 0;
 				}
 			} else if ((flags & IR_OP_FLAG_MEM_MASK) == IR_OP_FLAG_MEM_ALLOC) {
 				if (insn->type == IR_VOID) {
