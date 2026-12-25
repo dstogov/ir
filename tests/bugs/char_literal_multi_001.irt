@@ -8,6 +8,6 @@ func main(): int32_t
 	l_2 = RETURN(l_1, c);
 }
 --EXPECT--
-ERROR: multi-character character literal at line 3
+ERROR: multi-character <CHARACTER> literal at line 3
 
 exit code = 2

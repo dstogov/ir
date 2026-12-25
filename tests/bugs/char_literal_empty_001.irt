@@ -8,6 +8,6 @@ func main(): int32_t
 	l_2 = RETURN(l_1, c);
 }
 --EXPECT--
-ERROR: empty character literal at line 3
+ERROR: empty <CHARACTER> literal at line 3
 
 exit code = 2
