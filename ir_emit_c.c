@@ -607,6 +607,9 @@ static void ir_emit_sext(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 	IR_ASSERT(IR_IS_TYPE_INT(ctx->ir_base[insn->op1].type));
 	IR_ASSERT(ir_type_size[insn->type] > ir_type_size[ctx->ir_base[insn->op1].type]);
 	ir_emit_def_ref(ctx, f, def);
+	if (insn->type == IR_ADDR) {
+		fprintf(f, "(ptr_t)");
+	}
 	switch (ir_type_size[insn->type]) {
 		default:
 			IR_ASSERT(0);
@@ -649,6 +652,9 @@ static void ir_emit_zext(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 	IR_ASSERT(IR_IS_TYPE_INT(ctx->ir_base[insn->op1].type));
 	IR_ASSERT(ir_type_size[insn->type] > ir_type_size[ctx->ir_base[insn->op1].type]);
 	ir_emit_def_ref(ctx, f, def);
+	if (insn->type == IR_ADDR) {
+		fprintf(f, "(ptr_t)");
+	}
 	switch (ir_type_size[insn->type]) {
 		default:
 			IR_ASSERT(0);
@@ -748,14 +754,14 @@ static void ir_emit_bitcast(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, ";\n");
 		} else if (ctx->ir_base[insn->op1].type == IR_DOUBLE) {
-			fprintf(f, "\t{union {double d; uint64_t bits;} _u; _u.d = ");
+			fprintf(f, "\t{union {double d; %s bits;} _u; _u.d = ", insn->type == IR_ADDR ? "ptr_t" : "uint64_t");
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, "; ");
 			ir_emit_ref(ctx, f, def);
 			fprintf(f, " = _u.bits;}\n");
 		} else {
 			IR_ASSERT(ctx->ir_base[insn->op1].type == IR_FLOAT);
-			fprintf(f, "\t{union {float f; uint32_t bits;} _u; _u.f = ");
+			fprintf(f, "\t{union {float f; %s bits;} _u; _u.f = ", insn->type == IR_ADDR ? "ptr_t" : "uint32_t");
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, "; ");
 			ir_emit_ref(ctx, f, def);
@@ -765,14 +771,16 @@ static void ir_emit_bitcast(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		IR_ASSERT(IR_IS_TYPE_FP(insn->type));
 		IR_ASSERT(IR_IS_TYPE_INT(ctx->ir_base[insn->op1].type));
 		if (insn->type == IR_DOUBLE) {
-			fprintf(f, "\t{union {double d; uint64_t bits;} _u; _u.bits = ");
+			fprintf(f, "\t{union {double d; %s bits;} _u; _u.bits = ",
+				ctx->ir_base[insn->op1].type == IR_ADDR ? "ptr_t" : "uint64_t");
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, "; ");
 			ir_emit_ref(ctx, f, def);
 			fprintf(f, " = _u.d;}\n");
 		} else {
 			IR_ASSERT(insn->type == IR_FLOAT);
-			fprintf(f, "\t{union {float f; uint32_t bits;} _u; _u.bits = ");
+			fprintf(f, "\t{union {float f; %s bits;} _u; _u.bits = ",
+				ctx->ir_base[insn->op1].type == IR_ADDR ? "ptr_t" : "uint64_t");
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, "; ");
 			ir_emit_ref(ctx, f, def);
