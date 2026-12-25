@@ -1,0 +1,19 @@
+--TEST--
+001: REDUCE MAX of chars is signed
+--CODE--
+{
+	l_1 = START(l_3);
+	<char*4> x = PARAM(l_1, "x", 1);
+	char ret = REDUCE(x, MAX);
+	l_3 = RETURN(l_1, ret);
+}
+--EXPECT--
+char test(int8_t __attribute__((__vector_size__(4))) x)
+{
+	int8_t __attribute__((__vector_size__(4))) d_1 = x;
+	char d_2;
+	int8_t t_3_1 = d_1[0] > d_1[1] ? d_1[0] : d_1[1];
+	int8_t t_3_2 = t_3_1 > d_1[2] ? t_3_1 : d_1[2];
+	d_2 = t_3_2 > d_1[3] ? t_3_2 : d_1[3];
+	return d_2;
+}

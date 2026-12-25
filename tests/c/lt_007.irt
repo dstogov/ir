@@ -1,0 +1,19 @@
+--TEST--
+007: LT of chars is signed
+--CODE--
+{
+	l_1 = START(l_4);
+	char x = PARAM(l_1, "x", 1);
+	char y = PARAM(l_1, "y", 2);
+	bool ret = LT(x, y);
+	l_4 = RETURN(l_1, ret);
+}
+--EXPECT--
+bool test(char x, char y)
+{
+	char d_1 = x;
+	char d_2 = y;
+	bool d_3;
+	d_3 = (int8_t)d_2 > (int8_t)d_1;
+	return d_3;
+}
