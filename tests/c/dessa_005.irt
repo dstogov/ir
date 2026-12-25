@@ -1,11 +1,13 @@
 --TEST--
 DESSA 005 (swap & tmp register)
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func test(double, double, double, double, double, bool): void
 {
 	uintptr_t c_1 = 0;
 	bool c_2 = 0;
 	bool c_3 = 1;
-	uintptr_t c_4 = func printf(uintptr_t, ...): void;
+	uintptr_t c_4 = func printf(uintptr_t, ...): int32_t;
 	uintptr_t c_5 = "%g %g %g %g %g\n";
 	l_1 = START(l_21);
 	double d_2 = PARAM(l_1, "arg_1", 1);
@@ -28,6 +30,7 @@ DESSA 005 (swap & tmp register)
 	l_21 = RETURN(l_18, null);
 }
 --EXPECT--
+extern int32_t printf(ptr_t, ...);
 void test(double arg_1, double arg_2, double arg_3, double arg_4, double arg_5, bool cond)
 {
 	double d_1 = arg_1;

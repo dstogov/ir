@@ -1,6 +1,8 @@
 --TEST--
 DESSA 006 (swap & tmp register)
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func test(double, double, double, double, double, bool): void 
 {
 	uintptr_t c_1 = 0;
 	bool c_2 = 0;
@@ -30,6 +32,7 @@ DESSA 006 (swap & tmp register)
 	l_23 = RETURN(l_20, null);
 }
 --EXPECT--
+extern int32_t printf(ptr_t, ...);
 void test(double arg_1, double arg_2, double arg_3, double arg_4, double arg_5, bool cond)
 {
 	double d_1 = arg_1;
