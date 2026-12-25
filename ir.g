@@ -147,7 +147,7 @@ static void report_undefined_var(const char *str, uint32_t len, ir_str val)
 	}
 }
 
-static void ir_check_indefined_vars(ir_parser_ctx *p)
+static void ir_check_undefined_vars(ir_parser_ctx *p)
 {
 	ir_strtab_apply(&p->var_tab, report_undefined_var);
 	ir_strtab_free(&p->var_tab);
@@ -381,7 +381,7 @@ ir(ir_loader *loader):
 				{
 					if (loader->external_sym_dcl
 					 && !loader->external_sym_dcl(loader, name, flags)) {
-						yy_error_str("Unresolved extrnal symbol", name);
+						yy_error_str("Unresolved external symbol", name);
 					}
 				}
 			|
@@ -392,7 +392,7 @@ ir(ir_loader *loader):
 				{
 					if (loader->external_func_dcl
 					 && !loader->external_func_dcl(loader, name, flags, ret_type, params_count, param_types)) {
-						yy_error_str("Unresolved extenral function", name);
+						yy_error_str("Unresolved external function", name);
 					}
 				}
 			)
@@ -470,7 +470,7 @@ ir(ir_loader *loader):
 			)
 		)+
 	|
-		{if (!loader->func_init(loader, &ctx, NULL)) yy_error("ini_func error");}
+		{if (!loader->func_init(loader, &ctx, NULL)) yy_error("init_func error");}
 		{ctx.ret_type = -1;}
 		ir_func(&p)
 		{bool ok = loader->func_process(loader, &ctx, NULL);}
@@ -563,7 +563,7 @@ ir_func(ir_parser_ctx *p):
 	{ir_strtab_init(&p->var_tab, 256, 4096);}
 	{yy_ctx = p;}
 	"{" ( ("NOP" | ir_insn(p) ir_modifier(p)? ) ";" )* "}"
-	{if (p->undef_count) ir_check_indefined_vars(p);}
+	{if (p->undef_count) ir_check_undefined_vars(p);}
 	{if (p->bad_insns) p->ctx->flags |= IR_OPT_FOLDING;}
 	{yy_ctx = NULL;}
 	{ir_strtab_free(&p->var_tab);}
@@ -606,7 +606,7 @@ ir_func_proto(ir_parser_ctx *p, uint32_t *flags, uint8_t *ret_type, uint32_t *pa
 				","
 				type(&t)
 				{param_types[n++] = t;}
-				{if (n > 256) yy_error("name too params");}
+				{if (n > 256) yy_error("too many params");}
 			)*
 			(
 				","
@@ -757,7 +757,7 @@ ir_insn(ir_parser_ctx *p):
 	|	func(&op)
 		{
 			if (p->ctx->insns_count == 1 && op != IR_START) {
-				yy_error_fmt("unexpectd %s, first instruction must be START", ir_op_name[op]);
+				yy_error_fmt("unexpected %s, first instruction must be START", ir_op_name[op]);
 			}
 			switch (ir_op_flags[op] & (IR_OP_FLAG_DATA|IR_OP_FLAG_CONTROL|IR_OP_FLAG_MEM|IR_OP_FLAG_MEM_MASK)) {
 				case IR_OP_FLAG_DATA:
