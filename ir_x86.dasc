@@ -3573,7 +3573,10 @@ static bool ir_match_has_flags_deps(ir_ctx *ctx, ir_ref ref, ir_ref root)
 			 && (rule & IR_RULE_MASK) != IR_STORE_FP
 			 && (rule & IR_RULE_MASK) != IR_VSTORE_INT
 			 && (rule & IR_RULE_MASK) != IR_VSTORE_FP
-			 && ((rule & IR_RULE_MASK) != IR_MEM_BINOP_INT || ref < ctx->ir_base[pos].op3)) {
+			 && !((rule & IR_RULE_MASK) == IR_MEM_BINOP_INT
+				&& (ctx->ir_base[ref].op == IR_OVERFLOW ?
+					ctx->ir_base[ref].op1 == ctx->ir_base[pos].op3 :
+					ref == ctx->ir_base[pos].op3))) {
 				return 1;
 			}
 		}
