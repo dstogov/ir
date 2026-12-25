@@ -129,7 +129,7 @@ static void report_undefined_var(const char *str, uint32_t len, ir_str val)
 	}
 }
 
-static void ir_check_indefined_vars(ir_parser_ctx *p)
+static void ir_check_undefined_vars(ir_parser_ctx *p)
 {
 	ir_strtab_apply(&p->var_tab, report_undefined_var);
 	ir_strtab_free(&p->var_tab);
@@ -1367,7 +1367,7 @@ static int parse_ir(int sym, ir_loader *loader) {
 					sym = get_sym();
 					if (loader->external_sym_dcl
 					 && !loader->external_sym_dcl(loader, name, flags)) {
-						yy_error_str("Unresolved extrnal symbol", name);
+						yy_error_str("Unresolved external symbol", name);
 					}
 				} else if (sym == YY_FUNC) {
 					flags = 0;
@@ -1379,7 +1379,7 @@ static int parse_ir(int sym, ir_loader *loader) {
 					sym = get_sym();
 					if (loader->external_func_dcl
 					 && !loader->external_func_dcl(loader, name, flags, ret_type, params_count, param_types)) {
-						yy_error_str("Unresolved extenral function", name);
+						yy_error_str("Unresolved external function", name);
 					}
 				} else {
 					yy_error_sym("unexpected", sym);
@@ -1540,7 +1540,7 @@ _yy_state_13:
 			}
 		} while (YY_IN_SET(sym, (YY_EXTERN,YY_STATIC,YY_VAR,YY_CONST,YY_FUNC), "\012\003\001\000\000\000\000\000"));
 	} else if (sym == YY__LBRACE) {
-		if (!loader->func_init(loader, &ctx, NULL)) yy_error("ini_func error");
+		if (!loader->func_init(loader, &ctx, NULL)) yy_error("init_func error");
 		ctx.ret_type = -1;
 		sym = parse_ir_func(sym, &p);
 		bool ok = loader->func_process(loader, &ctx, NULL);
@@ -1686,7 +1686,7 @@ static int parse_ir_func(int sym, ir_parser_ctx *p) {
 		yy_error_sym("'}' expected, got", sym);
 	}
 	sym = get_sym();
-	if (p->undef_count) ir_check_indefined_vars(p);
+	if (p->undef_count) ir_check_undefined_vars(p);
 	if (p->bad_insns) p->ctx->flags |= IR_OPT_FOLDING;
 	yy_ctx = NULL;
 	ir_strtab_free(&p->var_tab);
@@ -1772,7 +1772,7 @@ _yy_state_98:
 				sym = get_sym();
 				sym = parse_type(sym, &t);
 				param_types[n++] = t;
-				if (n > 256) yy_error("name too params");
+				if (n > 256) yy_error("too many params");
 			}
 			if (alt98 == 101) {
 				sym = get_sym();
@@ -1993,7 +1993,7 @@ static int parse_ir_insn(int sym, ir_parser_ctx *p) {
 		case YY_ID:
 			sym = parse_func(sym, &op);
 			if (p->ctx->insns_count == 1 && op != IR_START) {
-				yy_error_fmt("unexpectd %s, first instruction must be START", ir_op_name[op]);
+				yy_error_fmt("unexpected %s, first instruction must be START", ir_op_name[op]);
 			}
 			switch (ir_op_flags[op] & (IR_OP_FLAG_DATA|IR_OP_FLAG_CONTROL|IR_OP_FLAG_MEM|IR_OP_FLAG_MEM_MASK)) {
 				case IR_OP_FLAG_DATA:
