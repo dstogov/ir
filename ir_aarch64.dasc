@@ -329,6 +329,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_sysv = {
 	0,           /* shadow_param_regs       */
 	0,           /* preserve_16byte_fp_regs */
 	0,           /* ext_ret_to_32bit        */
+	0,           /* ext_arg_to_32bit        */
 	0,           /* shadow_store_size       */
 	8,           /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
@@ -355,6 +356,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_darwin = {
 	0,           /* shadow_param_regs       */
 	0,           /* preserve_16byte_fp_regs */
 	1,           /* ext_ret_to_32bit        */
+	1,           /* ext_arg_to_32bit        */
 	0,           /* shadow_store_size       */
 	8,           /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
@@ -381,6 +383,7 @@ const ir_call_conv_dsc ir_call_conv_aarch64_preserve_none = {
 	0,           /* shadow_param_regs       */
 	0,           /* preserve_16byte_fp_regs */
 	0,           /* ext_ret_to_32bit        */
+	0,           /* ext_arg_to_32bit        */
 	0,           /* shadow_store_size       */
 	23,          /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
@@ -2636,8 +2639,21 @@ static void ir_emit_mov(ir_ctx *ctx, ir_type type, ir_reg dst, ir_reg src)
 		} else {
 			|	mov Rx(dst), Rx(src)
 		}
-	} else {
+	} else if (ir_type_size[type] == 4) {
 		|	mov Rw(dst), Rw(src)
+	} else if (ir_type_size[type] == 2) {
+		if (IR_IS_TYPE_SIGNED(type)) {
+			|	sxth Rw(dst), Rw(src)
+		} else {
+			|	uxth Rw(dst), Rw(src)
+		}
+	} else {
+		IR_ASSERT(ir_type_size[type] == 1);
+		if (IR_IS_TYPE_SIGNED(type)) {
+			|	sxtb Rw(dst), Rw(src)
+		} else {
+			|	uxtb Rw(dst), Rw(src)
+		}
 	}
 }
 
@@ -4896,12 +4912,20 @@ static void ir_emit_return_int(ir_ctx *ctx, ir_ref ref, ir_insn *insn)
 
 	if (op2_reg != ret_reg) {
 		if (op2_reg != IR_REG_NONE && !IR_REG_SPILLED(op2_reg)) {
-			ir_emit_mov(ctx, type, ret_reg, op2_reg);
+			if (data->ra_data.cc->ext_ret_to_32bit && type != IR_BOOL && ir_type_size[type] < 4
+			 && !IR_IS_CONST_REF(insn->op2)
+			 && ctx->ir_base[insn->op2].op != (IR_IS_TYPE_SIGNED(type) ? IR_SEXT : IR_ZEXT)) {
+				/* Darwin callers expect narrow integer results extended to 32 bits. */
+				ir_emit_fix_type(ctx, type, ret_reg, op2_reg);
+			} else {
+				ir_emit_mov(ctx, type, ret_reg, op2_reg);
+			}
 		} else {
 			ir_emit_load(ctx, type, ret_reg, insn->op2);
 		}
-	}
-	if (data->ra_data.cc->ext_ret_to_32bit && type != IR_BOOL && ir_type_size[type] < 4) {
+	} else if (data->ra_data.cc->ext_ret_to_32bit && type != IR_BOOL && ir_type_size[type] < 4
+	 && !IR_IS_CONST_REF(insn->op2)
+	 && ctx->ir_base[insn->op2].op != (IR_IS_TYPE_SIGNED(type) ? IR_SEXT : IR_ZEXT)) {
 		/* Darwin callers expect narrow integer results extended to 32 bits. */
 		ir_emit_fix_type(ctx, type, ret_reg, ret_reg);
 	}
@@ -6719,6 +6743,8 @@ static int32_t ir_emit_arguments(ir_ctx *ctx, ir_ref def, ir_insn *insn, const i
 					copies[count].from = src_reg;
 					copies[count].to = dst_reg;
 					count++;
+				} else if (cc->ext_arg_to_32bit && IR_IS_TYPE_INT(type) && ir_type_size[type] < 4 && type != IR_BOOL) {
+					ir_emit_fix_type(ctx, type, src_reg, src_reg);
 				}
 			}
 		} else {
@@ -6727,6 +6753,9 @@ static int32_t ir_emit_arguments(ir_ctx *ctx, ir_ref def, ir_insn *insn, const i
 				if (IR_REG_SPILLED(src_reg)) {
 					src_reg = IR_REG_NUM(src_reg);
 					ir_emit_load(ctx, type, src_reg, arg);
+				}
+				if (cc->ext_arg_to_32bit && IR_IS_TYPE_INT(type) && ir_type_size[type] < 4 && type != IR_BOOL) {
+					ir_emit_fix_type(ctx, type, src_reg, src_reg);
 				}
 				ir_emit_store_mem(ctx, type, IR_MEM_BO(IR_REG_STACK_POINTER, stack_offset), src_reg);
 			} else {

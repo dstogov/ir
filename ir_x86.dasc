@@ -1464,6 +1464,7 @@ const ir_call_conv_dsc ir_call_conv_x86_64_ms = {
 	1,           /* shadow_param_regs       */
 	1,           /* preserve_16byte_fp_regs */
 	0,           /* ext_ret_to_32bit        */
+	0,           /* ext_arg_to_32bit        */
 	32,          /* shadow_store_size       */
 	4,           /* int_param_regs_count    */
 	4,           /* fp_param_regs_count     */
@@ -1491,6 +1492,7 @@ const ir_call_conv_dsc ir_call_conv_x86_64_sysv = {
 	0,           /* shadow_param_regs       */
 	0,           /* preserve_16byte_fp_regs */
 	0,           /* ext_ret_to_32bit        */
+	0,           /* ext_arg_to_32bit        */
 	0,           /* shadow_store_size       */
 	6,           /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
@@ -1519,6 +1521,7 @@ const ir_call_conv_dsc ir_call_conv_x86_64_preserve_none = {
 	0,           /* shadow_param_regs       */
 	0,           /* preserve_16byte_fp_regs */
 	0,           /* ext_ret_to_32bit        */
+	0,           /* ext_arg_to_32bit        */
 	0,           /* shadow_store_size       */
 	12,          /* int_param_regs_count    */
 	8,           /* fp_param_regs_count     */
@@ -1567,6 +1570,7 @@ const ir_call_conv_dsc ir_call_conv_x86_cdecl = {
 	0,           /* shadow_param_regs       */
 	0,           /* preserve_16byte_fp_regs */
 	0,           /* ext_ret_to_32bit        */
+	0,           /* ext_arg_to_32bit        */
 	0,           /* shadow_store_size       */
 	0,           /* int_param_regs_count    */
 	0,           /* fp_param_regs_count     */
@@ -1593,6 +1597,7 @@ const ir_call_conv_dsc ir_call_conv_x86_fastcall = {
 	0,           /* shadow_param_regs       */
 	0,           /* preserve_16byte_fp_regs */
 	0,           /* ext_ret_to_32bit        */
+	0,           /* ext_arg_to_32bit        */
 	0,           /* shadow_store_size       */
 	2,           /* int_param_regs_count    */
 	0,           /* fp_param_regs_count     */
