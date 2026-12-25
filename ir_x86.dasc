@@ -5005,6 +5005,11 @@ store_int:
 							ir_swap_ops(op_insn);
 							ctx->rules[insn->op3] = IR_FUSED | IR_BINOP_INT;
 							ctx->rules[op_insn->op1] = IR_SKIPPED | load_op;
+							if (insn->op3 == ref - 2
+							 && ctx->ir_base[ref - 1].op == IR_OVERFLOW
+							 && !ctx->rules[ref - 1]) {
+								ctx->rules[ref - 1] = IR_MOVED | IR_OVERFLOW;
+							}
 							return IR_MEM_BINOP_INT;
 						}
 					} else if (rule == IR_INC) {
