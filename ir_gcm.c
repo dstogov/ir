@@ -575,10 +575,52 @@ static bool ir_gcm_dominates(ir_ctx *ctx, uint32_t b1, uint32_t b2)
 }
 #endif
 
+/* An operand that is live at an ENTRY is reloaded from its VM slot. If "ref" is bound to the same slot, the slot already
+ * holds the result of "ref" there. Don't sink "ref" below an ENTRY if it was emitted above it on every path.
+ */
+static uint32_t ir_gcm_keep_above_entries(ir_ctx *ctx, ir_ref ref, uint32_t lca)
+{
+	ir_block *blocks = ctx->cfg_blocks;
+	uint32_t b, new_lca, def = lca;
+
+	/* Blocks are numbered in emission order. Find the one "ref" was emitted into. */
+	while (blocks[def].start > ref) {
+		def--;
+	}
+
+	for (b = lca; b > def && lca != def; b--) {
+		if (blocks[b].flags & IR_BB_ENTRY) {
+			new_lca = ir_gcm_find_lca(ctx, lca, blocks[b].dom_parent);
+			/* "new_lca" is above "def", if "def" doesn't dominate the ENTRY */
+			if (blocks[new_lca].dom_depth >= blocks[def].dom_depth) {
+				lca = new_lca;
+			}
+		}
+	}
+
+	return lca;
+}
+
+#if IR_GCM_SPLIT
+/* Check if a clone that is sunk from "lca" to a use in one of the blocks up to "last" may cross an ENTRY */
+static bool ir_gcm_has_entry_below(ir_ctx *ctx, uint32_t lca, uint32_t last)
+{
+	uint32_t b;
+
+	for (b = lca + 1; b <= last; b++) {
+		if ((ctx->cfg_blocks[b].flags & IR_BB_ENTRY) && ir_gcm_find_lca(ctx, lca, b) == lca) {
+			return 1;
+		}
+	}
+	return 0;
+}
+#endif
+
 static void ir_gcm_schedule_late(ir_ctx *ctx, ir_ref ref, uint32_t b)
 {
 	ir_ref n, use;
-	uint32_t lca = 0;
+	uint32_t lca = 0, last = 0;
+	bool can_split = 1;
 
 	IR_ASSERT(ctx->ir_base[ref].op != IR_PARAM && ctx->ir_base[ref].op != IR_VAR);
 	IR_ASSERT(ctx->ir_base[ref].op != IR_PHI && ctx->ir_base[ref].op != IR_PI);
@@ -606,18 +648,32 @@ static void ir_gcm_schedule_late(ir_ctx *ctx, ir_ref ref, uint32_t b)
 				if (*p == ref) {
 					b = ctx->cfg_map[*q];
 					lca = !lca ? b : ir_gcm_find_lca(ctx, lca, b);
+					last = IR_MAX(last, b);
 				}
 			}
 			continue;
 		}
 		lca = !lca ? b : ir_gcm_find_lca(ctx, lca, b);
+		last = IR_MAX(last, b);
 	}
 
 	IR_ASSERT(lca != 0 && "No Common Ancestor");
 	IR_ASSERT(ir_gcm_dominates(ctx, ctx->cfg_map[ref], lca) && "Early placement doesn't dominate the late");
 
+	if (ctx->entries_count && ctx->binding && ir_binding_find(ctx, ref)) {
+		b = lca;
+		lca = ir_gcm_keep_above_entries(ctx, ref, lca);
+		can_split = (lca == b);
 #if IR_GCM_SPLIT
-	if (ctx->use_lists[ref].count > 1
+		if (can_split && ctx->use_lists[ref].count > 1) {
+			can_split = !ir_gcm_has_entry_below(ctx, lca, last);
+		}
+#endif
+	}
+
+#if IR_GCM_SPLIT
+	if (can_split
+	 && ctx->use_lists[ref].count > 1
 	 && ir_split_partially_dead_node(ctx, ref, lca)) {
 		return;
 	}
