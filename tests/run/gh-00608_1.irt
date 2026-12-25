@@ -16,7 +16,7 @@ func main(): int32_t
 {
         uintptr_t fmt = "%llx\n";
         uintptr_t pf = func printf(uintptr_t, ...): int32_t;
-        uintptr_t f = func test(uintptr_t, int32_t): int32_t;
+        uintptr_t f = func test(uintptr_t): void;
         int32_t sz = 8;
         int64_t m = 1;
         int32_t zero = 0;
