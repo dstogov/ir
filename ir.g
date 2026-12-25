@@ -1147,12 +1147,17 @@ FLOATNUMBER(uint32_t t, ir_val *val):
 CHARACTER(uint32_t t, ir_val *val):
 	/'([^'\\]|\\.)*'/
 	{
+		size_t len = yy_pos - yy_text;
+
 		if (!IR_IS_TYPE_INT(t)) yy_error_const_type("character", t);
+		if (len < 3) yy_error("empty character literal");
 		if ((char)yy_text[1] != '\\') {
+			if (len != 3) yy_error("multi-character character literal");
 			val->i64 = (signed char)yy_text[1];
 		} else {
 			size_t l = 1;
 			val->i64 = (signed char)yy_unescape_char((const char*)yy_text + 2, &l);
+			if (len != l + 3) yy_error("multi-character character literal");
 		}
 		ext_int_const(t, val);
     }
