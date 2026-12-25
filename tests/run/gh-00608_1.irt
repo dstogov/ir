@@ -1,0 +1,32 @@
+--TEST--
+GH-602.1: x86: a constant shift count that doesn't fit in 32 bits fails an assertion
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func test(uintptr_t): void
+{
+        int32_t c = 300;
+        l_1 = START(l_4);
+        uintptr_t p = PARAM(l_1, "p", 1);
+        int32_t x, l_2 = LOAD(l_1, p);
+        int32_t r = SHL(x, c);
+        l_3 = STORE(l_2, p, r);
+        l_4 = RETURN(l_3, null);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%llx\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t, int32_t): int32_t;
+        int32_t sz = 8;
+        int64_t m = 1;
+        int32_t zero = 0;
+        l_1 = START(l_7);
+        uintptr_t buf, l_2 = ALLOCA(l_1, sz);
+        l_3 = STORE(l_2, buf, m);
+        l_4 = CALL/1(l_3, f, buf);
+        uint64_t r, l_5 = LOAD(l_4, buf);
+        int32_t q, l_6 = CALL/2(l_5, pf, fmt, r);
+        l_7 = RETURN(l_6, zero);
+}
+--EXPECT--
+1000
