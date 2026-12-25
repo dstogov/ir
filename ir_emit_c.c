@@ -1759,7 +1759,7 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					break;
 				case IR_FRAME_ADDR:
 					ir_emit_def_ref(ctx, f, i);
-					fprintf(f, "__builtin_frame_address(0);");
+					fprintf(f, "__builtin_frame_address(0);\n");
 					break;
 				case IR_VA_START:
 					fprintf(f, "\tva_start(*(va_list*)");
