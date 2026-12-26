@@ -849,7 +849,7 @@ bool ir_check(const ir_ctx *ctx)
 			} else {
 				IR_ASSERT((flags & IR_OP_FLAG_MEM_MASK) == IR_OP_FLAG_MEM_CALL);
 				if (insn->op == IR_EXITCALL) {
-					if (insn->type == IR_VOID || !IR_IS_TYPE_INT(insn->type)) {
+					if (!IR_IS_TYPE_INT(insn->type)) {
 						fprintf(stderr, "ir_base[%d].type must be integer (instruction %s)\n", i, ir_op_name[insn->op]);
 						ok = 0;
 					} else if (ir_type_size[insn->type] > sizeof(void*)) {
