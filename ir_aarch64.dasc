@@ -9763,7 +9763,7 @@ void ir_fix_stack_frame(ir_ctx *ctx)
 			additional_size += sizeof(void*) * cc->int_param_regs_count;
 		}
 		if ((ctx->flags2 & (IR_HAS_VA_ARG_FP|IR_HAS_VA_COPY)) && ctx->fp_reg_params < cc->fp_param_regs_count) {
-			additional_size += 16 * cc->int_param_regs_count;
+			additional_size += 16 * cc->fp_param_regs_count;
 		}
 	}
 
