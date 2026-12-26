@@ -9320,7 +9320,7 @@ static void ir_emit_vector_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				|	.long code
 				/* sxtl Rv(def_ref-IR_REG_FP_FIRST).2d, Rv(def_reg-IR_REG_FP_FIRST).2s */
 				code = 0x0f00a400 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) |
-					(0<<30) | (2<<19);
+					(0<<30) | (4<<19);
 				|	.long code
 				op1_reg = def_reg;
 			} else if (src_size == 2) {
@@ -9330,13 +9330,13 @@ static void ir_emit_vector_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				|	.long code
 				/* sxtl Rv(def_ref-IR_REG_FP_FIRST).2d, Rv(def_reg-IR_REG_FP_FIRST).2s */
 				code = 0x0f00a400 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) |
-					(0<<30) | (2<<19);
+					(0<<30) | (4<<19);
 				|	.long code
 				op1_reg = def_reg;
 			} else if (src_size == 4) {
 				/* sxtl Rv(def_ref-IR_REG_FP_FIRST).2d, Rv(op1_reg-IR_REG_FP_FIRST).2s */
 				code = 0x0f00a400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
-					(0<<30) | (2<<19);
+					(0<<30) | (4<<19);
 				|	.long code
 				op1_reg = def_reg;
 			} else {
@@ -9357,7 +9357,7 @@ static void ir_emit_vector_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				|	.long code
 				/* uxtl Rv(def_ref-IR_REG_FP_FIRST).2d, Rv(def_reg-IR_REG_FP_FIRST).2s */
 				code = 0x2f00a400 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) |
-					(0<<30) | (2<<19);
+					(0<<30) | (4<<19);
 				|	.long code
 				op1_reg = def_reg;
 			} else if (src_size == 2) {
@@ -9367,13 +9367,13 @@ static void ir_emit_vector_int2fp(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				|	.long code
 				/* uxtl Rv(def_ref-IR_REG_FP_FIRST).2d, Rv(def_reg-IR_REG_FP_FIRST).2s */
 				code = 0x2f00a400 | (def_reg-IR_REG_FP_FIRST) | ((def_reg-IR_REG_FP_FIRST) << 5) |
-					(0<<30) | (2<<19);
+					(0<<30) | (4<<19);
 				|	.long code
 				op1_reg = def_reg;
 			} else if (src_size == 4) {
 				/* uxtl Rv(def_ref-IR_REG_FP_FIRST).2d, Rv(op1_reg-IR_REG_FP_FIRST).2s */
 				code = 0x2f00a400 | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
-					(0<<30) | (2<<19);
+					(0<<30) | (4<<19);
 				|	.long code
 				op1_reg = def_reg;
 			} else {
