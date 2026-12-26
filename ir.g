@@ -560,6 +560,7 @@ ir_sym_data(ir_loader *loader):
 ir_func(ir_parser_ctx *p):
 	{p->undef_count = 0;}
 	{p->bad_insns = 0;}
+	{p->value_params_count = 0;}
 	{ir_strtab_init(&p->var_tab, 256, 4096);}
 	{yy_ctx = p;}
 	"{" ( ("NOP" | ir_insn(p) ir_modifier(p)? ) ";" )* "}"
