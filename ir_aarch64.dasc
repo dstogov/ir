@@ -10743,7 +10743,7 @@ void *ir_emit_thunk(ir_code_buffer *code_buffer, void *addr, size_t *size_ptr)
 	}
 
 	*size_ptr = size;
-	code_buffer->pos = (char*)code_buffer->pos + size;
+	code_buffer->pos = (char*)entry + size;
 
 	dasm_free(&dasm_state);
 	ir_mem_flush(entry, size);
