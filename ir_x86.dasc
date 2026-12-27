@@ -4052,6 +4052,19 @@ static uint32_t ir_match_shuffle(ir_ctx *ctx, const ir_insn *insn)
 }
 #endif
 
+static bool ir_has_overflow_use(ir_ctx *ctx, ir_ref ref)
+{
+	ir_use_list *use_list = &ctx->use_lists[ref];
+	ir_ref n, *p;
+
+	for (n = use_list->count, p = &ctx->use_edges[use_list->refs]; n > 0; p++, n--) {
+		if (ctx->ir_base[*p].op == IR_OVERFLOW) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
 static uint32_t ir_match_insn(ir_ctx *ctx, ir_ref ref)
 {
 	ir_insn *op2_insn;
@@ -4972,7 +4985,8 @@ store_int:
 				     (ctx->use_lists[insn->op3].count == 2
 				   && (ctx->ir_base[insn->op3].op == IR_ADD_OV ||
 				       ctx->ir_base[insn->op3].op == IR_SUB_OV)
-				   && (insn->op3 == ref - 1 || /* OVERFLOW is not between ADD_OV and STORE */
+				   && ((insn->op3 == ref - 1 /* OVERFLOW is not between ADD_OV and STORE */
+				     && ir_has_overflow_use(ctx, insn->op3)) ||
 				    (insn->op3 == ref - 2
 				     && ctx->ir_base[ref - 1].op == IR_OVERFLOW
 				     && ctx->ir_base[ref - 1].op1 == insn->op3))))) {
@@ -4982,7 +4996,7 @@ store_int:
 					if (!rule) {
 						ctx->rules[insn->op3] = rule = ir_match_insn(ctx, insn->op3);
 					}
-					if (((rule & IR_RULE_MASK) == IR_BINOP_INT && op_insn->op != IR_MUL) || rule == IR_LEA_OB || rule == IR_LEA_IB) {
+					if (((rule & IR_RULE_MASK) == IR_BINOP_INT && op_insn->op != IR_MUL && op_insn->op != IR_MUL_OV) || rule == IR_LEA_OB || rule == IR_LEA_IB) {
 						if (insn->op1 == op_insn->op1
 						 && ctx->ir_base[op_insn->op1].op == load_op
 						 && ctx->ir_base[op_insn->op1].op2 == insn->op2
