@@ -5264,6 +5264,7 @@ store_int:
 						}
 #endif
 						if (IR_IS_CONST_REF(op2_insn->op2)
+						 && ctx->use_lists[insn->op2].count == 1
 						 && !IR_IS_SYM_CONST(ctx->ir_base[op2_insn->op2].op)
 						 && ctx->ir_base[op2_insn->op2].val.i64 == 0
 						 && op2_insn->op1 == insn->op2 - 1) { /* previous instruction */
