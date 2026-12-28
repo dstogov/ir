@@ -1109,8 +1109,15 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 	// TODO: i1 @llvm.expect.i1(i1 <val>, i1 <expected_val>) ???
 
 	IR_ASSERT(IR_IS_TYPE_SCALAR(type));
-	fprintf(f, "\tswitch %s ", ir_type_llvm_name[type]);
-	ir_emit_ref(ctx, f, insn->op2);
+	if (type == IR_ADDR) {
+		fprintf(f, "\t%%t%d = ptrtoint ptr ", def);
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, " to i64\n");
+		fprintf(f, "\tswitch i64 %%t%d", def);
+	} else {
+		fprintf(f, "\tswitch %s ", ir_type_llvm_name[type]);
+		ir_emit_ref(ctx, f, insn->op2);
+	}
 
 	bb = &ctx->cfg_blocks[b];
 
@@ -1131,11 +1138,31 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 		use_block = *p;
 		use_insn = &ctx->ir_base[ctx->cfg_blocks[use_block].start];
 		if (use_insn->op == IR_CASE_VAL) {
-			fprintf(f, "\t\t%s ", ir_type_llvm_name[type]);
-			ir_emit_ref(ctx, f, use_insn->op2);
+			if (type != IR_ADDR) {
+				fprintf(f, "\t\t%s ", ir_type_llvm_name[type]);
+				ir_emit_ref(ctx, f, use_insn->op2);
+			} else {
+				fprintf(f, "\t\ti64 u0x%" PRIxPTR, ctx->ir_base[use_insn->op2].val.u64);
+			}
 			fprintf(f, ", label %%l%d\n", ir_skip_empty_target_blocks(ctx, use_block));
 		} else if (use_insn->op == IR_CASE_RANGE) {
-			IR_ASSERT(0 && "IR_CASE_RANGE NIY");
+			uint32_t b = ir_skip_empty_target_blocks(ctx, use_block);
+
+			if (IR_IS_TYPE_SIGNED(type)) {
+				int64_t i = ctx->ir_base[use_insn->op2].val.i64;
+				int64_t n = ctx->ir_base[use_insn->op3].val.i64;
+				for (; i <= n; i++) {
+					fprintf(f, "\t\t%s %" PRIi64 ", label %%l%d\n",
+						type != IR_ADDR ? ir_type_llvm_name[type] : "i64", i, b);
+				}
+			} else {
+				uint64_t i = ctx->ir_base[use_insn->op2].val.i64;
+				uint64_t n = ctx->ir_base[use_insn->op3].val.i64;
+				for (; i <= n; i++) {
+					fprintf(f, "\t\t%s %" PRIu64 ", label %%l%d\n",
+						type != IR_ADDR ? ir_type_llvm_name[type] : "i64", i, b);
+				}
+			}
 		} else {
 			IR_ASSERT(use_insn->op == IR_CASE_DEFAULT);
 		}
