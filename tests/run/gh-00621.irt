@@ -1,0 +1,28 @@
+--TEST--
+AArch64: CTPOP reads v0 instead of its operand
+--CODE--
+func test(double, int32_t): int32_t
+{
+        l_1 = START(l_2);
+        double d = PARAM(l_1, "d", 1);
+        int32_t x = PARAM(l_1, "x", 2);
+        int32_t c = CTPOP(x);
+        int32_t i = FP2INT(d);
+        int32_t r = ADD(c, i);
+        l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(double, int32_t): int32_t;
+        int32_t zero = 0;
+        double a0 = 100.0;
+        int32_t a1 = 7;
+        l_1 = START(l_ret);
+        int32_t r, l_4 = CALL/2(l_1, f, a0, a1);
+        int32_t q, l_6 = CALL/2(l_4, pf, fmt, r);
+        l_ret = RETURN(l_6, zero);
+}
+--EXPECT--
+103

@@ -4234,8 +4234,8 @@ static void ir_emit_ctpop(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	ir_reg def_reg = IR_REG_NUM(ctx->regs[def][0]);
 	ir_reg op1_reg = ctx->regs[def][1];
 	ir_reg tmp_reg = ctx->regs[def][2];
-	uint32_t code1 = 0x0e205800 | (tmp_reg-IR_REG_FP_FIRST); // cnt v0.8b, v0.8b
-	uint32_t code2 = 0x0e31b800 | (tmp_reg-IR_REG_FP_FIRST); // addv b0, v0.8b
+	uint32_t code1 = 0x0e205800 | (tmp_reg-IR_REG_FP_FIRST) | (tmp_reg-IR_REG_FP_FIRST) << 5; // cnt v0.8b, v0.8b
+	uint32_t code2 = 0x0e31b800 | (tmp_reg-IR_REG_FP_FIRST) | (tmp_reg-IR_REG_FP_FIRST) << 5; // addv b0, v0.8b
 
 	IR_ASSERT(def_reg != IR_REG_NONE && op1_reg != IR_REG_NONE && tmp_reg != IR_REG_NONE);
 
