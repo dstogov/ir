@@ -2,13 +2,22 @@
 001: IJMP - computed goto
 --CODE--
 {
-	l_1 = START(l_2);
+	uintptr_t c_1 = label(L1);
+	int32_t c_2 = 0;
+	l_1 = START(l_5);
 	uintptr_t p = PARAM(l_1, "p", 1);
-	l_2 = IJMP(l_1, p);
+	uintptr_t q = PARAM(l_1, "q", 2);
+	l_2 = STORE(l_1, q, c_1);
+	l_3 = END(l_2);
+	l_4 = BEGIN(l_3, c_1);
+	l_5 = IJMP(l_4, p);
 }
 --EXPECT--
-void test(ptr_t p)
+void test(ptr_t p, ptr_t q)
 {
 	ptr_t d_1 = p;
+	ptr_t d_2 = q;
+	*((ptr_t*)d_2) = &&bb2;
+bb2:
 	goto *(void**)(d_1);
 }
