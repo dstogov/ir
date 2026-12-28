@@ -46,7 +46,7 @@ void test(int32_t arg_1, ptr_t arg_2)
 bb4:
 {
 	d_7 = alloca(d_3);
-	d_2(d_7);
+	((int32_t (*)())d_2)(d_7);
 }
 	d_4 = d_4 + 1;
 bb2:

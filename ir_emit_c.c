@@ -1206,7 +1206,11 @@ static void ir_emit_call(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	} else if (ctx->ir_base[insn->op2].op == IR_PROTO) {
 		ir_emit_func_cast(ctx, f, insn->op2, proto, insn->type);
 	} else {
+		fprintf(f, "((");
+		ir_emit_c_type_name(insn->type, f);
+		fprintf(f, " (*)())");
 		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ")");
 	}
 	fprintf(f, "(");
 	n = insn->inputs_count;
@@ -1243,7 +1247,11 @@ static void ir_emit_tailcall(ir_ctx *ctx, FILE *f, ir_insn *insn)
 	} else if (ctx->ir_base[insn->op2].op == IR_PROTO) {
 		ir_emit_func_cast(ctx, f, insn->op2, proto, insn->type);
 	} else {
+		fprintf(f, "((");
+		ir_emit_c_type_name(insn->type, f);
+		fprintf(f, " (*)())");
 		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ")");
 	}
 	fprintf(f, "(");
 	n = insn->inputs_count;
