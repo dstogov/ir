@@ -12,8 +12,8 @@
 --EXPECT--
 define void @test()
 {
-	call void (ptr, ...) @printf(ptr @.str6, i32 42)
+	call void (ptr, ...) @printf(ptr @.str.test.6, i32 42)
 	ret void
 }
 declare i32 @printf(ptr, ...)
-@.str6 = private unnamed_addr constant [11 x i8] c"hello %d!\0A\00"
+@.str.test.6 = private unnamed_addr constant [11 x i8] c"hello %d!\0A\00"

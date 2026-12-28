@@ -469,7 +469,8 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 		if (insn->op == IR_FUNC || insn->op == IR_SYM) {
 			fprintf(f, "@%s", ir_get_str(ctx, insn->val.name));
 		} else if (insn->op == IR_STR) {
-			fprintf(f, "@.str%d", -ref);
+			ir_llvm_backend_data *data = ctx->data;
+			fprintf(f, "@.str.%s.%d", data->func_name, -ref);
 		} else if (insn->op == IR_ADDR) {
 			if (insn->val.addr == 0) {
 				fprintf(f, "null");
@@ -1933,7 +1934,7 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 			size_t j;
 
 			IR_ASSERT(len < 0x7fffffff);
-			fprintf(f, "@.str%d = private unnamed_addr constant [%d x i8] c\"", i, (int)len + 1);
+			fprintf(f, "@.str.%s.%d = private unnamed_addr constant [%d x i8] c\"", data.func_name, i, (int)len + 1);
 			for (j = 0; j < len; j++) {
 				char c = str[j];
 

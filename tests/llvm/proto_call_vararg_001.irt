@@ -14,7 +14,7 @@
 define i32 @test(ptr %d2)
 {
 	%d3 = bitcast ptr %d2 to ptr
-	%d4 = call i32 (ptr, ...) %d3(ptr @.str5, i32 42)
+	%d4 = call i32 (ptr, ...) %d3(ptr @.str.test.5, i32 42)
 	ret i32 %d4
 }
-@.str5 = private unnamed_addr constant [11 x i8] c"hello %d!\0A\00"
+@.str.test.5 = private unnamed_addr constant [11 x i8] c"hello %d!\0A\00"
