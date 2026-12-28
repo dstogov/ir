@@ -1,0 +1,96 @@
+--TEST--
+Shift a value in memory by a constant with bit 7 set
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func shl(uintptr_t): void
+{
+	int32_t c = 200;
+	l_1 = START(l_4);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	uint32_t x, l_2 = LOAD(l_1, p);
+	uint32_t r = SHL(x, c);
+	l_3 = STORE(l_2, p, r);
+	l_4 = RETURN(l_3, null);
+}
+func shr(uintptr_t): void
+{
+	int32_t c = -1;
+	l_1 = START(l_4);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	uint32_t x, l_2 = LOAD(l_1, p);
+	uint32_t r = SHR(x, c);
+	l_3 = STORE(l_2, p, r);
+	l_4 = RETURN(l_3, null);
+}
+func sar(uintptr_t): void
+{
+	int32_t c = -1;
+	l_1 = START(l_4);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t x, l_2 = LOAD(l_1, p);
+	int32_t r = SAR(x, c);
+	l_3 = STORE(l_2, p, r);
+	l_4 = RETURN(l_3, null);
+}
+func rol(uintptr_t): void
+{
+	int32_t c = -1;
+	l_1 = START(l_4);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	uint32_t x, l_2 = LOAD(l_1, p);
+	uint32_t r = ROL(x, c);
+	l_3 = STORE(l_2, p, r);
+	l_4 = RETURN(l_3, null);
+}
+func ror(uintptr_t): void
+{
+	int32_t c = 200;
+	l_1 = START(l_4);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	uint32_t x, l_2 = LOAD(l_1, p);
+	uint32_t r = ROR(x, c);
+	l_3 = STORE(l_2, p, r);
+	l_4 = RETURN(l_3, null);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%x\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f_shl = func shl(uintptr_t): void;
+	uintptr_t f_shr = func shr(uintptr_t): void;
+	uintptr_t f_sar = func sar(uintptr_t): void;
+	uintptr_t f_rol = func rol(uintptr_t): void;
+	uintptr_t f_ror = func ror(uintptr_t): void;
+	int32_t zero = 0;
+	uint32_t v = 0x87654321;
+	uintptr_t size = 16;
+	l_1 = START(l_ret);
+	uintptr_t p, l_2 = ALLOCA(l_1, size);
+	l_shl1 = STORE(l_2, p, v);
+	l_shl2 = CALL/1(l_shl1, f_shl, p);
+	uint32_t r_shl, l_shl3 = LOAD(l_shl2, p);
+	int32_t q_shl, l_shl4 = CALL/2(l_shl3, pf, fmt, r_shl);
+	l_shr1 = STORE(l_shl4, p, v);
+	l_shr2 = CALL/1(l_shr1, f_shr, p);
+	uint32_t r_shr, l_shr3 = LOAD(l_shr2, p);
+	int32_t q_shr, l_shr4 = CALL/2(l_shr3, pf, fmt, r_shr);
+	l_sar1 = STORE(l_shr4, p, v);
+	l_sar2 = CALL/1(l_sar1, f_sar, p);
+	uint32_t r_sar, l_sar3 = LOAD(l_sar2, p);
+	int32_t q_sar, l_sar4 = CALL/2(l_sar3, pf, fmt, r_sar);
+	l_rol1 = STORE(l_sar4, p, v);
+	l_rol2 = CALL/1(l_rol1, f_rol, p);
+	uint32_t r_rol, l_rol3 = LOAD(l_rol2, p);
+	int32_t q_rol, l_rol4 = CALL/2(l_rol3, pf, fmt, r_rol);
+	l_ror1 = STORE(l_rol4, p, v);
+	l_ror2 = CALL/1(l_ror1, f_ror, p);
+	uint32_t r_ror, l_ror3 = LOAD(l_ror2, p);
+	int32_t q_ror, l_ror4 = CALL/2(l_ror3, pf, fmt, r_ror);
+	l_ret = RETURN(l_ror4, zero);
+}
+--EXPECT--
+65432100
+1
+ffffffff
+c3b2a190
+21876543
