@@ -599,25 +599,27 @@ static void ir_emit_binary_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, cons
 
 	if (insn->type == IR_ADDR) {
 		type = sizeof(void*) == 8 ? IR_U64 : IR_U32;
-		if (!IR_IS_CONST_REF(insn->op1) && ctx->ir_base[insn->op1].type != IR_I64 && ctx->ir_base[insn->op1].type != IR_U64) {
+		if ((!IR_IS_CONST_REF(insn->op1) || IR_IS_SYM_CONST(ctx->ir_base[insn->op1].op))
+		 && ctx->ir_base[insn->op1].type != IR_I64 && ctx->ir_base[insn->op1].type != IR_U64) {
 			fprintf(f, "\t%%t%d_1 = ptrtoint ptr ", def);
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, " to i64\n");
 		}
-		if (!IR_IS_CONST_REF(insn->op2) && ctx->ir_base[insn->op2].type != IR_I64 && ctx->ir_base[insn->op2].type != IR_U64) {
+		if ((!IR_IS_CONST_REF(insn->op2) || IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op))
+		 && ctx->ir_base[insn->op2].type != IR_I64 && ctx->ir_base[insn->op2].type != IR_U64) {
 			fprintf(f, "\t%%t%d_2 = ptrtoint ptr ", def);
 			ir_emit_ref(ctx, f, insn->op2);
 			fprintf(f, " to i64\n");
 		}
 		fprintf(f, "\t%%t%d = %s %s ", def, uop ? uop : op, ir_type_llvm_name[type]);
-		if (IR_IS_CONST_REF(insn->op1)) {
+		if (IR_IS_CONST_REF(insn->op1) && !IR_IS_SYM_CONST(ctx->ir_base[insn->op1].op)) {
 			fprintf(f, "%" PRIu64 ", ", ctx->ir_base[insn->op1].val.u64);
 		} else if (ctx->ir_base[insn->op1].type == IR_I64 || ctx->ir_base[insn->op1].type == IR_U64) {
 			fprintf(f, "%%d%d, ", insn->op1);
 		} else {
 			fprintf(f, "%%t%d_1, ", def);
 		}
-		if (IR_IS_CONST_REF(insn->op2)) {
+		if (IR_IS_CONST_REF(insn->op2) && !IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op)) {
 			fprintf(f, "%" PRIu64 "\n", ctx->ir_base[insn->op2].val.u64);
 		} else if (ctx->ir_base[insn->op2].type == IR_I64 || ctx->ir_base[insn->op2].type == IR_U64) {
 			fprintf(f, "%%d%d\n", insn->op2);
