@@ -572,7 +572,7 @@ static bool ir_check_case_add(ir_arena **arena, ir_check_case **root, uint64_t m
 					p = p->right;
 				} else if (min == p->max + 1) {
 					p->max = max;
-					return p;
+					return 1;
 				} else {
 					q = ir_arena_alloc(arena, sizeof(ir_check_case));
 					p->right = q;
@@ -584,7 +584,7 @@ static bool ir_check_case_add(ir_arena **arena, ir_check_case **root, uint64_t m
 					p = p->left;
 				} else if (max + 1 == p->min) {
 					p->min = min;
-					return p;
+					return 1;
 				} else {
 					q = ir_arena_alloc(arena, sizeof(ir_check_case));
 					p->left = q;
