@@ -1,6 +1,7 @@
 --TEST--
 x86-64: BT is used for comparisons other than EQ and NE
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int64_t): int32_t
 {
         int64_t k = -9223372036854775808;

@@ -1,6 +1,7 @@
 --TEST--
 x86: spilled operand of a memory ADD_OV is not reloaded
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func id(int64_t, int64_t): int64_t
 {
         int64_t k = 1000;

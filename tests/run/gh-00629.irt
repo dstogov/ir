@@ -1,6 +1,7 @@
 --TEST--
 x86: a comparison shared by IF and COND reads an invalid address
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(int32_t): int32_t
 {
         int32_t one = 1;

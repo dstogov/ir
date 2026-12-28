@@ -10,6 +10,7 @@ x86*
 -O1 -mno-bmi1 --run
 -O2 -mno-bmi1 --run
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uintptr_t): int32_t
 {
         l_1 = START(l_3);

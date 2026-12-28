@@ -1,6 +1,7 @@
 --TEST--
 x86-64: INT2FP of uint32_t uses the upper half of the register
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint32_t): double
 {
         l_1 = START(l_2);

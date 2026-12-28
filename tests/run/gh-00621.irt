@@ -1,6 +1,7 @@
 --TEST--
 AArch64: CTPOP reads v0 instead of its operand
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(double, int32_t): int32_t
 {
         l_1 = START(l_2);
