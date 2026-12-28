@@ -1096,6 +1096,13 @@ static void ir_emit_reduce(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	ir_emit_def_ref(ctx, f, def);
 	fprintf(f, "call %s @llvm.vector.reduce.%s.v%d%s(", ir_type_llvm_name[ret_type], op,
 		IR_VECTOR_LENGTH(type), ir_type_llvm_name[IR_VECTOR_BASE_TYPE(type)]);
+	if (IR_IS_TYPE_FP(ret_type)) {
+		if (insn->op2 == IR_ADD) {
+			fprintf(f, "%s 0.0, ", ir_type_llvm_name[ret_type]);
+		} else if (insn->op2 == IR_ADD) {
+			fprintf(f, "%s 1.0, ", ir_type_llvm_name[ret_type]);
+		}
+	}
 	ir_emit_llvm_type_name(type, f);
 	fprintf(f, " ");
 	ir_emit_ref(ctx, f, insn->op1);
