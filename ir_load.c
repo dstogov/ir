@@ -1350,7 +1350,7 @@ static int parse_ir(int sym, ir_loader *loader) {
 	uint32_t flags = 0;
 	size_t size;
 	uint32_t params_count;
-	uint8_t param_types[256];
+	uint8_t param_types[IR_MAX_PROTO_PARAMS];
 	p.ctx = &ctx;
 	const char *str;
 	size_t len;
@@ -1772,8 +1772,8 @@ _yy_state_98:
 				}
 				sym = get_sym();
 				sym = parse_type(sym, &t);
+				if (n >= IR_MAX_PROTO_PARAMS) yy_error("too many params");
 				param_types[n++] = t;
-				if (n > 256) yy_error("too many params");
 			}
 			if (alt98 == 101) {
 				sym = get_sym();

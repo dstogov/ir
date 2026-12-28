@@ -367,7 +367,7 @@ ir(ir_loader *loader):
 	{uint32_t flags = 0;}
 	{size_t size;}
 	{uint32_t params_count;}
-	{uint8_t param_types[256];}
+	{uint8_t param_types[IR_MAX_PROTO_PARAMS];}
 	{p.ctx = &ctx;}
 	{const char *str;}
 	{size_t len;}
@@ -606,8 +606,8 @@ ir_func_proto(ir_parser_ctx *p, uint32_t *flags, uint8_t *ret_type, uint32_t *pa
 			(
 				","
 				type(&t)
+				{if (n >= IR_MAX_PROTO_PARAMS) yy_error("too many params");}
 				{param_types[n++] = t;}
-				{if (n > 256) yy_error("too many params");}
 			)*
 			(
 				","

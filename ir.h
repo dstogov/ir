@@ -854,7 +854,7 @@ ir_str ir_stringl(ir_ctx *ctx, const char *s, size_t len);
 const char *ir_get_str(const ir_ctx *ctx, ir_str idx);
 const char *ir_get_strl(const ir_ctx *ctx, ir_str idx, size_t *len);
 
-#define IR_MAX_PROTO_PARAMS 255
+#define IR_MAX_PROTO_PARAMS 256
 
 typedef struct _ir_proto_t {
 	uint8_t flags; /* first 8 bits of ir_ctx.flags */
