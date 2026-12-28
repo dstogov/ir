@@ -503,14 +503,29 @@ static void ir_emit_unsigned_comparison_op(ir_ctx *ctx, FILE *f, int def, ir_ins
 static void ir_emit_unordered(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 {
 	ir_emit_def_ref(ctx, f, def);
-	if (insn->op == IR_ORDERED) {
-		fprintf(f, "!");
+	if (IR_IS_TYPE_VECTOR(insn->type)) {
+		if (insn->op == IR_UNORDERED) {
+			fprintf(f, "~");
+		}
+		fprintf(f, "((");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " <= ");
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ") | (");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " > ");
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, "));\n");
+	} else {
+		if (insn->op == IR_ORDERED) {
+			fprintf(f, "!");
+		}
+		fprintf(f, "__builtin_isunordered(");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, ", ");
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ");\n");
 	}
-	fprintf(f, "__builtin_isunordered(");
-	ir_emit_ref(ctx, f, insn->op1);
-	fprintf(f, ", ");
-	ir_emit_ref(ctx, f, insn->op2);
-	fprintf(f, ");\n");
 }
 
 static void ir_emit_rol_ror(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, const char *op1, const char *op2)
