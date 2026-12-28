@@ -1056,7 +1056,8 @@ int ir_reg_alloc_fast(ir_ctx *ctx)
 						_add_reg(&data, ctx->ir_base[input].type, IR_LOAD_SUB_REF, use_pos, reg, use_flags,
 							IR_UNUSED, i, j, input);
 					} else {
-						if ((ctx->rules[input] & (IR_FUSED|IR_SKIPPED)) == IR_FUSED) {
+						if ((ctx->rules[input] & (IR_FUSED|IR_SKIPPED)) == IR_FUSED
+						 && insn->op != IR_OVERFLOW) {
 							ir_add_fusion_data(ctx, i, input, &data, bb->start);
 						} else if (ctx->rules[input] == (IR_SKIPPED|IR_RLOAD)) {
 							ir_set_alocated_reg(ctx, i, j, ctx->ir_base[input].op2);
