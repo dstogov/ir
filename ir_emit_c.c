@@ -1336,7 +1336,13 @@ static void ir_emit_vload(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	}
 	IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
 	if (insn->op == IR_VLOAD) {
-		fprintf(f, "%s;\n", ir_get_str(ctx, var->op2));
+		if (var->type == insn->type) {
+			fprintf(f, "%s;\n", ir_get_str(ctx, var->op2));
+		} else {
+			fprintf(f, "*((");
+			ir_emit_c_type_name(insn->type, f);
+			fprintf(f, "*)&%s);\n", ir_get_str(ctx, var->op2));
+		}
 	} else {
 		fprintf(f, "*((volatile ");
 		ir_emit_c_type_name(insn->type, f);
@@ -1352,11 +1358,17 @@ static void ir_emit_vstore(ir_ctx *ctx, FILE *f, ir_insn *insn)
 	var = &ctx->ir_base[insn->op2];
 	IR_ASSERT(var->op == IR_VAR/* || var->op == IR_PARAM*/);
 	if (insn->op == IR_VSTORE) {
-		fprintf(f, "\t%s = ", ir_get_str(ctx, var->op2));
+		if (var->type == ctx->ir_base[insn->op3].type) {
+			fprintf(f, "\t%s = ", ir_get_str(ctx, var->op2));
+		} else {
+			fprintf(f, "\t*((");
+			ir_emit_c_type_name(ctx->ir_base[insn->op3].type, f);
+			fprintf(f, "*)&%s) = ", ir_get_str(ctx, var->op2));
+		}
 	} else {
 		IR_ASSERT(insn->op == IR_VSTORE_v);
 		fprintf(f, "\t*((volatile ");
-		ir_emit_c_type_name(var->type, f);
+		ir_emit_c_type_name(ctx->ir_base[insn->op3].type, f);
 		fprintf(f, "*)&%s) = ", ir_get_str(ctx, var->op2));
 	}
 	ir_emit_ref(ctx, f, insn->op3);
