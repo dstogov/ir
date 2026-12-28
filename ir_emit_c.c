@@ -899,7 +899,7 @@ static void ir_emit_overflow_math(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, 
 	fprintf(f, "__builtin_%s%s%s_overflow(",
 		ir_type_size[type] < 4 ? "" : (IR_IS_TYPE_SIGNED(type) ? "s" : "u"),
 		func,
-		ir_type_size[type] == 8 ? "ll" : "");
+		ir_type_size[type] == 8 ? (sizeof(long) == 8 ? "l" : "ll") : "");
 	ir_emit_ref(ctx, f, insn->op1);
 	fprintf(f, ", ");
 	ir_emit_ref(ctx, f, insn->op2);
