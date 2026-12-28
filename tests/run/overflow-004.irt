@@ -3,9 +3,9 @@ OVERFLOW and branch (64-bit)
 --CODE--
 func @main(): int32_t;
 extern func @printf(uintptr_t, ...): int32_t;
-func @add_ov_i(int64_t, int32_t): int32_t;
-func @sub_ov_i(int64_t, int32_t): int32_t;
-func @mul_ov_i(int64_t, int32_t): int32_t;
+func @add_ov_i(int64_t, int64_t): int32_t;
+func @sub_ov_i(int64_t, int64_t): int32_t;
+func @mul_ov_i(int64_t, int64_t): int32_t;
 func @add_ov_u(uint64_t, uint64_t): int32_t;
 func @sub_ov_u(uint64_t, uint64_t): int32_t;
 func @mul_ov_u(uint64_t, uint64_t): int32_t;
