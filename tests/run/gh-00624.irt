@@ -1,0 +1,33 @@
+--TEST--
+x86-64: BT is used for comparisons other than EQ and NE
+--CODE--
+func test(int64_t): int32_t
+{
+        int64_t k = -9223372036854775808;
+        int64_t z = 0;
+        int32_t c_1 = 1;
+        int32_t c_2 = 2;
+        l_1 = START(l_6);
+        int64_t x = PARAM(l_1, "x", 1);
+        int64_t a = AND(x, k);
+        bool c = LE(a, z);
+        l_2 = IF(l_1, c);
+        l_3 = IF_TRUE(l_2);
+        l_4 = RETURN(l_3, c_1);
+        l_5 = IF_FALSE(l_2);
+        l_6 = RETURN(l_5, c_2, l_4);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int64_t): int32_t;
+        int32_t zero = 0;
+        int64_t a0 = -1;
+        l_1 = START(l_ret);
+        int32_t r, l_4 = CALL/1(l_1, f, a0);
+        int32_t q, l_6 = CALL/2(l_4, pf, fmt, r);
+        l_ret = RETURN(l_6, zero);
+}
+--EXPECT--
+1
