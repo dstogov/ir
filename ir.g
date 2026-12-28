@@ -606,8 +606,8 @@ ir_func_proto(ir_parser_ctx *p, uint32_t *flags, uint8_t *ret_type, uint32_t *pa
 			(
 				","
 				type(&t)
-				{if (n >= IR_MAX_PROTO_PARAMS) yy_error("too many params");}
 				{param_types[n++] = t;}
+				{if (n >= IR_MAX_PROTO_PARAMS) yy_error("too many params");}
 			)*
 			(
 				","
@@ -669,7 +669,7 @@ ir_insn(ir_parser_ctx *p):
 	{uint8_t ret_type;}
 	{uint32_t flags;}
 	{uint32_t params_count;}
-	{uint8_t param_types[IR_MAX_OPERANDS + 1];}
+	{uint8_t param_types[IR_MAX_PROTO_PARAMS];}
 	{void *ptr, *end;}
 	{ir_type t2;}
 	(
@@ -1057,7 +1057,7 @@ val(ir_parser_ctx *p, uint8_t op, uint32_t n, ir_ref *ref):
 	{uint8_t ret_type;}
 	{uint32_t flags;}
 	{uint32_t params_count;}
-	{uint8_t param_types[256];}
+	{uint8_t param_types[IR_MAX_PROTO_PARAMS];}
 	(	ID(&str, &len)
 		{
 			if (!IR_IS_REF_OPND_KIND(kind)) {
