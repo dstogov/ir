@@ -1,0 +1,77 @@
+--TEST--
+x86: a spilled value passed twice to a call is reloaded only once
+--CODE--
+func h(uintptr_t, uint64_t, uint64_t, int32_t, int64_t, uint32_t, int64_t, int8_t, int8_t, uint32_t): uint64_t
+{
+        uint64_t k = 31;
+        l_1 = START(l_3);
+        uintptr_t p = PARAM(l_1, "p", 1);
+        uint64_t a2 = PARAM(l_1, "a2", 2);
+        uint64_t a3 = PARAM(l_1, "a3", 3);
+        int32_t a4 = PARAM(l_1, "a4", 4);
+        int64_t x = PARAM(l_1, "x", 5);
+        uint32_t a6 = PARAM(l_1, "a6", 6);
+        int64_t a7 = PARAM(l_1, "a7", 7);
+        int8_t a8 = PARAM(l_1, "a8", 8);
+        int8_t a9 = PARAM(l_1, "a9", 9);
+        uint32_t a10 = PARAM(l_1, "a10", 10);
+        uint64_t x1 = BITCAST(x);
+        uint64_t y = XOR(k, x1);
+        uint64_t z = MUL(y, k);
+        l_2 = STORE(l_1, p, z);
+        l_3 = RETURN(l_2, z);
+}
+func test(uintptr_t, uint64_t, int32_t): uint64_t
+{
+        uintptr_t f = func h(uintptr_t, uint64_t, uint64_t, int32_t, int64_t, uint32_t, int64_t, int8_t, int8_t, uint32_t): uint64_t;
+        int8_t c47 = 4;
+        uint32_t c83 = 5;
+        uint32_t c89 = 0;
+        uint32_t c110 = 1;
+        int64_t k0 = 0;
+        l_1 = START(l_9);
+        uintptr_t p1 = PARAM(l_1, "p1", 1);
+        uint64_t p2 = PARAM(l_1, "p2", 2);
+        int32_t p3 = PARAM(l_1, "p3", 3);
+        uint8_t d19, l_2 = LOAD(l_1, p1);
+        int32_t d32 = ZEXT(d19);
+        int8_t d46 = TRUNC(d32);
+        int8_t d48 = SUB(d46, c47);
+        uint64_t t, l_3 = CALL/10(l_2, f, p1, p2, p2, p3, k0, c89, k0, c47, c47, c89);
+        l_4 = END(l_3);
+        l_5 = LOOP_BEGIN(l_4, l_8);
+        uint32_t i = PHI(l_5, c89, i2);
+        bool c = ULT(i, c83);
+        l_6 = IF(l_5, c);
+        l_7 = IF_TRUE(l_6);
+        int64_t t2 = BITCAST(t);
+        uint64_t u, l_7b = CALL/10(l_7, f, p1, t, p2, d32, t2, i, k0, c47, d48, c110);
+        uint32_t i2 = ADD(i, c110);
+        l_8 = LOOP_END(l_7b);
+        l_10 = IF_FALSE(l_6);
+        uint64_t a1 = ZEXT(d19);
+        uint64_t a2 = SEXT(p3);
+        uint64_t a3 = XOR(a1, a2);
+        uint64_t a4, l_11 = LOAD(l_10, p1);
+        uint64_t a5 = ADD(a3, a4);
+        l_9 = RETURN(l_11, a5);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%lld\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t, uint64_t, int32_t): uint64_t;
+        uintptr_t size = 16;
+        uint64_t init = 9;
+        uint64_t a = 1;
+        int32_t b = 2;
+        int32_t zero = 0;
+        l_1 = START(l_ret);
+        uintptr_t buf, l_2 = ALLOCA(l_1, size);
+        l_3 = STORE(l_2, buf, init);
+        uint64_t r, l_4 = CALL/3(l_3, f, buf, a, b);
+        int32_t q, l_5 = CALL/2(l_4, pf, fmt, r);
+        l_ret = RETURN(l_5, zero);
+}
+--EXPECT--
+30701
