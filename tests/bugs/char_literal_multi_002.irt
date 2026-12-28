@@ -1,0 +1,13 @@
+--TEST--
+Abort on a character literal with trailing characters after an escape
+--CODE--
+func main(): int32_t
+{
+	int32_t c = '\nX';
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, c);
+}
+--EXPECT--
+ERROR: multi-character character literal at line 3
+
+exit code = 2
