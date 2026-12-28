@@ -1,0 +1,33 @@
+--TEST--
+x86-64: INT2FP of uint32_t uses the upper half of the register
+--CODE--
+func test(uint32_t): double
+{
+        l_1 = START(l_2);
+        uint32_t x = PARAM(l_1, "x", 1);
+        double r = INT2FP(x);
+        l_2 = RETURN(l_1, r);
+}
+func mid(int64_t): double
+{
+        uintptr_t f = func test(uint32_t): double;
+        l_1 = START(l_3);
+        int64_t x = PARAM(l_1, "x", 1);
+        uint32_t t = TRUNC(x);
+        double r, l_2 = CALL/1(l_1, f, t);
+        l_3 = RETURN(l_2, r);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%f\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func mid(int64_t): double;
+        int64_t a = 4294967301;
+        int32_t z = 0;
+        l_1 = START(l_4);
+        double r, l_2 = CALL/1(l_1, f, a);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_4 = RETURN(l_3, z);
+}
+--EXPECT--
+5.000000
