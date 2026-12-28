@@ -1146,8 +1146,14 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 	ir_block *bb;
 	uint32_t n, *p, use_block;
 	ir_insn *use_insn;
+	ir_type type = ctx->ir_base[insn->op2].type;
 
 	fprintf(f, "\tswitch (");
+	if (type == IR_BOOL) {
+		fprintf(f, "(uint8_t)");
+	} else if (type == IR_ADDR) {
+		fprintf(f, "(uintptr_t)");
+	}
 	ir_emit_ref(ctx, f, insn->op2);
 	fprintf(f, ") {\n");
 
@@ -1158,12 +1164,27 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 		use_insn = &ctx->ir_base[ctx->cfg_blocks[use_block].start];
 		if (use_insn->op == IR_CASE_VAL) {
 			fprintf(f, "\t\tcase ");
+			if (type == IR_BOOL) {
+				fprintf(f, "(uint8_t)");
+			} else if (type == IR_ADDR) {
+				fprintf(f, "(uintptr_t)");
+			}
 			ir_emit_ref(ctx, f, use_insn->op2);
 			fprintf(f, ": goto bb%d;\n", ir_skip_empty_target_blocks(ctx, use_block));
 		} else if (use_insn->op == IR_CASE_RANGE) {
 			fprintf(f, "\t\tcase ");
+			if (type == IR_BOOL) {
+				fprintf(f, "(uint8_t)");
+			} else if (type == IR_ADDR) {
+				fprintf(f, "(uintptr_t)");
+			}
 			ir_emit_ref(ctx, f, use_insn->op2);
 			fprintf(f, " ... ");
+			if (type == IR_BOOL) {
+				fprintf(f, "(uint8_t)");
+			} else if (type == IR_ADDR) {
+				fprintf(f, "(uintptr_t)");
+			}
 			ir_emit_ref(ctx, f, use_insn->op3);
 			fprintf(f, ": goto bb%d;\n", ir_skip_empty_target_blocks(ctx, use_block));
 		} else {
