@@ -3,6 +3,7 @@ Dead store elimination ignores that VA_COPY reads the source va_list
 --TARGET--
 x86*
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
 func test(uint32_t, ...): int32_t
 {
 	uintptr_t sz = 32;
