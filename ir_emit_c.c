@@ -1878,7 +1878,12 @@ static int ir_emit_c_func(ir_ctx *ctx, const char *name, FILE *f)
 					fprintf(f, "va_arg(*(va_list*)");
 					ir_emit_ref(ctx, f, insn->op2);
 					fprintf(f, ", ");
-					ir_emit_c_type_name(insn->type, f);
+					if (insn->type == IR_FLOAT) {
+						/* float va_args passed as double */
+						fprintf(f, "double");
+					} else {
+						ir_emit_c_type_name(insn->type, f);
+					}
 					fprintf(f, ");\n");
 					break;
 				case IR_TRAP:
