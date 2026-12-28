@@ -282,8 +282,10 @@ static void ir_emit_c_const(ir_ctx *ctx, ir_insn *insn, FILE *f)
 		} else {
 			ir_print_const(ctx, insn, f, true);
 		}
-		if (insn->type == IR_U64 && insn->val.u64 > INT64_MAX) {
+		if (insn->type == IR_U64) {
 			fprintf(f, "ULL");
+		} else if (insn->type == IR_I64) {
+			fprintf(f, "LL");
 		}
 	}
 }
