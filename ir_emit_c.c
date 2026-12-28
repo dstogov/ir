@@ -882,6 +882,18 @@ static void ir_emit_minmax_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 static void ir_emit_conditional_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 {
 	ir_emit_def_ref(ctx, f, def);
+	if (IR_IS_TYPE_VECTOR(insn->type)) {
+		fprintf(f, "(");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " & ");
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ") | (~");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " & ");
+		ir_emit_ref(ctx, f, insn->op3);
+		fprintf(f, ");\n");
+		return;
+	}
 	ir_emit_ref(ctx, f, insn->op1);
 	fprintf(f, " ? ");
 	ir_emit_ref(ctx, f, insn->op2);
