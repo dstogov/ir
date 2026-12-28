@@ -2524,11 +2524,11 @@ static int parse_FLOATNUMBER(int sym, uint32_t t, ir_val *val) {
 }
 
 static int parse_CHARACTER(int sym, uint32_t t, ir_val *val) {
-	size_t len = yy_pos - yy_text;
-
 	if (sym != YY_CHARACTER) {
 		yy_error_sym("<CHARACTER> expected, got", sym);
 	}
+	size_t len = yy_pos - yy_text;
+
 	if (!IR_IS_TYPE_INT(t)) yy_error_const_type("character", t);
 	if (len < 3) yy_error("empty <CHARACTER> literal");
 	if ((char)yy_text[1] != '\\') {
@@ -2537,7 +2537,7 @@ static int parse_CHARACTER(int sym, uint32_t t, ir_val *val) {
 	} else {
 		size_t l = 1;
 		val->i64 = (signed char)yy_unescape_char((const char*)yy_text + 2, &l);
-		if (len != l + 3) yy_error("multi-character character literal");
+		if (len != l + 3) yy_error("multi-character <CHARACTER> literal");
 	}
 	ext_int_const(t, val);
 	sym = get_sym();
