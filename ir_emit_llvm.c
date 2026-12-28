@@ -626,6 +626,17 @@ static void ir_emit_binary_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, cons
 		}
 		fprintf(f, "\t%%d%d = inttoptr i64 %%t%d to ptr\n", def, def);
 		return;
+	} else if (insn->op == IR_SUB
+	 && ctx->ir_base[insn->op1].type == IR_ADDR
+	 && ctx->ir_base[insn->op2].type == IR_ADDR) {
+		fprintf(f, "\t%%t%d_1 = ptrtoint ptr ", def);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " to i64\n");
+		fprintf(f, "\t%%t%d_2 = ptrtoint ptr ", def);
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, " to i64\n");
+		fprintf(f, "\t%%d%d = %s i64 %%t%d_1, %%t%d_2\n", def, uop ? uop : op, def, def);
+		return;
 	}
 
 	if (IR_IS_TYPE_VECTOR(insn->type) && insn->op >= IR_SHL && insn->op <= IR_SAR
