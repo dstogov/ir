@@ -465,13 +465,23 @@ static void ir_emit_signed_comparison_op(ir_ctx *ctx, FILE *f, int def, ir_insn 
 	ir_emit_def_ref(ctx, f, def);
 	if (IR_IS_TYPE_INT(t1)) {
 		ir_emit_signed_cast(f, t1);
-	}
-	ir_emit_ref(ctx, f, insn->op1);
-	fprintf(f, " %s ", op);
-	if (IR_IS_TYPE_INT(t2)) {
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " %s ", op);
 		ir_emit_signed_cast(f, t2);
+		ir_emit_ref(ctx, f, insn->op2);
+	} else if (IR_IS_TYPE_VECTOR(t1) && IR_IS_TYPE_UNSIGNED(IR_VECTOR_BASE_TYPE(t1))) {
+		fprintf(f, "__builtin_convertvector(");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, ", %s __attribute__((__vector_size__(%d)))) %s __builtin_convertvector(",
+			ir_type_cname[IR_VECTOR_BASE_TYPE(t1) + (IR_I8 - IR_U8)], IR_VECTOR_SIZE(t1), op);
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ", %s __attribute__((__vector_size__(%d))))",
+			ir_type_cname[IR_VECTOR_BASE_TYPE(t1) + (IR_I8 - IR_U8)], IR_VECTOR_SIZE(t1));
+	} else {
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " %s ", op);
+		ir_emit_ref(ctx, f, insn->op2);
 	}
-	ir_emit_ref(ctx, f, insn->op2);
 	fprintf(f, ";\n");
 }
 
@@ -481,21 +491,36 @@ static void ir_emit_unsigned_comparison_op(ir_ctx *ctx, FILE *f, int def, ir_ins
 
 	IR_ASSERT(t1 == ctx->ir_base[insn->op1].type);
 	ir_emit_def_ref(ctx, f, def);
-	if (t1 == IR_FLOAT || t1 == IR_DOUBLE) {
-		fprintf(f, "!(");
-	} else {
+	if (IR_IS_TYPE_INT(t1)) {
 		ir_emit_unsigned_cast(f, t1);
-	}
-	ir_emit_ref(ctx, f, insn->op1);
-	if (t1 == IR_FLOAT || t1 == IR_DOUBLE) {
-		fprintf(f, " %s ", fop);
-	} else {
+		ir_emit_ref(ctx, f, insn->op1);
 		fprintf(f, " %s ", op);
 		ir_emit_unsigned_cast(f, t1);
-	}
-	ir_emit_ref(ctx, f, insn->op2);
-	if (t1 == IR_FLOAT || t1 == IR_DOUBLE) {
+		ir_emit_ref(ctx, f, insn->op2);
+	} else if (IR_IS_TYPE_FP(t1)) {
+		fprintf(f, "!(");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " %s ", fop);
+		ir_emit_ref(ctx, f, insn->op2);
 		fprintf(f, ")");
+	} else if (IR_IS_TYPE_VECTOR(t1) && IR_IS_TYPE_FP(IR_VECTOR_BASE_TYPE(t1))) {
+		fprintf(f, "~(");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " %s ", fop);
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ")");
+	} else if (IR_IS_TYPE_VECTOR(t1) && IR_IS_TYPE_SIGNED(IR_VECTOR_BASE_TYPE(t1))) {
+		fprintf(f, "__builtin_convertvector(");
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, ", %s __attribute__((__vector_size__(%d)))) %s __builtin_convertvector(",
+			ir_type_cname[IR_VECTOR_BASE_TYPE(t1) - (IR_I8 - IR_U8)], IR_VECTOR_SIZE(t1), op);
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, ", %s __attribute__((__vector_size__(%d))))",
+			ir_type_cname[IR_VECTOR_BASE_TYPE(t1) - (IR_I8 - IR_U8)], IR_VECTOR_SIZE(t1));
+	} else {
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " %s ", op);
+		ir_emit_ref(ctx, f, insn->op2);
 	}
 	fprintf(f, ";\n");
 }
