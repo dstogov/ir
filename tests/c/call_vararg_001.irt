@@ -12,10 +12,10 @@ func test(uintptr_t, char): int32_t
 	l_3 = RETURN(l_2, ret);
 }
 --EXPECT--
-extern int32_t printf(uintptr_t, ...);
-int32_t test(uintptr_t fmt, char x)
+extern int32_t printf(ptr_t, ...);
+int32_t test(ptr_t fmt, char x)
 {
-	uintptr_t d_1 = fmt;
+	ptr_t d_1 = fmt;
 	char d_2 = x;
 	int32_t d_3;
 	d_3 = printf(d_1, (int8_t)d_2);
