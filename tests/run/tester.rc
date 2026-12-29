@@ -1,0 +1,4 @@
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run

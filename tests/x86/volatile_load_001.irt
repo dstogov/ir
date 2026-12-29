@@ -1,0 +1,70 @@
+--TEST--
+Unused volatile loads are performed (i386)
+--ARGS--
+-O1 -S
+--CODE--
+func load_v_i8(uintptr_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int8_t x, l_2 = LOAD_v(l_1, p);
+	l_3 = RETURN(l_2, c_0);
+}
+func load_v_i64(uintptr_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_3);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	uint64_t x, l_2 = LOAD_v(l_1, p);
+	l_3 = RETURN(l_2, c_0);
+}
+func vload_v_i8(int8_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_4);
+	int8_t a = PARAM(l_1, "a", 1);
+	int8_t v = VAR(l_1, "v");
+	l_2 = VSTORE(l_1, v, a);
+	int8_t x, l_3 = VLOAD_v(l_2, v);
+	l_4 = RETURN(l_3, c_0);
+}
+func vload_v_i64(uint64_t): int32_t
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_4);
+	uint64_t a = PARAM(l_1, "a", 1);
+	uint64_t v = VAR(l_1, "v");
+	l_2 = VSTORE(l_1, v, a);
+	uint64_t x, l_3 = VLOAD_v(l_2, v);
+	l_4 = RETURN(l_3, c_0);
+}
+--EXPECT--
+load_v_i8:
+	movl 4(%esp), %eax
+	movb (%eax), %cl
+	xorl %eax, %eax
+	retl
+
+load_v_i64:
+	movl 4(%esp), %eax
+	movl (%eax), %ecx
+	movl 4(%eax), %ecx
+	xorl %eax, %eax
+	retl
+
+vload_v_i8:
+	subl $4, %esp
+	movb 8(%esp), %al
+	xorl %eax, %eax
+	addl $4, %esp
+	retl
+
+vload_v_i64:
+	subl $8, %esp
+	movl 0xc(%esp), %eax
+	movl 0x10(%esp), %eax
+	xorl %eax, %eax
+	addl $8, %esp
+	retl
+

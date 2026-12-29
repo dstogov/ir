@@ -1,0 +1,18 @@
+--TEST--
+CALL and TAILCALL must have a target
+--CODE--
+{
+	l_1 = START(l_5);
+	int32_t d_2, l_2 = CALL(l_1);
+	l_3 = CALL(l_2);
+	int32_t d_4, l_4 = TAILCALL(l_3);
+	l_5 = UNREACHABLE(l_4);
+}
+--EXPECT--
+ir_base[2] CALL must have a target
+ir_base[3] CALL must have a target
+ir_base[4] TAILCALL must have a target
+ERROR: IR check failed
+ERROR: function compilation failed at line 8
+
+exit code = 2

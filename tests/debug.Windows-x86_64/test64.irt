@@ -1,7 +1,5 @@
 --TEST--
 Mandelbrot Test
---TARGET--
-x86_64-windows
 --ARGS--
 -S
 --CODE--
@@ -16,8 +14,8 @@ x86_64-windows
 	double c_8 = 16;
 	int64_t c_9 = 8589935592;
 	l_1 = START(l_35);
-	double d_2 = PARAM(l_1, "x", 0);
-	double d_3 = PARAM(l_1, "y", 1);
+	double d_2 = PARAM(l_1, "x", 1);
+	double d_3 = PARAM(l_1, "y", 2);
 	double d_4 = VAR(l_1, "cr");
 	double d_5 = SUB(d_3, c_4);
 	double d_6 = VAR(l_1, "ci");
@@ -55,12 +53,12 @@ x86_64-windows
 }
 --EXPECT--
 test:
-	subq $8, %rsp
-	movsd %xmm6, (%rsp)
-	subsd .L4(%rip), %xmm1
+	subq $0x18, %rsp
+	movdqa %xmm6, (%rsp)
+	subsd .L5(%rip), %xmm1
 	xorpd %xmm3, %xmm3
-	movabsq $0x200000000, %rax
 	xorpd %xmm2, %xmm2
+	movabsq $0x200000000, %rax
 	jmp .L2
 	nop
 	nop
@@ -88,22 +86,21 @@ test:
 	mulsd %xmm5, %xmm5
 	movapd %xmm5, %xmm6
 	addsd %xmm4, %xmm6
-	ucomisd .L5(%rip), %xmm6
-	ja .L3
+	ucomisd .L6(%rip), %xmm6
+	ja .L4
 	movabsq $0x2000003e8, %rcx
 	cmpq %rcx, %rax
 	jle .L1
 	movabsq $0x200000000, %rax
-	movsd (%rsp), %xmm6
-	addq $8, %rsp
-	retq
 .L3:
-	movsd (%rsp), %xmm6
-	addq $8, %rsp
+	movdqa (%rsp), %xmm6
+	addq $0x18, %rsp
 	retq
+.L4:
+	jmp .L3
 .rodata
 	.db 0x90, 0x90, 0x90, 0x90, 0x90
-.L4:
-	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0x3f
 .L5:
+	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0x3f
+.L6:
 	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x40

@@ -1,7 +1,5 @@
 --TEST--
 Mandelbrot Test (-mavx)
---TARGET--
-x86_64-windows
 --ARGS--
 -S -mavx
 --CODE--
@@ -16,8 +14,8 @@ x86_64-windows
 	double c_8 = 16;
 	int32_t c_9 = 1000;
 	l_1 = START(l_35);
-	double d_2 = PARAM(l_1, "x", 0);
-	double d_3 = PARAM(l_1, "y", 1);
+	double d_2 = PARAM(l_1, "x", 1);
+	double d_3 = PARAM(l_1, "y", 2);
 	double d_4 = VAR(l_1, "cr");
 	double d_5 = SUB(d_3, c_4);
 	double d_6 = VAR(l_1, "ci");
@@ -55,13 +53,14 @@ x86_64-windows
 }
 --EXPECT--
 test:
-	subq $8, %rsp
-	vmovsd %xmm6, (%rsp)
-	vsubsd .L4(%rip), %xmm1, %xmm1
+	subq $0x18, %rsp
+	vmovdqa %xmm6, (%rsp)
+	vsubsd .L5(%rip), %xmm1, %xmm1
 	vxorpd %xmm3, %xmm3, %xmm3
-	xorl %eax, %eax
 	vxorpd %xmm2, %xmm2, %xmm2
+	xorl %eax, %eax
 	jmp .L2
+	nop
 	nop
 	nop
 .L1:
@@ -75,21 +74,20 @@ test:
 	vmulsd %xmm2, %xmm2, %xmm4
 	vmulsd %xmm3, %xmm3, %xmm5
 	vaddsd %xmm4, %xmm5, %xmm6
-	vucomisd .L5(%rip), %xmm6
-	ja .L3
+	vucomisd .L6(%rip), %xmm6
+	ja .L4
 	cmpl $0x3e8, %eax
 	jle .L1
 	xorl %eax, %eax
-	vmovsd (%rsp), %xmm6
-	addq $8, %rsp
-	retq
 .L3:
-	vmovsd (%rsp), %xmm6
-	addq $8, %rsp
+	vmovdqa (%rsp), %xmm6
+	addq $0x18, %rsp
 	retq
+.L4:
+	jmp .L3
 .rodata
 	.db 0x90, 0x90, 0x90, 0x90, 0x90
-.L4:
-	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0x3f
 .L5:
+	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xe0, 0x3f
+.L6:
 	.db 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x30, 0x40

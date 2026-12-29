@@ -1,7 +1,5 @@
 --TEST--
 001: constant function address tailcall emits a typed function pointer
---ARGS--
---emit-c
 --CODE--
 {
 	uintptr_t c_1 = func *0x1234(void): int32_t;
@@ -12,5 +10,5 @@
 --EXPECT--
 int32_t test(void)
 {
-	return ((int32_t (*)(void))0x1234)();
+	return ((int32_t (*)(void))((ptr_t)0x1234))();
 }

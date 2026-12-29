@@ -1,0 +1,20 @@
+--TEST--
+MOD result type must be a vector of integers
+--CODE--
+{
+	l_1 = START(l_7);
+	<float*4> d_2 = PARAM(l_1, "x", 1);
+	<double*2> d_3 = PARAM(l_1, "y", 2);
+	<int32_t*4> d_4 = PARAM(l_1, "z", 3);
+	<float*4> d_5 = MOD(d_2, d_2);
+	<double*2> d_6 = MOD(d_3, d_3);
+	<int32_t*4> d_7 = MOD(d_4, d_4);
+	l_7 = RETURN(l_1, d_7);
+}
+--EXPECT--
+ir_base[5].type must be integer or vector (instruction MOD)
+ir_base[6].type must be integer or vector (instruction MOD)
+ERROR: IR check failed
+ERROR: function compilation failed at line 11
+
+exit code = 2

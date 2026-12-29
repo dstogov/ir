@@ -1,0 +1,33 @@
+--TEST--
+Induction variable used through ZEXT is not widened: uint8_t counting up wraps to 0
+--ARGS--
+-O2 --run
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+static const @format[4] = "%d\n\000";
+func @main(): int32_t
+{
+	uint8_t c_1 = 1;
+	uint8_t c_3 = 3;
+	int32_t c_0 = 0;
+	int32_t c_i1 = 1;
+	uintptr_t c_f = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t c_s = sym(@format);
+	l_1 = START(l_ret);
+	l_2 = END(l_1);
+	l_3 = LOOP_BEGIN(l_2, l_le);
+	uint8_t u = PHI(l_3, c_1, u_1);
+	int32_t n = PHI(l_3, c_0, n_1);
+	int32_t x = ZEXT(u);
+	bool c = GT(x, c_0);
+	l_if = IF(l_3, c);
+	l_t = IF_TRUE(l_if);
+	int32_t n_1 = ADD(n, c_i1);
+	uint8_t u_1 = ADD(u, c_3);
+	l_le = LOOP_END(l_t);
+	l_f = IF_FALSE(l_if);
+	int32_t printed, l_call = CALL/2(l_f, c_f, c_s, n);
+	l_ret = RETURN(l_call, c_0);
+}
+--EXPECT--
+85

@@ -1,0 +1,37 @@
+--TEST--
+002: COND(AND(x, 64-bit mask), fp, fp) selects the true operand when the bit is set
+--TARGET--
+*64*
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @test(int64_t, double, double): double;
+static const @fmt[7] = "%g %g\n\000";
+func @test(int64_t, double, double): double
+{
+	l_1 = START(l_5);
+	int64_t x = PARAM(l_1, "x", 1);
+	double a = PARAM(l_1, "a", 2);
+	double b = PARAM(l_1, "b", 3);
+	int64_t c_1 = 0x100000000;
+	int64_t m = AND(x, c_1);
+	double r = COND(m, a, b);
+	l_5 = RETURN(l_1, r);
+}
+func @main(): int32_t
+{
+	uintptr_t t = func @test(int64_t, double, double): double;
+	uintptr_t p = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = sym(@fmt);
+	int32_t c_0 = 0;
+	int64_t c_0l = 0;
+	int64_t c_bit = 0x100000000;
+	double c_a = 1.5;
+	double c_b = 2.5;
+	l_1 = START(l_5);
+	double r1, l_2 = CALL/3(l_1, t, c_bit, c_a, c_b);
+	double r2, l_3 = CALL/3(l_2, t, c_0l, c_a, c_b);
+	l_4 = CALL/3(l_3, p, fmt, r1, r2);
+	l_5 = RETURN(l_4, c_0);
+}
+--EXPECT--
+1.5 2.5

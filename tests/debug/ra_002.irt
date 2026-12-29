@@ -1,7 +1,5 @@
 --TEST--
 002: Register Allocation (spill load into result - movsd (%rsp), %xmm1)
---TARGET--
-x86_64-*-sysv
 --ARGS--
 -S
 --CODE--
@@ -11,7 +9,7 @@ x86_64-*-sysv
 	l_1 = START(l_3);
 	double x = PARAM(l_1, "x", 1);
 	double y = PARAM(l_1, "y", 2);
-	double z = PARAM(l_1, "z", 2);
+	double z = PARAM(l_1, "z", 3);
 	l_2 = CALL(l_1, fn, format);
 	double ret1 = SUB(x, y);
 	double ret2 = SUB(y, z);

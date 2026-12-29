@@ -1,0 +1,48 @@
+--TEST--
+005: Don't combine ROL/ROR from ADD with variable counts
+--CODE--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 32;
+	int32_t c_5 = 31;
+	l_1 = START(l_12);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = SHL(d_2, d_3);
+	int32_t d_5 = SUB(c_4, d_3);
+	int32_t d_6 = SHR(d_2, d_5);
+	int32_t d_7 = ADD(d_4, d_6);
+	int32_t d_8 = NEG(d_3);
+	int32_t d_9 = AND(d_8, c_5);
+	int32_t d_10 = SHR(d_2, d_9);
+	int32_t d_11 = ADD(d_4, d_10);
+	int32_t d_12 = OR(d_4, d_10);
+	int32_t d_13 = ADD(d_7, d_11);
+	int32_t d_14 = ADD(d_13, d_12);
+	l_12 = RETURN(l_1, d_14);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 32;
+	int32_t c_5 = 31;
+	l_1 = START(l_15);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = SHL(d_2, d_3);
+	int32_t d_5 = SUB(c_4, d_3);
+	int32_t d_6 = SHR(d_2, d_5);
+	int32_t d_7 = ADD(d_6, d_4);
+	int32_t d_8 = NEG(d_3);
+	int32_t d_9 = AND(d_8, c_5);
+	int32_t d_10 = SHR(d_2, d_9);
+	int32_t d_11 = ADD(d_10, d_4);
+	int32_t d_12 = ROL(d_2, d_3);
+	int32_t d_13 = ADD(d_11, d_7);
+	int32_t d_14 = ADD(d_13, d_12);
+	l_15 = RETURN(l_1, d_14);
+}

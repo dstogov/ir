@@ -1,0 +1,40 @@
+--TEST--
+SCCP: TRUNC of vectors with constant lanes (#526)
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+extern func atoi(uintptr_t): int32_t;
+func main(void): int32_t
+{
+	<int32_t*4> c_v = {1, 2, 3, 4};
+	<int8_t*4> c_x = {16, 32, 48, 0};
+	int32_t c_m1 = -1;
+	uint32_t c_0 = 0;
+	uint32_t c_1 = 1;
+	uint32_t c_3 = 3;
+	uintptr_t c_s = "64";
+	uintptr_t c_fmt = "%d %d %d %d\n";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	uintptr_t c_printf = func printf(uintptr_t, ...): int32_t;
+	int32_t c_ret = 0;
+	l_1 = START(l_4);
+	int32_t n, l_2 = CALL/1(l_1, c_atoi, c_s);
+	int8_t b = TRUNC(n);
+	<int8_t*4> x = REPLACE(c_x, c_3, b);
+	<int32_t*4> s = SEXT(x);
+	<int32_t*4> y = XOR(s, c_v);
+	<int8_t*4> t = TRUNC(y);
+	<int32_t*4> m = SPLAT(c_m1);
+	<int8_t*4> tm = TRUNC(m);
+	int8_t t0 = EXTRACT(t, c_0);
+	int8_t t3 = EXTRACT(t, c_3);
+	int8_t m0 = EXTRACT(tm, c_0);
+	int8_t m1 = EXTRACT(tm, c_1);
+	int32_t e0 = SEXT(t0);
+	int32_t e3 = SEXT(t3);
+	int32_t f0 = SEXT(m0);
+	int32_t f1 = SEXT(m1);
+	int32_t r, l_3 = CALL/5(l_2, c_printf, c_fmt, e0, e3, f0, f1);
+	l_4 = RETURN(l_3, c_ret);
+}
+--EXPECT--
+17 68 -1 -1

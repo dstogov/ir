@@ -1,0 +1,27 @@
+--TEST--
+006: add_ov function (fusion into memop with overflow check)
+--CODE--
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 2;
+	l_1 = START(l_8);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t x1, l_2 = LOAD(l_1, p);
+	int32_t x2 = ADD_OV(x1, c_2);
+	l_3 = STORE(l_2, p, x2);
+	bool ov = OVERFLOW(x2);
+	l_4 = IF(l_3, ov);
+	l_5 = IF_TRUE(l_4);
+	l_6 = RETURN(l_5, c_1);
+	l_7 = IF_FALSE(l_4);
+	l_8 = RETURN(l_7, c_2, l_6);
+}
+--EXPECT--
+test:
+	addl $2, (%rdi)
+	jno .L1
+	movl $1, %eax
+	retq
+.L1:
+	movl $2, %eax
+	retq

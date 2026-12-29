@@ -1,0 +1,33 @@
+--TEST--
+Alias analysis must not treat a symbolic ALLOCA size as an integer
+--ARGS--
+--save
+--CODE--
+{
+	uintptr_t size = sym(ext_size);
+	uintptr_t off = 4096;
+	l_1 = START(l_ret);
+	uintptr_t ap, l_alloca = ALLOCA(l_1, size);
+	uintptr_t addr = ADD(ap, off);
+	int32_t v1, l_load1 = LOAD(l_alloca, addr);
+	int32_t va, l_va = VA_ARG(l_load1, ap);
+	int32_t v2, l_load2 = LOAD(l_va, addr);
+	int32_t res = ADD(v1, v2);
+	l_ret = RETURN(l_load2, res);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uintptr_t c_4 = sym(ext_size);
+	uintptr_t c_5 = 0x1000;
+	l_1 = START(l_8);
+	uintptr_t d_2, l_2 = ALLOCA(l_1, c_4);
+	uintptr_t d_3 = ADD(d_2, c_5);
+	int32_t d_4, l_4 = LOAD(l_2, d_3);
+	int32_t d_5, l_5 = VA_ARG(l_4, d_2);
+	int32_t d_6, l_6 = LOAD(l_5, d_3);
+	int32_t d_7 = ADD(d_6, d_4);
+	l_8 = RETURN(l_6, d_7);
+}

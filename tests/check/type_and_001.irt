@@ -1,0 +1,15 @@
+--TEST--
+AND result must be integer
+--CODE--
+{
+	l_1 = START(l_4);
+	double d_2 = PARAM(l_1, "a", 1);
+	double d_3 = AND(d_2, d_2);
+	l_4 = RETURN(l_1, d_3);
+}
+--EXPECT--
+ir_base[3].type must be integer or vector (instruction AND)
+ERROR: IR check failed
+ERROR: function compilation failed at line 7
+
+exit code = 2

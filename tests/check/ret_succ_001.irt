@@ -1,0 +1,16 @@
+--TEST--
+RETURN must not have successors
+--CODE--
+{
+	l_1 = START(l_3);
+	l_2 = RETURN(l_1);
+	l_3 = RETURN(l_2);
+}
+--EXPECT--
+ir_base[2].op (RETURN) must not have successors (1)
+ir_base[3] instruction between basic blocks
+ir_base[3].ops[1] reference (2) must not be BB_END
+ERROR: IR check failed
+ERROR: function compilation failed at line 6
+
+exit code = 2

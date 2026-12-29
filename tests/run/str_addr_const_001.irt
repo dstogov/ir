@@ -1,0 +1,18 @@
+--TEST--
+ADD of a STR constant and an integer constant
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%s\n";
+	uintptr_t str = "abc";
+	uintptr_t c_1 = 1;
+	int32_t z = 0;
+	l_0 = START(l_end);
+	uintptr_t a = ADD(str, c_1);
+	l_p = CALL/2(l_0, fp, fmt, a);
+	l_end = RETURN(l_p, z);
+}
+--EXPECT--
+bc

@@ -1,8 +1,8 @@
 --TEST--
 Hex integer literal is extended from its type width
---ARGS--
---run
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func main(): int32_t
 {
 	int16_t c_1 = 0xfffe;
 	int16_t c_2 = 0;

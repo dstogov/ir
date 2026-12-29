@@ -20,6 +20,17 @@
 # include <alloca.h>
 #endif
 
+#ifdef _WIN32
+/* the stack probe called by ir_emit_chkstk() */
+# ifdef _WIN64
+extern size_t __chkstk(size_t);
+#  define IR_CHKSTK __chkstk
+# else
+extern size_t _chkstk(size_t);
+#  define IR_CHKSTK _chkstk
+# endif
+#endif
+
 #ifndef _WIN32
 # include <sys/time.h>
 static double ir_time(void)
@@ -126,11 +137,17 @@ static void help(const char *cmd)
 		"  --debug-regalloc           - debug register allocator\n"
 		"  --debug-regset <bit-mask>  - restrict available register set\n"
 		"  --debug-bb-scheduling      - debug BB PLCEMENT optimization pass\n"
+		"  --debug-dessa              - debug SSA destruction\n"
+		"  --[no-]verify-ir           - verify IR after each pass (on by default)\n"
+		"  --[no-]abort-on-error      - abort on internal errors (on by default)\n"
+#else
+		"  --[no-]verify-ir           - verify IR after each pass (off by default)\n"
 #endif
 		"Utility Options\n"
 		"  -fsyntax-only              - check the input files for syntax errors, but don't do anything beyond that\n"
 		"  --emit-c                   - convert final IR to C source (implementation is incomplete)\n"
 		"  --emit-llvm                - convert final IR to LLVM code (implementation is incomplete)\n"
+		"  --jit-buffer-size=N        - size of reserved JIT code buffer (default 4MB)\n"
 		"  --dump-size                - dump generated code size\n"
 		"  --dump-time                - dump compilation and execution time\n"
 		"  --target                   - print JIT target\n"
@@ -153,6 +170,7 @@ static void help(const char *cmd)
 #define IR_GDB                      (1<<9)
 
 #define IR_LOAD_ONLY                (1<<10)
+#define IR_VERIFY                   (1<<11)
 
 #define IR_GEN_NATIVE               (IR_RUN|IR_DUMP_ASM|IR_DUMP_SIZE)
 #define IR_GEN_CODE                 (IR_DUMP_LLVM|IR_DUMP_C)
@@ -177,6 +195,15 @@ static void help(const char *cmd)
 #define IR_DUMP_AFTER_ALL           0x3fff0000
 
 #define IR_UNKNOWN_SIZE             1
+
+static bool _check(ir_ctx *ctx)
+{
+	if (!ir_check(ctx)) {
+		fprintf(stderr, "ERROR: IR check failed\n");
+		return 0;
+	}
+	return 1;
+}
 
 static int _save(ir_ctx *ctx, uint32_t save_flags, uint32_t dump, uint32_t pass, FILE *f, const char *func_name)
 {
@@ -303,7 +330,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		return 0;
 	}
 
-	if (opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE))) {
+	if (opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE|IR_VERIFY))) {
 		ir_build_def_use_lists(ctx);
 		if ((dump & IR_DUMP_AFTER_USE_LISTS)
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_USE_LISTS, dump_file, func_name)) {
@@ -311,9 +338,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		}
 	}
 
-#ifdef IR_DEBUG
-	if (!ir_check(ctx)) return 0;
-#endif
+	if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 	if (dump & IR_LOAD_ONLY) {
 		return 1;
@@ -325,9 +350,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_CFG, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		ir_build_dominators_tree(ctx);
 		if ((dump & IR_DUMP_AFTER_DOM)
@@ -342,9 +365,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_MEM2SSA, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	/* Global Optimization */
@@ -354,9 +375,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_SCCP, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	if ((opt_level > 0 || (dump & (IR_GEN_NATIVE|IR_GEN_CODE))) && !ctx->cfg_blocks) {
@@ -365,9 +384,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_CFG, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		if (opt_level > 0) {
 			ir_build_dominators_tree(ctx);
@@ -391,18 +408,14 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_GCM, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 		ir_schedule(ctx);
 		if ((dump & IR_DUMP_AFTER_SCHEDULING)
 		 && !_save(ctx, save_flags, dump, IR_DUMP_AFTER_SCHEDULING, dump_file, func_name)) {
 			return 0;
 		}
-#ifdef IR_DEBUG
-		if (!ir_check(ctx)) return 0;
-#endif
+		if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 	}
 
 	if (dump & IR_GEN_NATIVE) {
@@ -459,9 +472,7 @@ int ir_compile_func(ir_ctx *ctx, int opt_level, uint32_t save_flags, uint32_t du
 		return 0;
 	}
 
-#ifdef IR_DEBUG
-	if (!ir_check(ctx)) return 0;
-#endif
+	if ((dump & IR_VERIFY) && !_check(ctx)) return 0;
 
 	return 1;
 }
@@ -480,6 +491,7 @@ typedef struct _ir_main_loader {
 	ir_loader  loader;
 	int        opt_level;
 	uint32_t   mflags;
+	uint32_t   debug_flags;
 	uint64_t   debug_regset;
 	uint32_t   save_flags;
 	uint32_t   dump;
@@ -673,10 +685,10 @@ static bool ir_loader_external_sym_dcl(ir_loader *loader, const char *name, uint
 			name);
 	}
 	if (l->dump & IR_DUMP_C) {
-		ir_emit_c_sym_decl(name, flags | IR_EXTERN, l->out_file);
+		ir_emit_c_sym_decl(name, flags | IR_EXTERN, 0, l->out_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		ir_emit_llvm_sym_decl(name, flags | IR_EXTERN, l->out_file);
+		ir_emit_llvm_sym_decl(name, flags | IR_EXTERN, 0, l->out_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		void *addr = ir_loader_resolve_sym_name(loader, name, IR_RESOLVE_SYM_SILENT);
@@ -781,10 +793,10 @@ static bool ir_loader_sym_dcl(ir_loader *loader, const char *name, uint32_t flag
 			(flags & IR_INITIALIZED) ? ((flags & IR_CONST_STRING) ? " = " : " = {\n") : ";\n");
 	}
 	if (l->dump & IR_DUMP_C) {
-		ir_emit_c_sym_decl(name, flags, l->out_file);
+		ir_emit_c_sym_decl(name, flags, size, l->out_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		ir_emit_llvm_sym_decl(name, flags, l->out_file);
+		ir_emit_llvm_sym_decl(name, flags, size, l->out_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		void *data;
@@ -887,10 +899,10 @@ static bool ir_loader_sym_data(ir_loader *loader, ir_type type, uint32_t count, 
 		}
 	}
 	if (l->dump & IR_DUMP_C) {
-		// TODO:
+		ir_emit_c_sym_data(l->data_pos, data, size * count, l->dump_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		// TODO:
+		ir_emit_llvm_sym_data(l->data_pos, data, size * count, l->dump_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		IR_ASSERT(l->data_start);
@@ -921,10 +933,10 @@ static bool ir_loader_sym_data_str(ir_loader *loader, const char *str, size_t le
 		fprintf(l->dump_file, "\"");
 	}
 	if (l->dump & IR_DUMP_C) {
-		// TODO:
+		ir_emit_c_sym_data_str(l->data_pos, str, len, l->out_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		// TODO:
+		ir_emit_llvm_sym_data_str(l->data_pos, str, len, l->out_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		IR_ASSERT(l->data_start);
@@ -948,10 +960,10 @@ static bool ir_loader_sym_data_pad(ir_loader *loader, size_t offset)
 			}
 		}
 		if (l->dump & IR_DUMP_C) {
-			// TODO:
+			ir_emit_c_sym_data_pad(l->data_pos, offset, l->dump_file);
 		}
 		if (l->dump & IR_DUMP_LLVM) {
-			// TODO:
+			ir_emit_llvm_sym_data_pad(l->data_pos, offset, l->dump_file);
 		}
 		if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 			IR_ASSERT(l->data_start);
@@ -984,10 +996,10 @@ static bool ir_loader_sym_data_ref(ir_loader *loader, ir_op op, const char *ref,
 		}
 	}
 	if (l->dump & IR_DUMP_C) {
-		// TODO:
+		ir_emit_c_sym_data_ref(l->data_pos, op, ref, offset, l->dump_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		// TODO:
+		ir_emit_llvm_sym_data_ref(l->data_pos, op, ref, offset, l->dump_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		void *data = (char*)l->data_start + l->data_pos;
@@ -1016,10 +1028,10 @@ static bool ir_loader_sym_data_end(ir_loader *loader, uint32_t flags)
 		}
 	}
 	if (l->dump & IR_DUMP_C) {
-		// TODO:
+		ir_emit_c_sym_data_end(flags, l->out_file);
 	}
 	if (l->dump & IR_DUMP_LLVM) {
-		// TODO:
+		ir_emit_llvm_sym_data_end(flags, l->out_file);
 	}
 	if (l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
 		if ((char*)l->data_start >= (char*)l->code_buffer.start
@@ -1037,6 +1049,7 @@ static bool ir_loader_func_init(ir_loader *loader, ir_ctx *ctx, const char *name
 
 	ir_init(ctx, loader->default_func_flags, 256, 1024);
 	ctx->mflags = l->mflags;
+	ctx->debug_flags = l->debug_flags;
 	ctx->fixed_regset = ~l->debug_regset;
 	ctx->loader = loader;
 	return 1;
@@ -1049,7 +1062,9 @@ static bool ir_loader_func_process(ir_loader *loader, ir_ctx *ctx, const char *n
 	// TODO: remove this
 	if (ctx->ret_type == (ir_type)-1 && ctx->insns_count > 1 && ctx->ir_base[1].op == IR_START) {
 		ir_ref ref = ctx->ir_base[1].op1;
-		while (ref) {
+		ir_ref count = 0;
+		/* a malformed list is reported by ir_check() */
+		while (ref > 0 && ref < ctx->insns_count && ++count < ctx->insns_count) {
 			ir_insn *insn = &ctx->ir_base[ref];
 			if (insn->op == IR_RETURN) {
 				ctx->ret_type = insn->op2 ? ctx->ir_base[insn->op2].type : IR_VOID;
@@ -1159,6 +1174,37 @@ static bool ir_loader_func_process(ir_loader *loader, ir_ctx *ctx, const char *n
 	return 1;
 }
 
+size_t ir_parse_size(const char *str)
+{
+	size_t size = 0;
+
+	while (*str >= '0' && *str <= '9') {
+		size = size * 10 + (*str - '0');
+		str++;
+	}
+	if (*str == 'K') {
+		size *= 1024;
+		str++;
+	} else if (*str == 'M') {
+		size *= 1024 * 1024;
+		str++;
+	} else if (*str == 'G') {
+		size *= 1024 * 1024 * 1024;
+		str++;
+	} else if (!*str) {
+		return size;
+	} else {
+		return 0;
+	}
+	if (*str == 'B') {
+		str++;
+	}
+	if (*str) {
+		return 0;
+	}
+	return size;
+}
+
 #ifdef FUZZ_LIBFUZZER
 int _fuzz_main(int argc, char **argv)
 #else
@@ -1176,10 +1222,16 @@ int main(int argc, char **argv)
 	bool force_tail_calls = 0;
 	bool disable_mem2ssa = 0;
 	uint32_t save_flags = 0;
+#ifdef IR_DEBUG
+	uint32_t dump = IR_VERIFY;
+	uint32_t flags = IR_ABORT_ON_ERROR;
+#else
 	uint32_t dump = 0;
-	int opt_level = 2;
 	uint32_t flags = 0;
+#endif
+	int opt_level = 2;
 	uint32_t mflags = 0;
+	uint32_t debug_flags = 0;
 #if defined(IR_TARGET_X86) || defined(IR_TARGET_X64)
 	uint32_t mflags_disabled = 0;
 #endif
@@ -1194,6 +1246,7 @@ int main(int argc, char **argv)
 	ir_main_loader loader;
 	int ret = 0;
 	double start;
+	size_t jit_buffer_size = 4 * 1024 * 1024;
 
 	ir_consistency_check();
 
@@ -1305,6 +1358,19 @@ int main(int argc, char **argv)
 			dump_time = 1;
 		} else if (strcmp(argv[i], "-S") == 0) {
 			dump |= IR_DUMP_ASM;
+		} else if (strncmp(argv[i], "--jit-buffer-size=", strlen("--jit-buffer-size=")) == 0) {
+			size_t size = ir_parse_size(argv[i] + strlen("--jit-buffer-size="));
+			if (!size) {
+				fprintf(stderr, "ERROR: size specified by \"--jit-buffer-size\" is incorrect\n");
+				return 1;
+			} else if (size < 4096) {
+				fprintf(stderr, "ERROR: size specified by \"--jit-buffer-size\" is too small (should be at least 4K)\n");
+				return 1;
+			} else if (size % 4096 != 0) {
+				fprintf(stderr, "ERROR: size specified by \"--jit-buffer-size\" should be 4K aligned\n");
+				return 1;
+			}
+			jit_buffer_size = size;
 		} else if (strcmp(argv[i], "--run") == 0) {
 			dump |= IR_RUN;
 			if (i + 1 < argc) {
@@ -1373,17 +1439,19 @@ int main(int argc, char **argv)
 			disable_mem2ssa = 1;
 #ifdef IR_DEBUG
 		} else if (strcmp(argv[i], "--debug-sccp") == 0) {
-			flags |= IR_DEBUG_SCCP;
+			debug_flags |= IR_DEBUG_SCCP;
 		} else if (strcmp(argv[i], "--debug-gcm") == 0) {
-			flags |= IR_DEBUG_GCM;
+			debug_flags |= IR_DEBUG_GCM;
 		} else if (strcmp(argv[i], "--debug-gcm-split") == 0) {
-			flags |= IR_DEBUG_GCM_SPLIT;
+			debug_flags |= IR_DEBUG_GCM_SPLIT;
 		} else if (strcmp(argv[i], "--debug-scheduling") == 0) {
-			flags |= IR_DEBUG_SCHEDULE;
+			debug_flags |= IR_DEBUG_SCHEDULE;
 		} else if (strcmp(argv[i], "--debug-regalloc") == 0) {
-			flags |= IR_DEBUG_RA;
+			debug_flags |= IR_DEBUG_RA;
 		} else if (strcmp(argv[i], "--debug-bb-scheduling") == 0) {
-			flags |= IR_DEBUG_BB_SCHEDULE;
+			debug_flags |= IR_DEBUG_BB_SCHEDULE;
+		} else if (strcmp(argv[i], "--debug-dessa") == 0) {
+			debug_flags |= IR_DEBUG_DESSA;
 #endif
 		} else if (strcmp(argv[i], "--debug-regset") == 0) {
 			if (i + 1 == argc || argv[i + 1][0] == '-') {
@@ -1418,6 +1486,14 @@ int main(int argc, char **argv)
 			dump |= IR_PERF;
 		} else if (strcmp(argv[i], "-fsyntax-only") == 0) {
 			dump |= IR_LOAD_ONLY;
+		} else if (strcmp(argv[i], "--verify-ir") == 0) {
+			dump |= IR_VERIFY;
+		} else if (strcmp(argv[i], "--no-verify-ir") == 0) {
+			dump &= ~IR_VERIFY;
+		} else if (strcmp(argv[i], "--abort-on-error") == 0) {
+			flags |= IR_ABORT_ON_ERROR;
+		} else if (strcmp(argv[i], "--no-abort-on-error") == 0) {
+			flags &= ~IR_ABORT_ON_ERROR;
 		} else if (argv[i][0] == '-') {
 			fprintf(stderr, "ERROR: Unknown option '%s' (use --help)\n", argv[i]);
 			return 1;
@@ -1465,6 +1541,8 @@ int main(int argc, char **argv)
 
 	if (opt_level > 0) {
 		flags |= IR_OPT_FOLDING | IR_OPT_CFG | IR_OPT_CODEGEN;
+	} else {
+		flags |= IR_NO_OPT;
 	}
 	if ((opt_level > 1 && !disable_inline) || force_inline) {
 		flags |= IR_OPT_INLINE;
@@ -1523,6 +1601,7 @@ int main(int argc, char **argv)
 
 	loader.opt_level = opt_level;
 	loader.mflags = mflags;
+	loader.debug_flags = debug_flags;
 	loader.debug_regset = debug_regset;
 	loader.save_flags = save_flags;
 	loader.dump = dump;
@@ -1559,8 +1638,7 @@ int main(int argc, char **argv)
 	}
 
 	if (dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) {
-		/* Preallocate 2MB JIT code buffer. It may be necessary to generate veneers and thunks. */
-		size_t size = 2 * 1024 * 1024;
+		size_t size = jit_buffer_size;
 		void *entry;
 
 		loader.code_buffer.start = ir_mem_mmap(size);
@@ -1588,6 +1666,19 @@ int main(int argc, char **argv)
 		} else {
 			ir_loader_add_sym(&loader.loader, (void*)"putchar", putchar);
 		}
+#ifdef _WIN32
+		/* ir_emit_chkstk() asks the loader for __chkstk, and the disassembler names the call */
+		if (ir_needs_thunk(&loader.code_buffer, (void*)IR_CHKSTK)) {
+			ir_mem_unprotect(loader.code_buffer.start, (char*)loader.code_buffer.end - (char*)loader.code_buffer.start);
+			entry = ir_emit_thunk(&loader.code_buffer, (void*)IR_CHKSTK, &size);
+			ir_mem_protect(loader.code_buffer.start, (char*)loader.code_buffer.end - (char*)loader.code_buffer.start);
+			ir_loader_add_sym(&loader.loader, (void*)"__chkstk", entry);
+			ir_disasm_add_symbol("__chkstk", (uint64_t)(uintptr_t)entry, size);
+		} else {
+			ir_loader_add_sym(&loader.loader, (void*)"__chkstk", (void*)IR_CHKSTK);
+			ir_disasm_add_symbol("__chkstk", (uint64_t)(uintptr_t)IR_CHKSTK, IR_UNKNOWN_SIZE);
+		}
+#endif
 	}
 
 #ifndef _WIN32

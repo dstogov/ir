@@ -1,0 +1,29 @@
+--TEST--
+LLVM available_externally function (e.g. a C library's extern inline putchar): call the external one
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+; The body only uses printf(), which every C library has ("stdout" is a macro on macOS)
+@fmt = private constant [3 x i8] c"%c\00"
+
+declare i32 @printf(ptr, ...)
+
+define available_externally i32 @putchar(i32 %c) {
+entry:
+  %r = call i32 (ptr, ...) @printf(ptr @fmt, i32 %c)
+  ret i32 %r
+}
+
+define i32 @main() {
+entry:
+  %a = call i32 @putchar(i32 72)
+  %b = call i32 @putchar(i32 105)
+  %c = call i32 @putchar(i32 10)
+  ret i32 0
+}
+--EXPECT--
+Hi

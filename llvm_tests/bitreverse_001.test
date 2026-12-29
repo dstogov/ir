@@ -1,0 +1,119 @@
+--TEST--
+LLVM llvm.scmp
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+define i5 @rev5(i5 %x) noinline {
+  %r = call i5 @llvm.bitreverse.i5(i5 %x)
+  ret i5 %r
+}
+
+declare i8 @llvm.bitreverse.i8(i8)
+
+define i8 @rev8(i8 %x) noinline {
+  %r = call i8 @llvm.bitreverse.i8(i8 %x)
+  ret i8 %r
+}
+
+declare i16 @llvm.bitreverse.i16(i16)
+
+define i16 @rev16(i16 %x) noinline {
+  %r = call i16 @llvm.bitreverse.i16(i16 %x)
+  ret i16 %r
+}
+
+declare i32 @llvm.bitreverse.i32(i32)
+
+define i32 @rev32(i32 %x) noinline {
+  %r = call i32 @llvm.bitreverse.i32(i32 %x)
+  ret i32 %r
+}
+
+declare i64 @llvm.bitreverse.i64(i64)
+
+define i64 @rev64(i64 %x) noinline {
+  %r = call i64 @llvm.bitreverse.i64(i64 %x)
+  ret i64 %r
+}
+
+define i8 @rev5_trunc(i8 %x) noinline {
+  %t = trunc i8 %x to i5
+  %r = call i5 @llvm.bitreverse.i5(i5 %t)
+  %e = zext i5 %r to i8
+  ret i8 %e
+}
+--EXPECT--
+func rev5(int8_t): int8_t;
+func rev8(int8_t): int8_t;
+func rev16(int16_t): int16_t;
+func rev32(int32_t): int32_t;
+func rev64(int64_t): int64_t;
+func rev5_trunc(int8_t): int8_t;
+func rev5(int8_t): int8_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int8_t c_4 = 3;
+	l_1 = START(l_5);
+	int8_t d_2 = PARAM(l_1, "x", 1);
+	int8_t d_3 = BITREVERSE(d_2);
+	int8_t d_4 = SHR(d_3, c_4);
+	l_5 = RETURN(l_1, d_4);
+}
+func rev8(int8_t): int8_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_4);
+	int8_t d_2 = PARAM(l_1, "x", 1);
+	int8_t d_3 = BITREVERSE(d_2);
+	l_4 = RETURN(l_1, d_3);
+}
+func rev16(int16_t): int16_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_4);
+	int16_t d_2 = PARAM(l_1, "x", 1);
+	int16_t d_3 = BITREVERSE(d_2);
+	l_4 = RETURN(l_1, d_3);
+}
+func rev32(int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_4);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = BITREVERSE(d_2);
+	l_4 = RETURN(l_1, d_3);
+}
+func rev64(int64_t): int64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_4);
+	int64_t d_2 = PARAM(l_1, "x", 1);
+	int64_t d_3 = BITREVERSE(d_2);
+	l_4 = RETURN(l_1, d_3);
+}
+func rev5_trunc(int8_t): int8_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int8_t c_4 = 3;
+	l_1 = START(l_7);
+	int8_t d_2 = PARAM(l_1, "x", 1);
+	int8_t d_3 = BITCAST(d_2);
+	int8_t d_4 = BITREVERSE(d_3);
+	int8_t d_5 = SHR(d_4, c_4);
+	int8_t d_6 = BITCAST(d_5);
+	l_7 = RETURN(l_1, d_6);
+}

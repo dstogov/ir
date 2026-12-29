@@ -1,0 +1,16 @@
+--TEST--
+Reject a second START
+--CODE--
+{
+	l_1 = START(l_5);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	l_3 = RETURN(l_1, d_2);
+	l_4 = START(l_5);
+	l_5 = RETURN(l_4, d_2, l_3);
+}
+--EXPECT--
+ir_base[4].op START must be the first instruction
+ERROR: IR check failed
+ERROR: function compilation failed at line 8
+
+exit code = 2

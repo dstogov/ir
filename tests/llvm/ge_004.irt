@@ -1,7 +1,5 @@
 --TEST--
 004: ge function
---ARGS--
---emit-llvm
 --CODE--
 {
 	l_1 = START(l_4);
@@ -13,6 +11,6 @@
 --EXPECT--
 define i1 @test(i32 %d2, i32 %d3)
 {
-	%d4 = icmp ule i32 %d3, %d2
+	%d4 = icmp sle i32 %d3, %d2
 	ret i1 %d4
 }

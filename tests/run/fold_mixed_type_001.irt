@@ -1,0 +1,76 @@
+--TEST--
+NEG/NOT folds of SUB/MUL/XOR whose operand type differs from the result type
+--TARGET--
+*64-*
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func neg_const(int64_t): uintptr_t
+{
+	int64_t c = 0;
+	l_1 = START(l_2);
+	int64_t x = PARAM(l_1, "x", 1);
+	uintptr_t r = SUB(c, x);
+	l_2 = RETURN(l_1, r);
+}
+func neg_sub_add(uintptr_t, uintptr_t): uint64_t
+{
+	l_1 = START(l_2);
+	uintptr_t x = PARAM(l_1, "x", 1);
+	uintptr_t y = PARAM(l_1, "y", 2);
+	uintptr_t s = ADD(x, y);
+	uint64_t a = SUB(x, s);
+	uint64_t b = SUB(y, s);
+	uint64_t r = ADD(a, b);
+	l_2 = RETURN(l_1, r);
+}
+func neg_sub_sub(uintptr_t, uintptr_t): uint64_t
+{
+	l_1 = START(l_2);
+	uintptr_t x = PARAM(l_1, "x", 1);
+	uintptr_t y = PARAM(l_1, "y", 2);
+	uintptr_t d = SUB(x, y);
+	uint64_t r = SUB(d, x);
+	l_2 = RETURN(l_1, r);
+}
+func neg_mul(int64_t): uintptr_t
+{
+	int64_t c = -1;
+	l_1 = START(l_2);
+	int64_t x = PARAM(l_1, "x", 1);
+	uintptr_t r = MUL(x, c);
+	l_2 = RETURN(l_1, r);
+}
+func not_xor(int64_t): uintptr_t
+{
+	int64_t c = -1;
+	l_1 = START(l_2);
+	int64_t x = PARAM(l_1, "x", 1);
+	uintptr_t r = XOR(x, c);
+	l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%llx %llx %llx %llx %llx\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f1 = func neg_const(int64_t): uintptr_t;
+	uintptr_t f2 = func neg_sub_add(uintptr_t, uintptr_t): uint64_t;
+	uintptr_t f3 = func neg_sub_sub(uintptr_t, uintptr_t): uint64_t;
+	uintptr_t f4 = func neg_mul(int64_t): uintptr_t;
+	uintptr_t f5 = func not_xor(int64_t): uintptr_t;
+	int64_t i5 = 5;
+	uintptr_t p3 = 3;
+	uintptr_t p4 = 4;
+	int64_t i6 = 6;
+	int64_t i0 = 0;
+	int32_t z = 0;
+	l_0 = START(l_e);
+	uintptr_t r1, c1 = CALL/1(l_0, f1, i5);
+	uint64_t r2, c2 = CALL/2(c1, f2, p3, p4);
+	uint64_t r3, c3 = CALL/2(c2, f3, p3, p4);
+	uintptr_t r4, c4 = CALL/1(c3, f4, i6);
+	uintptr_t r5, c5 = CALL/1(c4, f5, i0);
+	int32_t p, l_p = CALL/6(c5, pf, fmt, r1, r2, r3, r4, r5);
+	l_e = RETURN(l_p, z);
+}
+--EXPECT--
+fffffffffffffffb fffffffffffffff9 fffffffffffffffc fffffffffffffffa ffffffffffffffff

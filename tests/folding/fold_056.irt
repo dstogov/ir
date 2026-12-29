@@ -1,0 +1,23 @@
+--TEST--
+056: FOLD: FP2INT of a FLOAT/DOUBLE constant to CHAR
+--CODE--
+{
+	double c_1 = 97.9;
+	float c_2 = -3.5;
+	l_1 = START(l_2);
+	char d_2 = FP2INT(c_1);
+	char d_3 = FP2INT(c_2);
+	int32_t d_4 = SEXT(d_2);
+	int32_t d_5 = SEXT(d_3);
+	int32_t d_6 = ADD(d_4, d_5);
+	l_2 = RETURN(l_1, d_6);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 94;
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, c_4);
+}

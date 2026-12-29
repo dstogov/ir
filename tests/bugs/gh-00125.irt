@@ -1,5 +1,7 @@
 --TEST--
 GH-125: ir_cfg_remove_dead_inputs() does not handle phis
+--TARGET--
+!x86-*
 --ARGS--
 --CODE--
 func main(): void

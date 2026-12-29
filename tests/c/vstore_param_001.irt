@@ -16,6 +16,8 @@ int32_t test(int32_t x)
 {
 	int32_t d_1 = x;
 	int32_t v;
+	int32_t d_2;
 	v = d_1;
-	return v;
+	d_2 = v;
+	return d_2;
 }

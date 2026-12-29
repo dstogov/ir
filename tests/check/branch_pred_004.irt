@@ -1,0 +1,17 @@
+--TEST--
+CASE_RANGE must follow a SWITCH
+--CODE--
+{
+	int32_t c_1 = 1;
+	int32_t c_2 = 5;
+	l_1 = START(l_4);
+	l_2 = END(l_1);
+	l_3 = CASE_RANGE(l_2, c_1, c_2);
+	l_4 = RETURN(l_3);
+}
+--EXPECT--
+ir_base[3].ops[1] reference ir_base[2] (END) must be SWITCH
+ERROR: IR check failed
+ERROR: function compilation failed at line 9
+
+exit code = 2

@@ -1,0 +1,66 @@
+--TEST--
+AND(SAR, C) and SEXT(SHR) with a shift count not below the type width
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func and_sar(int8_t): int32_t
+{
+	int8_t k = 9;
+	int8_t m = 127;
+	l_1 = START(l_2);
+	int8_t x = PARAM(l_1, "x", 1);
+	int8_t s = SAR(x, k);
+	int8_t a = AND(s, m);
+	int32_t r = SEXT(a);
+	l_2 = RETURN(l_1, r);
+}
+func and_sar16(int16_t): int32_t
+{
+	int16_t k = 17;
+	int16_t m = 32767;
+	l_1 = START(l_2);
+	int16_t x = PARAM(l_1, "x", 1);
+	int16_t s = SAR(x, k);
+	int16_t a = AND(s, m);
+	int32_t r = SEXT(a);
+	l_2 = RETURN(l_1, r);
+}
+func sext_shr(int8_t): int32_t
+{
+	int8_t k = 32;
+	l_1 = START(l_2);
+	int8_t x = PARAM(l_1, "x", 1);
+	int8_t s = SHR(x, k);
+	int32_t r = SEXT(s);
+	l_2 = RETURN(l_1, r);
+}
+func sext_shr32(int32_t): int64_t
+{
+	int32_t k = 32;
+	l_1 = START(l_2);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t s = SHR(x, k);
+	int64_t r = SEXT(s);
+	l_2 = RETURN(l_1, r);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%d %d %d %lld\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f1 = func and_sar(int8_t): int32_t;
+	uintptr_t f4 = func and_sar16(int16_t): int32_t;
+	int16_t a16 = -32768;
+	uintptr_t f2 = func sext_shr(int8_t): int32_t;
+	uintptr_t f3 = func sext_shr32(int32_t): int64_t;
+	int8_t a = -128;
+	int32_t b = -1;
+	int32_t z = 0;
+	l_0 = START(l_e);
+	int32_t r1, c1 = CALL/1(l_0, f1, a);
+	int32_t r4, c4 = CALL/1(c1, f4, a16);
+	int32_t r2, c2 = CALL/1(c4, f2, a);
+	int64_t r3, c3 = CALL/1(c2, f3, b);
+	int32_t p, l_p = CALL/5(c3, pf, fmt, r1, r4, r2, r3);
+	l_e = RETURN(l_p, z);
+}
+--EXPECT--
+127 32767 -128 -1

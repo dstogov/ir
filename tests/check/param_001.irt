@@ -1,0 +1,16 @@
+--TEST--
+PARAM number must match its position
+--CODE--
+{
+	l_1 = START(l_4);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "b", 3);
+	int32_t d_4 = ADD(d_2, d_3);
+	l_4 = RETURN(l_1, d_4);
+}
+--EXPECT--
+ir_base[3].op3 PARAM number (3) doesn't match its position
+ERROR: IR check failed
+ERROR: function compilation failed at line 8
+
+exit code = 2

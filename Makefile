@@ -6,7 +6,16 @@ BUILD      = release
 BUILD_DIR  = .
 SRC_DIR    = .
 HAVE_LLVM  = no
+
+
+ifdef TESTS
+  RUN_TESTS = $(TESTS)
+else
+  RUN_TESTS = $(SRC_DIR)/tests/run
+endif
+
 TESTS      = $(SRC_DIR)/tests
+LLVM_TESTS = $(SRC_DIR)/llvm_tests
 
 PREFIX     = /usr/local
 
@@ -94,7 +103,7 @@ OBJS_COMMON = $(BUILD_DIR)/ir.o $(BUILD_DIR)/ir_strtab.o $(BUILD_DIR)/ir_cfg.o \
 	$(BUILD_DIR)/ir_load.o $(BUILD_DIR)/ir_save.o $(BUILD_DIR)/ir_emit_c.o $(BUILD_DIR)/ir_dump.o \
 	$(BUILD_DIR)/ir_disasm.o $(BUILD_DIR)/ir_gdb.o $(BUILD_DIR)/ir_perf.o $(BUILD_DIR)/ir_check.o \
 	$(BUILD_DIR)/ir_cpuinfo.o $(BUILD_DIR)/ir_emit_llvm.o $(BUILD_DIR)/ir_mem2ssa.o \
-	$(BUILD_DIR)/ir_ra_simple.o $(BUILD_DIR)/ir_ra_fast.o
+	$(BUILD_DIR)/ir_ra_fast.o
 OBJS_IR = $(BUILD_DIR)/ir_main.o $(LLVM_OBJS)
 
 all: $(BUILD_DIR) $(BUILD_DIR)/ir $(BUILD_DIR)/tester
@@ -113,7 +122,6 @@ $(OBJS_COMMON): $(SRC_DIR)/ir.h $(SRC_DIR)/ir_private.h
 $(BUILD_DIR)/ir_main.o: $(SRC_DIR)/ir.h
 $(BUILD_DIR)/ir.o: $(SRC_DIR)/ir_fold.h $(BUILD_DIR)/ir_fold_hash.h
 $(BUILD_DIR)/ir_ra.o: $(SRC_DIR)/ir_$(DASM_ARCH).h
-$(BUILD_DIR)/ir_ra_simple.o: $(SRC_DIR)/ir_$(DASM_ARCH).h
 $(BUILD_DIR)/ir_ra_fast.o: $(SRC_DIR)/ir_$(DASM_ARCH).h
 $(BUILD_DIR)/ir_emit.o: $(SRC_DIR)/ir_$(DASM_ARCH).h $(BUILD_DIR)/ir_emit_$(DASM_ARCH).h
 $(BUILD_DIR)/ir_gdb.o: $(SRC_DIR)/ir_elf.h
@@ -144,9 +152,35 @@ test: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
 	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" \
 		--test-extension ".irt" --code-extension ".ir" $(TESTS)
 
+# LLVM importer tests are kept out of $(TESTS), so the default suite needs no LLVM.
+ifeq (yes, $(HAVE_LLVM))
+test-llvm: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
+	$(BUILD_DIR)/tester --test-cmd "$(BUILD_DIR)/ir --llvm-asm" --target $(TARGET_TRIPLET) \
+		--test-extension ".test" --code-extension ".ll" $(LLVM_TESTS)
+else
+test-llvm:
+	$(error test-llvm requires HAVE_LLVM=yes)
+endif
+
 test-ci: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
 	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) --default-args "--save" \
 		--test-extension ".irt" --code-extension ".ir" --show-diff $(TESTS)
+
+validate-tests:
+	sh $(SRC_DIR)/tests/c/validate_tests.sh
+	sh $(SRC_DIR)/tests/llvm/validate_tests.sh
+
+# Convert IR to LLVM, compile using CLANG and run the generated executable
+test-emit-llvm: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
+	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) \
+		--force-args "--emit-llvm 2>tmp.ll && clang -w tmp.ll && ./a.out" \
+		--test-extension ".irt" --code-extension ".ir" $(RUN_TESTS)
+
+# Convert IR to C, compile using CLANG and run the generated executable
+test-emit-c: $(BUILD_DIR)/ir $(BUILD_DIR)/tester
+	$(BUILD_DIR)/tester --test-cmd $(BUILD_DIR)/ir --target $(TARGET_TRIPLET) \
+		--force-args "--emit-c -o tmp.c && clang -include _ir_c.h tmp.c -lm && ./a.out" \
+		--test-extension ".irt" --code-extension ".ir" $(RUN_TESTS)
 
 clean:
 	rm -rf $(BUILD_DIR)/ir $(BUILD_DIR)/libir.a $(BUILD_DIR)/*.o \

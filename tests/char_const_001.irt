@@ -1,0 +1,33 @@
+--TEST--
+CHAR constants outside the printable ASCII range are printed as numbers
+--CODE--
+{
+	char c_1 = -3;
+	char c_2 = 127;
+	char c_3 = -128;
+	char c_4 = 126;
+	l_1 = START(l_2);
+	char d_1 = PARAM(l_1, "x", 1);
+	char d_2 = ADD(d_1, c_1);
+	char d_3 = MUL(d_2, c_2);
+	char d_4 = XOR(d_3, c_3);
+	char d_5 = OR(d_4, c_4);
+	l_2 = RETURN(l_1, d_5);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	char c_4 = 253;
+	char c_5 = 127;
+	char c_6 = 128;
+	char c_7 = '~';
+	l_1 = START(l_7);
+	char d_2 = PARAM(l_1, "x", 1);
+	char d_3 = ADD(d_2, c_4);
+	char d_4 = MUL(d_3, c_5);
+	char d_5 = XOR(d_4, c_6);
+	char d_6 = OR(d_5, c_7);
+	l_7 = RETURN(l_1, d_6);
+}

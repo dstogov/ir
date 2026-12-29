@@ -1,0 +1,147 @@
+--TEST--
+LLVM byval argument: an inlined function changes its own copy, for each size of copy
+--ARGS--
+-O0 --run
+-O0 -finline --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+%struct.B1 = type { i8 }
+%struct.B2 = type { i8, i8 }
+%struct.B3 = type { i8, i8, i8 }
+%struct.B4 = type { i32 }
+%struct.B8 = type { i64 }
+%struct.B16 = type { i64, i64 }
+%struct.Big = type { [32 x i64] }
+
+@fmt = private constant [71 x i8] c"%lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld\0A\00"
+
+declare i32 @printf(ptr, ...)
+
+define i64 @f1(ptr byval(%struct.B1) align 1 %s) {
+entry:
+  %v = load i8, ptr %s, align 1
+  %w = add i8 %v, 1
+  store i8 %w, ptr %s, align 1
+  %x = load i8, ptr %s, align 1
+  %r = zext i8 %x to i64
+  ret i64 %r
+}
+
+define i64 @f2(ptr byval(%struct.B2) align 1 %s) {
+entry:
+  %p = getelementptr inbounds %struct.B2, ptr %s, i32 0, i32 1
+  %v = load i8, ptr %p, align 1
+  %w = add i8 %v, 1
+  store i8 %w, ptr %p, align 1
+  %x = load i8, ptr %p, align 1
+  %r = zext i8 %x to i64
+  ret i64 %r
+}
+
+define i64 @f3(ptr byval(%struct.B3) align 1 %s) {
+entry:
+  %p = getelementptr inbounds %struct.B3, ptr %s, i32 0, i32 2
+  %v = load i8, ptr %p, align 1
+  %w = add i8 %v, 1
+  store i8 %w, ptr %p, align 1
+  %x = load i8, ptr %p, align 1
+  %r = zext i8 %x to i64
+  ret i64 %r
+}
+
+define i64 @f4(ptr byval(%struct.B4) align 4 %s) {
+entry:
+  %v = load i32, ptr %s, align 4
+  %w = add i32 %v, 1
+  store i32 %w, ptr %s, align 4
+  %x = load i32, ptr %s, align 4
+  %r = zext i32 %x to i64
+  ret i64 %r
+}
+
+define i64 @f8(ptr byval(%struct.B8) align 8 %s) {
+entry:
+  %v = load i64, ptr %s, align 8
+  %w = add i64 %v, 1
+  store i64 %w, ptr %s, align 8
+  %x = load i64, ptr %s, align 8
+  ret i64 %x
+}
+
+define i64 @f16(ptr byval(%struct.B16) align 8 %s) {
+entry:
+  %p = getelementptr inbounds %struct.B16, ptr %s, i32 0, i32 1
+  %v = load i64, ptr %p, align 8
+  %w = add i64 %v, 1
+  store i64 %w, ptr %p, align 8
+  %x = load i64, ptr %p, align 8
+  ret i64 %x
+}
+
+define i64 @fbig(ptr byval(%struct.Big) align 8 %s) alwaysinline {
+entry:
+  %p = getelementptr inbounds %struct.Big, ptr %s, i32 0, i32 0, i32 31
+  %v = load i64, ptr %p, align 8
+  %w = add i64 %v, 1
+  store i64 %w, ptr %p, align 8
+  %x = load i64, ptr %p, align 8
+  ret i64 %x
+}
+
+define i32 @main() {
+entry:
+  %b1 = alloca %struct.B1, align 1
+  %b2 = alloca %struct.B2, align 1
+  %b3 = alloca %struct.B3, align 1
+  %b4 = alloca %struct.B4, align 4
+  %b8 = alloca %struct.B8, align 8
+  %b16 = alloca %struct.B16, align 8
+  %big = alloca %struct.Big, align 8
+  %b2p = getelementptr inbounds %struct.B2, ptr %b2, i32 0, i32 1
+  %b3p = getelementptr inbounds %struct.B3, ptr %b3, i32 0, i32 2
+  %b16p = getelementptr inbounds %struct.B16, ptr %b16, i32 0, i32 1
+  %bigp = getelementptr inbounds %struct.Big, ptr %big, i32 0, i32 0, i32 31
+  store i8 10, ptr %b1, align 1
+  store i8 20, ptr %b2p, align 1
+  store i8 30, ptr %b3p, align 1
+  store i32 40, ptr %b4, align 4
+  store i64 50, ptr %b8, align 8
+  store i64 60, ptr %b16p, align 8
+  store i64 70, ptr %bigp, align 8
+  %r1 = call i64 @f1(ptr byval(%struct.B1) align 1 %b1)
+  %r2 = call i64 @f2(ptr byval(%struct.B2) align 1 %b2)
+  %r3 = call i64 @f3(ptr byval(%struct.B3) align 1 %b3)
+  %r4 = call i64 @f4(ptr byval(%struct.B4) align 4 %b4)
+  %r8 = call i64 @f8(ptr byval(%struct.B8) align 8 %b8)
+  %r16 = call i64 @f16(ptr byval(%struct.B16) align 8 %b16)
+  br label %loop
+
+loop:
+  %i = phi i32 [ 0, %entry ], [ %i1, %loop ]
+  %sum = phi i64 [ 0, %entry ], [ %sum1, %loop ]
+  %v = call i64 @fbig(ptr byval(%struct.Big) align 8 %big)
+  %sum1 = add i64 %sum, %v
+  %i1 = add i32 %i, 1
+  %c = icmp ult i32 %i1, 100000
+  br i1 %c, label %loop, label %done
+
+done:
+  %c1 = load i8, ptr %b1, align 1
+  %c2 = load i8, ptr %b2p, align 1
+  %c3 = load i8, ptr %b3p, align 1
+  %c4 = load i32, ptr %b4, align 4
+  %c8 = load i64, ptr %b8, align 8
+  %c16 = load i64, ptr %b16p, align 8
+  %cbig = load i64, ptr %bigp, align 8
+  %e1 = zext i8 %c1 to i64
+  %e2 = zext i8 %c2 to i64
+  %e3 = zext i8 %c3 to i64
+  %e4 = zext i32 %c4 to i64
+  %pr = call i32 (ptr, ...) @printf(ptr @fmt, i64 %r1, i64 %r2, i64 %r3, i64 %r4, i64 %r8, i64 %r16, i64 %sum1, i64 %e1, i64 %e2, i64 %e3, i64 %e4, i64 %c8, i64 %c16, i64 %cbig)
+  ret i32 0
+}
+--EXPECT--
+11 21 31 41 51 61 7100000 10 20 30 40 50 60 70

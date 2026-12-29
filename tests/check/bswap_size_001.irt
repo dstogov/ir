@@ -1,0 +1,15 @@
+--TEST--
+BSWAP type must be at least 16 bits
+--CODE--
+{
+	l_1 = START(l_3);
+	uint8_t d_2 = PARAM(l_1, "a", 1);
+	uint8_t d_3 = BSWAP(d_2);
+	l_3 = RETURN(l_1, d_3);
+}
+--EXPECT--
+ir_base[3].type size must be at least 16 bits (instruction BSWAP)
+ERROR: IR check failed
+ERROR: function compilation failed at line 7
+
+exit code = 2

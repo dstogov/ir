@@ -1,0 +1,94 @@
+--TEST--
+Vector EXTRACT and REPLACE with a variable lane
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+extern func atoi(uintptr_t): int32_t;
+func main(void): int32_t
+{
+	<float*4> c_vf = {1.5, 2.5, 3.5, 4.5};
+	<double*2> c_vd = {1.25, 2.25};
+	<int8_t*8> c_vb = {1, 2, 3, 4, 5, 6, 7, 8};
+	<int16_t*8> c_vh = {10, 20, 30, 40, 50, 60, 70, 80};
+	<int32_t*2> c_vw = {100, 200};
+	<int64_t*2> c_vq = {1000, 2000};
+	float c_f = 9.5;
+	double c_d = 9.25;
+	int8_t c_b = -9;
+	int16_t c_h = -99;
+	int32_t c_w = -999;
+	uint32_t c_0 = 0;
+	uintptr_t c_s1 = "1";
+	uintptr_t c_s0 = "0";
+	uintptr_t c_sq = "-9999";
+	uintptr_t c_t0 = "2";
+	uintptr_t c_t1 = "3";
+	uintptr_t c_t2 = "4";
+	uintptr_t c_t3 = "5";
+	uintptr_t c_t4 = "6";
+	uintptr_t c_t5 = "7";
+	uintptr_t c_t6 = "8";
+	uintptr_t c_t7 = "9";
+	uintptr_t c_t8 = "10";
+	uintptr_t c_t9 = "11";
+	uintptr_t c_t10 = "12";
+	uintptr_t c_t11 = "13";
+	uintptr_t c_fmt = "%g %g %g %g %d %d %d %d %lld %lld %d\n";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	uintptr_t c_printf = func printf(uintptr_t, ...): int32_t;
+	int32_t c_ret = 0;
+	l_1 = START(l_5);
+	int32_t i, l_2 = CALL/1(l_1, c_atoi, c_s1);
+	uint32_t idx = BITCAST(i);
+	int32_t qi, l_2q = CALL/1(l_2, c_atoi, c_sq);
+	int64_t q = SEXT(qi);
+	<float*4> rf = REPLACE(c_vf, idx, c_f);
+	<double*2> rd = REPLACE(c_vd, idx, c_d);
+	<int8_t*8> rb = REPLACE(c_vb, idx, c_b);
+	<int16_t*8> rh = REPLACE(c_vh, idx, c_h);
+	<int32_t*2> rw = REPLACE(c_vw, idx, c_w);
+	<int64_t*2> rq = REPLACE(c_vq, idx, q);
+	int32_t n0, l_2_0 = CALL/1(l_2q, c_atoi, c_t0);
+	int32_t n1, l_2_1 = CALL/1(l_2_0, c_atoi, c_t1);
+	int32_t n2, l_2_2 = CALL/1(l_2_1, c_atoi, c_t2);
+	int32_t n3, l_2_3 = CALL/1(l_2_2, c_atoi, c_t3);
+	int32_t n4, l_2_4 = CALL/1(l_2_3, c_atoi, c_t4);
+	int32_t n5, l_2_5 = CALL/1(l_2_4, c_atoi, c_t5);
+	int32_t n6, l_2_6 = CALL/1(l_2_5, c_atoi, c_t6);
+	int32_t n7, l_2_7 = CALL/1(l_2_6, c_atoi, c_t7);
+	int32_t n8, l_2_8 = CALL/1(l_2_7, c_atoi, c_t8);
+	int32_t n9, l_2_9 = CALL/1(l_2_8, c_atoi, c_t9);
+	int32_t n10, l_2_10 = CALL/1(l_2_9, c_atoi, c_t10);
+	int32_t n11, l_2_11 = CALL/1(l_2_10, c_atoi, c_t11);
+	int32_t j, l_3 = CALL/1(l_2_11, c_atoi, c_s0);
+	int32_t m0 = ADD(n0, n1);
+	int32_t m1 = ADD(m0, n2);
+	int32_t m2 = ADD(m1, n3);
+	int32_t m3 = ADD(m2, n4);
+	int32_t m4 = ADD(m3, n5);
+	int32_t m5 = ADD(m4, n6);
+	int32_t m6 = ADD(m5, n7);
+	int32_t m7 = ADD(m6, n8);
+	int32_t m8 = ADD(m7, n9);
+	int32_t m9 = ADD(m8, n10);
+	int32_t m10 = ADD(m9, n11);
+	<int32_t*2> rw2 = REPLACE(rw, idx, m10);
+	float ef = EXTRACT(rf, idx);
+	float ef0 = EXTRACT(rf, c_0);
+	double xf = FP2FP(ef);
+	double xf0 = FP2FP(ef0);
+	double ed = EXTRACT(rd, idx);
+	double ed0 = EXTRACT(rd, c_0);
+	int8_t eb = EXTRACT(rb, idx);
+	int8_t eb0 = EXTRACT(rb, c_0);
+	int32_t xb = SEXT(eb);
+	int32_t xb0 = SEXT(eb0);
+	int16_t eh = EXTRACT(rh, idx);
+	int32_t xh = SEXT(eh);
+	int32_t ew = EXTRACT(rw2, idx);
+	int64_t eq = EXTRACT(rq, idx);
+	int64_t eq0 = EXTRACT(rq, c_0);
+	int32_t r, l_4 = CALL/12(l_3, c_printf, c_fmt, xf, xf0, ed, ed0, xb, xb0, xh, ew, eq, eq0, m10);
+	l_5 = RETURN(l_4, c_ret);
+}
+--EXPECT--
+9.5 1.5 9.25 1.25 -9 1 -99 90 -9999 1000 90

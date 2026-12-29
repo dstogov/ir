@@ -1,0 +1,45 @@
+--TEST--
+LLVM i1 arithmetic stays in {0, 1}
+--ARGS--
+-O0 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+@fmt = private constant [31 x i8] c"%d %d %d %d %d %d %d %d %d %d\0A\00"
+
+declare i32 @printf(ptr, ...)
+declare i1 @llvm.ctlz.i1(i1, i1)
+declare i1 @llvm.cttz.i1(i1, i1)
+declare i1 @llvm.ctpop.i1(i1)
+declare i1 @llvm.abs.i1(i1, i1)
+
+define i32 @main() {
+  %t = icmp eq i32 1, 1
+  %f = icmp eq i32 0, 1
+  %add = add i1 %t, %t
+  %sub = sub i1 %t, %t
+  %mul = mul i1 %t, %t
+  %div = sdiv i1 %t, %t
+  %rem = srem i1 %t, %t
+  %shl = shl i1 %t, %t
+  %shr = lshr i1 %t, %f
+  %ctlz = call i1 @llvm.ctlz.i1(i1 0, i1 false)
+  %cttz = call i1 @llvm.cttz.i1(i1 1, i1 false)
+  %pop = call i1 @llvm.ctpop.i1(i1 1)
+  %abs = call i1 @llvm.abs.i1(i1 1, i1 false)
+  %zadd = zext i1 %add to i32
+  %zsub = zext i1 %sub to i32
+  %zmul = zext i1 %mul to i32
+  %zdiv = zext i1 %div to i32
+  %zrem = zext i1 %rem to i32
+  %zshl = zext i1 %shl to i32
+  %zshr = zext i1 %shr to i32
+  %zctlz = zext i1 %ctlz to i32
+  %zcttz = zext i1 %cttz to i32
+  %zpop = zext i1 %pop to i32
+  call i32 (ptr, ...) @printf(ptr @fmt, i32 %zadd, i32 %zsub, i32 %zmul, i32 %zdiv, i32 %zrem, i32 %zshl, i32 %zshr, i32 %zctlz, i32 %zcttz, i32 %zpop)
+  ret i32 0
+}
+--EXPECT--
+0 0 1 1 0 0 1 1 0 1

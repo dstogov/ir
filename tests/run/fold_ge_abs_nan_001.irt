@@ -1,0 +1,35 @@
+--TEST--
+GE(ABS(x), 0.0) with a NaN
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @test(double): int32_t;
+func @test(double): int32_t
+{
+	double c_0 = 0.0;
+	l_1 = START(l_2);
+	double x = PARAM(l_1, "x", 1);
+	double a = ABS(x);
+	bool t = GE(a, c_0);
+	int32_t r = ZEXT(t);
+	l_2 = RETURN(l_1, r);
+}
+func @main(): int32_t
+{
+	uintptr_t f = func @test(double): int32_t;
+	uintptr_t pf = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%d\n";
+	double big = 1e308;
+	double m = -1.5;
+	int32_t zero = 0;
+	l_1 = START(l_6);
+	double i1 = MUL(big, big);
+	double n = SUB(i1, i1);
+	int32_t r, l_2 = CALL/1(l_1, f, n);
+	int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+	int32_t r2, l_4 = CALL/1(l_3, f, m);
+	int32_t q2, l_5 = CALL/2(l_4, pf, fmt, r2);
+	l_6 = RETURN(l_5, zero);
+}
+--EXPECT--
+0
+1

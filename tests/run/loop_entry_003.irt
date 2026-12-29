@@ -1,8 +1,8 @@
 --TEST--
 Loop invariant initialization after an indirect entry predecessor
---ARGS--
---run
 --CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func main(): int32_t
 {
 	int32_t c_1 = 0;
 	int32_t c_2 = 128;

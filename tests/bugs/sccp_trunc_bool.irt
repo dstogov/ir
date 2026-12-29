@@ -1,0 +1,33 @@
+--TEST--
+SCCP: don't narrow arithmetic under TRUNC to bool
+--ARGS--
+-O2 --save
+--CODE--
+{
+	int32_t c_1 = 1;
+	int32_t c_0 = 0;
+	l_1 = START(l_2);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t y = PARAM(l_1, "y", 2);
+	int32_t xa = ZEXT(x);
+	int32_t ya = ZEXT(y);
+	int32_t s = ADD(xa, ya);
+	bool b = TRUNC(s);
+	int32_t r = COND(b, c_1, c_0);
+	l_2 = RETURN(l_1, r);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_9);
+	uint8_t d_2 = PARAM(l_1, "x", 1);
+	uint8_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = ZEXT(d_2);
+	int32_t d_5 = ZEXT(d_3);
+	int32_t d_6 = ADD(d_5, d_4);
+	bool d_7 = TRUNC(d_6);
+	int32_t d_8 = ZEXT(d_7);
+	l_9 = RETURN(l_1, d_8);
+}

@@ -1,0 +1,27 @@
+--TEST--
+SEGV in ir_find_aliasing_vload_i on VSTORE_v of a forward-referenced value
+--CODE--
+func f(int32_t): int32_t
+{
+	l_1 = START(l_4);
+	int32_t r = PARAM(l_1, "r", 1);
+	int32_t x = VAR(l_1, "x");
+	l_2 = VSTORE_v(l_1, x, v);
+	int32_t w, l_3 = VLOAD(l_2, x);
+	int32_t v = NEG(r);
+	l_4 = RETURN(l_3, w);
+}
+--EXPECT--
+func f(int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_7);
+	int32_t d_2 = PARAM(l_1, "r", 1);
+	int32_t d_3 = VAR(l_1, "x");
+	int32_t d_4 = NEG(d_2);
+	l_5 = VSTORE_v(l_1, d_3, d_4);
+	int32_t d_6, l_6 = VLOAD(l_5, d_3);
+	l_7 = RETURN(l_6, d_6);
+}

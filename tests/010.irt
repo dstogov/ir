@@ -10,7 +10,7 @@
 	int32_t c_4 = 1;
 	int32_t c_5 = 2;
 	l_1 = START(l_20);
-	bool d_2 = PARAM(l_1, "cond", 0);
+	bool d_2 = PARAM(l_1, "cond", 1);
 	int32_t d_3 = COPY(c_4);
 	l_4 = END(l_1);
 	l_5 = LOOP_BEGIN(l_4, l_18);
@@ -39,7 +39,7 @@
 	int32_t c_5 = 2;
 #BB1: end=l_3, succ(1)=[BB2]
 	l_1 = START(l_18); # BLOCK=BB1; USE_LIST(2)=[00002, 00003];
-	bool d_2 = PARAM(l_1, "cond", 0); # BLOCK=BB1; USE_LIST(1)=[00014];
+	bool d_2 = PARAM(l_1, "cond", 1); # BLOCK=BB1; USE_LIST(1)=[00014];
 	l_3 = END(l_1); # BLOCK=BB1; USE_LIST(1)=[00004];
 #BB2: end=l_14, idom=BB1(1), loop=HDR(1), pred(2)=[BB1, BB3], succ(2)=[BB3, BB4]
 	l_4 = LOOP_BEGIN(l_3, l_16); # BLOCK=BB2; USE_LIST(1)=[00014];

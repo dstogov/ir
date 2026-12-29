@@ -1,0 +1,34 @@
+--TEST--
+STR constant naming a real symbol is used as a string address
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @f(uintptr_t, uintptr_t): int32_t;
+func @f(uintptr_t, uintptr_t): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%c %c %s %s\n";
+	uintptr_t str = "printf";
+	uintptr_t c_1 = 1;
+	int32_t z = 0;
+	l_1 = START(l_ret);
+	uintptr_t n = PARAM(l_1, "n", 1);
+	uintptr_t m = PARAM(l_1, "m", 2);
+	uint8_t b0, l_2 = LOAD(l_1, str);
+	uintptr_t s1 = ADD(str, c_1);
+	uint8_t b1, l_3 = LOAD(l_2, s1);
+	uintptr_t s2 = ADD(n, str);
+	uintptr_t s3 = ADD(str, m);
+	l_p = CALL/5(l_3, fp, fmt, b0, b1, s2, s3);
+	l_ret = RETURN(l_p, z);
+}
+func @main(): int32_t
+{
+	uintptr_t ff = func @f(uintptr_t, uintptr_t): int32_t;
+	uintptr_t c_1 = 1;
+	uintptr_t c_2 = 2;
+	l_0 = START(l_end);
+	int32_t r, l_c = CALL/2(l_0, ff, c_1, c_2);
+	l_end = RETURN(l_c, r);
+}
+--EXPECT--
+p r rintf intf

@@ -143,6 +143,10 @@ static const char *ir_type_llvm_name[IR_LAST_LLVM_TYPE] = {
 	_(BSWAP_I16,    "llvm.bswap.i16",              I16,  1, I16, ___, ___, ___) \
 	_(BSWAP_I32,    "llvm.bswap.i32",              I32,  1, I32, ___, ___, ___) \
 	_(BSWAP_I64,    "llvm.bswap.i64",              I64,  1, I64, ___, ___, ___) \
+	_(BITREVERSE_I8,  "llvm.bitreverse.i8",        I8,   1, I8,  ___, ___, ___) \
+	_(BITREVERSE_I16, "llvm.bitreverse.i16",       I16,  1, I16, ___, ___, ___) \
+	_(BITREVERSE_I32, "llvm.bitreverse.i32",       I32,  1, I32, ___, ___, ___) \
+	_(BITREVERSE_I64, "llvm.bitreverse.i64",       I64,  1, I64, ___, ___, ___) \
 	_(CTPOP_I8,     "llvm.ctpop.i8",               I8,   1, I8,  ___, ___, ___) \
 	_(CTPOP_I16,    "llvm.ctpop.i16",              I16,  1, I16, ___, ___, ___) \
 	_(CTPOP_I32,    "llvm.ctpop.i32",              I32,  1, I32, ___, ___, ___) \
@@ -440,6 +444,24 @@ static void ir_emit_vector_const(ir_type type, const void *p, FILE *f)
 	fprintf(f, ">");
 }
 
+void ir_emit_llvm_str(const char *s, size_t len, FILE *f)
+{
+	unsigned char ch;
+
+	while (len > 0) {
+		ch = *s;
+		if (ch < 32) {
+			fprintf(f, "\\%02x", ch);
+		} else if (ch == '\\') {
+			fprintf(f, "\\\\");
+		} else {
+			fputc(ch, f);
+		}
+		s++;
+		len--;
+	}
+}
+
 static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 {
 	if (IR_IS_CONST_REF(ref)) {
@@ -447,13 +469,14 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 		if (insn->op == IR_FUNC || insn->op == IR_SYM) {
 			fprintf(f, "@%s", ir_get_str(ctx, insn->val.name));
 		} else if (insn->op == IR_STR) {
-			fprintf(f, "@.str%d", -ref);
+			ir_llvm_backend_data *data = ctx->data;
+			fprintf(f, "@.str.%s.%d", data->func_name, -ref);
 		} else if (insn->op == IR_ADDR) {
 			if (insn->val.addr == 0) {
 				fprintf(f, "null");
 			} else if (insn->op == IR_ADDR) {
-				fprintf(f, "u0x%" PRIxPTR, insn->val.addr);
-//				fprintf(f, "inttoptr(i64 u0x%" PRIxPTR " to ptr)", insn->val.addr);
+//???				fprintf(f, "u0x%" PRIxPTR, insn->val.addr);
+				fprintf(f, "inttoptr(i64 u0x%" PRIxPTR " to ptr)", insn->val.addr);
 			}
 		} else if (IR_IS_TYPE_FP(insn->type)) {
 			if (insn->type == IR_DOUBLE) {
@@ -472,6 +495,8 @@ static void ir_emit_ref(ir_ctx *ctx, FILE *f, ir_ref ref)
 			fprintf(f, "blockaddress(@%s, %%l%d)", data->func_name, insn->val.u32_hi);
 		} else if (IR_IS_TYPE_VECTOR(ctx->ir_base[ref].type)) {
 			ir_emit_vector_const(ctx->ir_base[ref].type, ir_long_const_ptr(ctx, ref), f);
+		} else if (insn->type == IR_CHAR) {
+			fprintf(f, "%d", insn->val.i8);
 		} else {
 			ir_print_const(ctx, &ctx->ir_base[ref], f, true);
 		}
@@ -545,14 +570,12 @@ static void ir_emit_unary_not(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 
 	ir_emit_def_ref(ctx, f, def);
 	if (insn->type == IR_BOOL) {
-		if (IR_IS_TYPE_FP(type)) {
-			fprintf(f, "fcmp oeq %s ", ir_type_llvm_name[type]);
-			ir_emit_ref(ctx, f, insn->op1);
-			fprintf(f, ", 0.0\n");
+		IR_ASSERT(IR_IS_TYPE_INT(type));
+		fprintf(f, "icmp eq %s ", ir_type_llvm_name[type]);
+		ir_emit_ref(ctx, f, insn->op1);
+		if (type == IR_ADDR) {
+			fprintf(f, ", null\n");
 		} else {
-			IR_ASSERT(IR_IS_TYPE_INT(type));
-			fprintf(f, "icmp eq %s ", ir_type_llvm_name[type]);
-			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, ", 0\n");
 		}
 	} else if (IR_IS_TYPE_INT(type)) {
@@ -577,25 +600,27 @@ static void ir_emit_binary_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, cons
 
 	if (insn->type == IR_ADDR) {
 		type = sizeof(void*) == 8 ? IR_U64 : IR_U32;
-		if (!IR_IS_CONST_REF(insn->op1) && ctx->ir_base[insn->op1].type != IR_I64 && ctx->ir_base[insn->op1].type != IR_U64) {
+		if ((!IR_IS_CONST_REF(insn->op1) || IR_IS_SYM_CONST(ctx->ir_base[insn->op1].op))
+		 && ctx->ir_base[insn->op1].type != IR_I64 && ctx->ir_base[insn->op1].type != IR_U64) {
 			fprintf(f, "\t%%t%d_1 = ptrtoint ptr ", def);
 			ir_emit_ref(ctx, f, insn->op1);
 			fprintf(f, " to i64\n");
 		}
-		if (!IR_IS_CONST_REF(insn->op2) && ctx->ir_base[insn->op2].type != IR_I64 && ctx->ir_base[insn->op2].type != IR_U64) {
+		if ((!IR_IS_CONST_REF(insn->op2) || IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op))
+		 && ctx->ir_base[insn->op2].type != IR_I64 && ctx->ir_base[insn->op2].type != IR_U64) {
 			fprintf(f, "\t%%t%d_2 = ptrtoint ptr ", def);
 			ir_emit_ref(ctx, f, insn->op2);
 			fprintf(f, " to i64\n");
 		}
 		fprintf(f, "\t%%t%d = %s %s ", def, uop ? uop : op, ir_type_llvm_name[type]);
-		if (IR_IS_CONST_REF(insn->op1)) {
+		if (IR_IS_CONST_REF(insn->op1) && !IR_IS_SYM_CONST(ctx->ir_base[insn->op1].op)) {
 			fprintf(f, "%" PRIu64 ", ", ctx->ir_base[insn->op1].val.u64);
 		} else if (ctx->ir_base[insn->op1].type == IR_I64 || ctx->ir_base[insn->op1].type == IR_U64) {
 			fprintf(f, "%%d%d, ", insn->op1);
 		} else {
 			fprintf(f, "%%t%d_1, ", def);
 		}
-		if (IR_IS_CONST_REF(insn->op2)) {
+		if (IR_IS_CONST_REF(insn->op2) && !IR_IS_SYM_CONST(ctx->ir_base[insn->op2].op)) {
 			fprintf(f, "%" PRIu64 "\n", ctx->ir_base[insn->op2].val.u64);
 		} else if (ctx->ir_base[insn->op2].type == IR_I64 || ctx->ir_base[insn->op2].type == IR_U64) {
 			fprintf(f, "%%d%d\n", insn->op2);
@@ -603,6 +628,17 @@ static void ir_emit_binary_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, cons
 			fprintf(f, "%%t%d_2\n", def);
 		}
 		fprintf(f, "\t%%d%d = inttoptr i64 %%t%d to ptr\n", def, def);
+		return;
+	} else if (insn->op == IR_SUB
+	 && ctx->ir_base[insn->op1].type == IR_ADDR
+	 && ctx->ir_base[insn->op2].type == IR_ADDR) {
+		fprintf(f, "\t%%t%d_1 = ptrtoint ptr ", def);
+		ir_emit_ref(ctx, f, insn->op1);
+		fprintf(f, " to i64\n");
+		fprintf(f, "\t%%t%d_2 = ptrtoint ptr ", def);
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, " to i64\n");
+		fprintf(f, "\t%%d%d = %s i64 %%t%d_1, %%t%d_2\n", def, uop ? uop : op, def, def);
 		return;
 	}
 
@@ -811,13 +847,17 @@ static void ir_emit_conditional_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		ir_emit_def_ref(ctx, f, def);
 		fprintf(f, "select i1 ");
 		ir_emit_ref(ctx, f, insn->op1);
-	} else if (IR_IS_TYPE_FP(type)) {
-		fprintf(f, "\t%%t%d = fcmp une %s ", def, ir_type_llvm_name[type]);
+	} else if (IR_IS_TYPE_VECTOR(type)) {
+		fprintf(f, "\t%%t%d = trunc ", def);
+		ir_emit_llvm_type_name(ctx->ir_base[insn->op1].type, f);
+		fprintf(f, " ");
 		ir_emit_ref(ctx, f, insn->op1);
-		fprintf(f, ", 0.0\n");
+		fprintf(f, " to <%d x i1>\n", IR_VECTOR_LENGTH(type));
+
 		ir_emit_def_ref(ctx, f, def);
-		fprintf(f, "select i1 %%t%d", def);
+		fprintf(f, "select <%d x i1> %%t%d", IR_VECTOR_LENGTH(type), def);
 	} else {
+		IR_ASSERT(IR_IS_TYPE_INT(type));
 		fprintf(f, "\t%%t%d = icmp ne %s ", def, ir_type_llvm_name[type]);
 		ir_emit_ref(ctx, f, insn->op1);
 		fprintf(f, ", 0\n");
@@ -825,9 +865,13 @@ static void ir_emit_conditional_op(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
 		fprintf(f, "select i1 %%t%d", def);
 	}
 
-	fprintf(f, ", %s ", ir_type_llvm_name[insn->type]);
+	fprintf(f, ", ");
+	ir_emit_llvm_type_name(insn->type, f);
+	fprintf(f, " ");
 	ir_emit_ref(ctx, f, insn->op2);
-	fprintf(f, ", %s ", ir_type_llvm_name[insn->type]);
+	fprintf(f, ", ");
+	ir_emit_llvm_type_name(insn->type, f);
+	fprintf(f, " ");
 	ir_emit_ref(ctx, f, insn->op3);
 	fprintf(f, "\n");
 }
@@ -873,11 +917,6 @@ static void ir_emit_if(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn *in
 	if (type == IR_BOOL) {
 		fprintf(f, "\tbr i1 ");
 		ir_emit_ref(ctx, f, insn->op2);
-	} else if (IR_IS_TYPE_FP(type)) {
-		fprintf(f, "\t%%t%d = fcmp une %s ", def, ir_type_llvm_name[type]);
-		ir_emit_ref(ctx, f, insn->op2);
-		fprintf(f, ", 0.0\n");
-		fprintf(f, "\tbr i1 %%t%d", def);
 	} else {
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		fprintf(f, "\t%%t%d = icmp ne %s ", def, ir_type_llvm_name[type]);
@@ -891,16 +930,12 @@ static void ir_emit_if(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn *in
 static void ir_emit_guard(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 {
 	ir_type type = ctx->ir_base[insn->op2].type;
+	bool ret_void = ctx->ret_type == (ir_type)-1 || ctx->ret_type == IR_VOID;
 
 	// TODO: i1 @llvm.expect.i1(i1 <val>, i1 <expected_val>) ???
 	if (type == IR_BOOL) {
 		fprintf(f, "\tbr i1 ");
 		ir_emit_ref(ctx, f, insn->op2);
-	} else if (IR_IS_TYPE_FP(type)) {
-		fprintf(f, "\t%%t%d = fcmp une %s ", def, ir_type_llvm_name[type]);
-		ir_emit_ref(ctx, f, insn->op2);
-		fprintf(f, ", 0.0\n");
-		fprintf(f, "\tbr i1 %%t%d", def);
 	} else {
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		fprintf(f, "\t%%t%d = icmp ne %s ", def, ir_type_llvm_name[type]);
@@ -910,13 +945,26 @@ static void ir_emit_guard(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	}
 	fprintf(f, ", label %%l%d_true, label %%l%d_false\n", def, def);
 	fprintf(f, "l%d_%s:\n", def, insn->op == IR_GUARD ? "false" : "true");
-	fprintf(f, "\tindirectbr ptr ");
+	// Treat guard as a function with the same return type and no arguments
+	if (ret_void) {
+		fprintf(f, "\ttail call void ");
+	} else {
+		fprintf(f, "\t%%t%d_ret = tail call ", def);
+		ir_emit_llvm_type_name(ctx->ret_type, f);
+		fprintf(f, " ");
+	}
 	if (IR_IS_CONST_REF(insn->op3) && ctx->ir_base[insn->op3].op == IR_ADDR) {
 		fprintf(f, "inttoptr(i64 u0x%" PRIxPTR " to ptr)", ctx->ir_base[insn->op3].val.addr);
 	} else {
 		ir_emit_ref(ctx, f, insn->op3);
 	}
-	fprintf(f, ", []\n");
+	if (ret_void) {
+		fprintf(f, "()\n\tret void\n");
+	} else {
+		fprintf(f, "()\n\tret ");
+		ir_emit_llvm_type_name(ctx->ret_type, f);
+		fprintf(f, " %%t%d_ret\n", def);
+	}
 	fprintf(f, "l%d_%s:\n", def, insn->op == IR_GUARD ? "true" : "false");
 }
 
@@ -1027,6 +1075,40 @@ static void ir_emit_shuffle(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	fprintf(f, "\n");
 }
 
+static void ir_emit_reduce(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
+{
+	const char *op = "?";
+	ir_type ret_type = insn->type;
+	ir_type type = ctx->ir_base[insn->op1].type;
+
+	switch (insn->op2) {
+		case IR_ADD: op = IR_IS_TYPE_INT(ret_type) ? "add" : "fadd"; break;
+		case IR_MUL: op = IR_IS_TYPE_INT(ret_type) ? "mul" : "fmul"; break;
+		case IR_AND: op = "and"; break;
+		case IR_OR:  op = "or"; break;
+		case IR_XOR: op = "xor"; break;
+		case IR_MIN: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smin" : "umin") : "minnum"; break;
+		case IR_MAX: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smax" : "umax") : "maxnum"; break;
+		default:
+			IR_ASSERT(0);
+	}
+
+	ir_emit_def_ref(ctx, f, def);
+	fprintf(f, "call %s @llvm.vector.reduce.%s.v%d%s(", ir_type_llvm_name[ret_type], op,
+		IR_VECTOR_LENGTH(type), ir_type_llvm_name[IR_VECTOR_BASE_TYPE(type)]);
+	if (IR_IS_TYPE_FP(ret_type)) {
+		if (insn->op2 == IR_ADD) {
+			fprintf(f, "%s 0.0, ", ir_type_llvm_name[ret_type]);
+		} else if (insn->op2 == IR_MUL) {
+			fprintf(f, "%s 1.0, ", ir_type_llvm_name[ret_type]);
+		}
+	}
+	ir_emit_llvm_type_name(type, f);
+	fprintf(f, " ");
+	ir_emit_ref(ctx, f, insn->op1);
+	fprintf(f, ")\n");
+}
+
 static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn *insn)
 {
 	ir_type type = ctx->ir_base[insn->op2].type;
@@ -1037,8 +1119,15 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 	// TODO: i1 @llvm.expect.i1(i1 <val>, i1 <expected_val>) ???
 
 	IR_ASSERT(IR_IS_TYPE_SCALAR(type));
-	fprintf(f, "\tswitch %s ", ir_type_llvm_name[type]);
-	ir_emit_ref(ctx, f, insn->op2);
+	if (type == IR_ADDR) {
+		fprintf(f, "\t%%t%d = ptrtoint ptr ", def);
+		ir_emit_ref(ctx, f, insn->op2);
+		fprintf(f, " to i64\n");
+		fprintf(f, "\tswitch i64 %%t%d", def);
+	} else {
+		fprintf(f, "\tswitch %s ", ir_type_llvm_name[type]);
+		ir_emit_ref(ctx, f, insn->op2);
+	}
 
 	bb = &ctx->cfg_blocks[b];
 
@@ -1059,11 +1148,31 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 		use_block = *p;
 		use_insn = &ctx->ir_base[ctx->cfg_blocks[use_block].start];
 		if (use_insn->op == IR_CASE_VAL) {
-			fprintf(f, "\t\t%s ", ir_type_llvm_name[type]);
-			ir_emit_ref(ctx, f, use_insn->op2);
+			if (type != IR_ADDR) {
+				fprintf(f, "\t\t%s ", ir_type_llvm_name[type]);
+				ir_emit_ref(ctx, f, use_insn->op2);
+			} else {
+				fprintf(f, "\t\ti64 u0x%" PRIxPTR, ctx->ir_base[use_insn->op2].val.addr);
+			}
 			fprintf(f, ", label %%l%d\n", ir_skip_empty_target_blocks(ctx, use_block));
 		} else if (use_insn->op == IR_CASE_RANGE) {
-			IR_ASSERT(0 && "IR_CASE_RANGE NIY");
+			uint32_t b = ir_skip_empty_target_blocks(ctx, use_block);
+
+			if (IR_IS_TYPE_SIGNED(type)) {
+				int64_t i = ctx->ir_base[use_insn->op2].val.i64;
+				int64_t n = ctx->ir_base[use_insn->op3].val.i64;
+				for (; i <= n; i++) {
+					fprintf(f, "\t\t%s %" PRIi64 ", label %%l%d\n",
+						type != IR_ADDR ? ir_type_llvm_name[type] : "i64", i, b);
+				}
+			} else {
+				uint64_t i = ctx->ir_base[use_insn->op2].val.i64;
+				uint64_t n = ctx->ir_base[use_insn->op3].val.i64;
+				for (; i <= n; i++) {
+					fprintf(f, "\t\t%s %" PRIu64 ", label %%l%d\n",
+						type != IR_ADDR ? ir_type_llvm_name[type] : "i64", i, b);
+				}
+			}
 		} else {
 			IR_ASSERT(use_insn->op == IR_CASE_DEFAULT);
 		}
@@ -1174,7 +1283,12 @@ static void ir_emit_call(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn, ir_bit
 	ir_emit_llvm_type_name(insn->type, f);
 	fprintf(f, " ");
 	if (proto && (proto->flags & IR_VARARG_FUNC)) {
-		fprintf(f, "(...) ");
+		fprintf(f, "(");
+		for (j = 0; j < proto->params_count; j++) {
+			ir_emit_llvm_type_name(proto->param_types[j], f);
+			fprintf(f, ", ");
+		}
+		fprintf(f, "...) ");
 	}
 
 	// TODO: function prototype ???
@@ -1254,6 +1368,20 @@ static void ir_emit_ijmp(ir_ctx *ctx, FILE *f, uint32_t b, ir_insn *insn)
 
 static void ir_emit_alloca(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 {
+	if (ctx->ir_base[insn->op2].type == IR_ADDR) {
+		if (!IR_IS_CONST_REF(insn->op2)) {
+			fprintf(f, "\t%%t%d = ptrtoint ptr ", def);
+			ir_emit_ref(ctx, f, insn->op2);
+			fprintf(f, " to i64\n");
+			ir_emit_def_ref(ctx, f, def);
+			fprintf(f, "alloca i8, i64 %%t%d, align 16\n", def);
+		} else {
+			ir_emit_def_ref(ctx, f, def);
+			fprintf(f, "alloca i8, i64 %" PRIu64 ", align 16\n", ctx->ir_base[insn->op2].val.u64);
+		}
+		return;
+	}
+
 	ir_emit_def_ref(ctx, f, def);
 	fprintf(f, "alloca i8, %s ", ir_type_llvm_name[ctx->ir_base[insn->op2].type]);
 	ir_emit_ref(ctx, f, insn->op2);
@@ -1369,6 +1497,11 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 				fprintf(f, ", ");
 			}
 			ir_emit_llvm_type_name(insn->type, f);
+			if (ctx->value_params
+			 && ctx->value_params[insn->op3 - 1].align) {
+				fprintf(f, " byval({[%d x i8]}) align %d ",
+					ctx->value_params[insn->op3 - 1].size, ctx->value_params[insn->op3 - 1].align);
+			}
 			fprintf(f, " %%d%d", use);
 		}
 	}
@@ -1430,16 +1563,16 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 					ir_emit_binary_op(ctx, f, i, insn, "icmp ne", NULL, "fcmp une");
 					break;
 				case IR_LT:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp slt", "icmp ult", "fcmp olt");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp slt", NULL, "fcmp olt");
 					break;
 				case IR_GE:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp sge", "icmp uge", "fcmp oge");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp sge", NULL, "fcmp oge");
 					break;
 				case IR_LE:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp sle", "icmp ule", "fcmp ole");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp sle", NULL, "fcmp ole");
 					break;
 				case IR_GT:
-					ir_emit_binary_op(ctx, f, i, insn, "icmp sgt", "icmp ugt", "fcmp ogt");
+					ir_emit_binary_op(ctx, f, i, insn, "icmp sgt", NULL, "fcmp ogt");
 					break;
 				case IR_ULT:
 					ir_emit_binary_op(ctx, f, i, insn, "icmp ult", NULL, "fcmp ult");
@@ -1518,6 +1651,9 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 					break;
 				case IR_BSWAP:
 					ir_emit_bitop(ctx, f, i, insn, IR_LLVM_INTR_BSWAP_I16, 0, used_intrinsics);
+					break;
+				case IR_BITREVERSE:
+					ir_emit_bitop(ctx, f, i, insn, IR_LLVM_INTR_BITREVERSE_I8, 0, used_intrinsics);
 					break;
 				case IR_CTPOP:
 					ir_emit_bitop(ctx, f, i, insn, IR_LLVM_INTR_CTPOP_I8, 0, used_intrinsics);
@@ -1718,6 +1854,9 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 				case IR_SHUFFLE:
 					ir_emit_shuffle(ctx, f, i, insn);
 					break;
+				case IR_REDUCE:
+					ir_emit_reduce(ctx, f, i, insn);
+					break;
 				case IR_TLS_ADDR:
 					ir_emit_tls_addr(ctx, f, i, insn);
 					break;
@@ -1802,7 +1941,7 @@ static int ir_emit_func(ir_ctx *ctx, const char *name, FILE *f)
 			size_t j;
 
 			IR_ASSERT(len < 0x7fffffff);
-			fprintf(f, "@.str%d = private unnamed_addr constant [%d x i8] c\"", i, (int)len + 1);
+			fprintf(f, "@.str.%s.%d = private unnamed_addr constant [%d x i8] c\"", data.func_name, i, (int)len + 1);
 			for (j = 0; j < len; j++) {
 				char c = str[j];
 
@@ -1870,7 +2009,7 @@ void ir_emit_llvm_func_decl(const char *name, uint32_t flags, ir_type ret_type,
 	fprintf(f, ")\n");
 }
 
-void ir_emit_llvm_sym_decl(const char *name, uint32_t flags, FILE *f)
+void ir_emit_llvm_sym_decl(const char *name, uint32_t flags, size_t size, FILE *f)
 {
 	fprintf(f, "@%s = ", name);
 	if (flags & IR_EXTERN) {
@@ -1883,11 +2022,78 @@ void ir_emit_llvm_sym_decl(const char *name, uint32_t flags, FILE *f)
 	} else {
 		fprintf(f, "global ");
 	}
-	// TODO: type
-	fprintf(f, "ptr");
-	if (!(flags & IR_EXTERN)) {
-		// TODO: init
-		fprintf(f, " zeroinitializer");
+	// TODO: type, alignment, etc
+	fprintf(f, "[%" PRIuPTR " x i8]", size);
+	if (flags & IR_INITIALIZED) {
+		if (!(flags & IR_CONST_STRING)) {
+			// TODO: init
+			fprintf(f, " [");
+		}
+	} else if (!(flags & IR_EXTERN)) {
+		fprintf(f, " zeroinitializer\n");
+	} else {
+		fprintf(f, "\n");
 	}
-	fprintf(f, "\n");
+}
+
+void ir_emit_llvm_sym_data_str(size_t pos, const char *str, size_t len, FILE *f)
+{
+	if (pos == 0) {
+		fprintf(f, " c\"");
+	} else {
+		fprintf(f, ", [%" PRIuPTR " x i8] c\"", len);
+	}
+	ir_emit_llvm_str(str, len, f);
+	fprintf(f, "\"");
+}
+
+void ir_emit_llvm_sym_data(size_t pos, const void *data, size_t size, FILE *f)
+{
+	const uint8_t *p = data;
+
+	if (size > 0) {
+		if (pos != 0) {
+			fprintf(f, ", ");
+		}
+		fprintf(f, "i8 u0x%02x", *p);
+		while (--size) {
+			p++;
+			fprintf(f, ", i8 u0x%02x", *p);
+		}
+	}
+}
+
+void ir_emit_llvm_sym_data_pad(size_t pos, size_t size, FILE *f)
+{
+	if (size > 0) {
+		if (pos != 0) {
+			fprintf(f, ", ");
+		}
+		fprintf(f, "i8 0");
+		while (--size) {
+			fprintf(f, ", i8 0");
+		}
+	}
+}
+
+void ir_emit_llvm_sym_data_ref(size_t pos, ir_op op, const char *ref, uintptr_t offset, FILE *f)
+{
+	if (pos != 0) {
+		fprintf(f, ", ");
+	}
+
+	// TODO: encode reference into the byte array ???
+	fprintf(f, "ptr %s", ref);
+	if (offset) {
+		fprintf(f, "+ %" PRIuPTR, offset);
+	}
+}
+
+void ir_emit_llvm_sym_data_end(uint32_t flags, FILE *f)
+{
+	if (!(flags & IR_CONST_STRING)) {
+		fprintf(f, "]\n");
+	} else {
+		fprintf(f, "\n");
+	}
 }

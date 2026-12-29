@@ -5,9 +5,9 @@
 --CODE--
 {
 	l_1 = START(ret);
-	int32_t x = PARAM(l_1, "x", 0);
-	int32_t y = PARAM(l_1, "y", 1);
-	int32_t cond = PARAM(l_1, "cond", 2);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t y = PARAM(l_1, "y", 2);
+	int32_t cond = PARAM(l_1, "cond", 3);
 	l_5 = IF(l_1, cond);
 	l_6 = IF_TRUE(l_5);
 	l_7 = END(l_6);
@@ -23,9 +23,9 @@
 	bool c_2 = 0;
 	bool c_3 = 1;
 	l_1 = START(l_12);
-	int32_t d_2 = PARAM(l_1, "x", 0);
-	int32_t d_3 = PARAM(l_1, "y", 1);
-	int32_t d_4 = PARAM(l_1, "cond", 2);
+	int32_t d_2 = PARAM(l_1, "x", 1);
+	int32_t d_3 = PARAM(l_1, "y", 2);
+	int32_t d_4 = PARAM(l_1, "cond", 3);
 	NOP;
 	NOP;
 	NOP;

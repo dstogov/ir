@@ -1,0 +1,31 @@
+--TEST--
+Narrow VSTORE must not kill a wider previous VSTORE
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @test(int64_t, int32_t): int64_t;
+func @test(int64_t, int32_t): int64_t
+{
+	l_1 = START(l_E);
+	int64_t a = PARAM(l_1, "a", 1);
+	int32_t b = PARAM(l_1, "b", 2);
+	int64_t x = VAR(l_1, "x");
+	l_2 = VSTORE(l_1, x, a);
+	l_3 = VSTORE(l_2, x, b);
+	int64_t r, l_4 = VLOAD(l_3, x);
+	l_E = RETURN(l_4, r);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%llx\n";
+	uintptr_t f_test = func @test(int64_t, int32_t): int64_t;
+	int64_t a = 0x1122334455667788;
+	int32_t b = 0x7fffffff;
+	int32_t z = 0;
+	l_0 = START(l_end);
+	int64_t r, c0 = CALL/2(l_0, f_test, a, b);
+	p0 = CALL/2(c0, fp, fmt, r);
+	l_end = RETURN(p0, z);
+}
+--EXPECT--
+112233447fffffff

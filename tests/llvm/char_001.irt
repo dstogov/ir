@@ -1,0 +1,19 @@
+--TEST--
+001: CHAR constants
+--CODE--
+{
+	char c_1 = 'a';
+	char c_2 = -3;
+	l_1 = START(l_4);
+	char x = PARAM(l_1, "x", 1);
+	char y = ADD(x, c_1);
+	char z = MUL(y, c_2);
+	l_4 = RETURN(l_1, z);
+}
+--EXPECT--
+define i8 @test(i8 %d2)
+{
+	%d3 = add i8 %d2, 97
+	%d4 = mul i8 %d3, -3
+	ret i8 %d4
+}

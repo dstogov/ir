@@ -1,0 +1,31 @@
+--TEST--
+FP2FP to float of nested double arithmetic keeps the inner result in double
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @f(float): float;
+func @f(float): float
+{
+	double c = -25.5;
+	l_1 = START(l_E);
+	float x = PARAM(l_1, "x", 1);
+	double xd = FP2FP(x);
+	double a = ADD(xd, c);
+	double s = SUB(a, xd);
+	float r = FP2FP(s);
+	l_E = RETURN(l_1, r);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "%g\n";
+	uintptr_t f = func @f(float): float;
+	int32_t z = 0;
+	float a = 1e10;
+	l_0 = START(l_end);
+	float r, c = CALL/1(l_0, f, a);
+	double rd = FP2FP(r);
+	p = CALL/2(c, fp, fmt, rd);
+	l_end = RETURN(p, z);
+}
+--EXPECT--
+-25.5

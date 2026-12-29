@@ -1,0 +1,23 @@
+--TEST--
+001: unused VLOAD_v and LOAD_v
+--CODE--
+{
+	int32_t c_0 = 0;
+	l_1 = START(l_7);
+	uintptr_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "x", 2);
+	int32_t d_4 = VAR(l_1, "y");
+	l_4 = VSTORE(l_1, d_4, d_3);
+	int32_t d_5, l_5 = VLOAD_v(l_4, d_4);
+	double d_6, l_6 = LOAD_v(l_5, d_2);
+	l_7 = RETURN(l_6, c_0);
+}
+--EXPECT--
+define i32 @test(ptr %d2, i32 %d3)
+{
+	%d4 = alloca i32
+	store i32 %d3, ptr %d4
+	%d6 = load volatile i32, ptr %d4
+	%d7 = load volatile double, ptr %d2
+	ret i32 0
+}

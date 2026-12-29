@@ -2,8 +2,6 @@
 001: constant function address call emits a typed function pointer with calling convention
 --TARGET--
 x86
---ARGS--
---emit-c
 --CODE--
 {
 	int32_t c_1 = 7;
@@ -16,6 +14,6 @@ x86
 int32_t test(void)
 {
 	int32_t d_1;
-	d_1 = ((int32_t (__fastcall *)(int32_t))0x1234)(7);
+	d_1 = ((int32_t (__fastcall *)(int32_t))((ptr_t)0x1234))(7);
 	return d_1;
 }

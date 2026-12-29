@@ -1,0 +1,47 @@
+--TEST--
+TRUNC of a 64-bit constant whose low 32 bits are zero
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func t32(): int32_t
+{
+	int64_t c_1 = 0x100000000;
+	l_1 = START(l_2);
+	int32_t d_2 = TRUNC(c_1);
+	l_2 = RETURN(l_1, d_2);
+}
+func t8(): int32_t
+{
+	int64_t c_1 = -9223372036854775808;
+	l_1 = START(l_2);
+	int8_t d_2 = TRUNC(c_1);
+	int32_t d_3 = SEXT(d_2);
+	l_2 = RETURN(l_1, d_3);
+}
+func mul_addr(uint16_t): int32_t
+{
+	uintptr_t c_1 = 0x8000000000000000;
+	l_1 = START(l_2);
+	uint16_t d_2 = PARAM(l_1, "x", 1);
+	uint16_t d_3 = TRUNC(c_1);
+	uint16_t d_4 = MUL(d_2, d_3);
+	int32_t d_5 = ZEXT(d_4);
+	l_2 = RETURN(l_1, d_5);
+}
+func main(): int32_t
+{
+	uintptr_t c_1 = "%d %d %d\n";
+	uintptr_t c_2 = func printf(uintptr_t, ...): int32_t;
+	int32_t c_3 = 0;
+	uint16_t c_4 = 3;
+	uintptr_t c_5 = func t32(): int32_t;
+	uintptr_t c_6 = func t8(): int32_t;
+	uintptr_t c_7 = func mul_addr(uint16_t): int32_t;
+	l_1 = START(l_6);
+	int32_t d_2, l_2 = CALL(l_1, c_5);
+	int32_t d_3, l_3 = CALL(l_2, c_6);
+	int32_t d_4, l_4 = CALL/1(l_3, c_7, c_4);
+	int32_t d_5, l_5 = CALL/4(l_4, c_2, c_1, d_2, d_3, d_4);
+	l_6 = RETURN(l_5, c_3);
+}
+--EXPECT--
+0 0 0

@@ -1,0 +1,102 @@
+--TEST--
+IF on a narrow SHL/SHR by a count not below the type width
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func if_shr8(uint8_t): int32_t
+{
+	uint8_t k = 9;
+	int32_t r1 = 1;
+	int32_t r0 = 0;
+	l_1 = START(l_6);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t s = SHR(x, k);
+	l_2 = IF(l_1, s);
+	l_3 = IF_TRUE(l_2);
+	l_4 = RETURN(l_3, r1);
+	l_5 = IF_FALSE(l_2);
+	l_6 = RETURN(l_5, r0, l_4);
+}
+func if_shl_shr8(uint8_t): int32_t
+{
+	uint8_t k = 9;
+	uint8_t k1 = 1;
+	int32_t r1 = 1;
+	int32_t r0 = 0;
+	l_1 = START(l_6);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t t = SHL(x, k);
+	uint8_t s = SHR(t, k1);
+	l_2 = IF(l_1, s);
+	l_3 = IF_TRUE(l_2);
+	l_4 = RETURN(l_3, r1);
+	l_5 = IF_FALSE(l_2);
+	l_6 = RETURN(l_5, r0, l_4);
+}
+func if_shr16(uint16_t): int32_t
+{
+	uint16_t k = 17;
+	int32_t r1 = 1;
+	int32_t r0 = 0;
+	l_1 = START(l_6);
+	uint16_t x = PARAM(l_1, "x", 1);
+	uint16_t s = SHR(x, k);
+	l_2 = IF(l_1, s);
+	l_3 = IF_TRUE(l_2);
+	l_4 = RETURN(l_3, r1);
+	l_5 = IF_FALSE(l_2);
+	l_6 = RETURN(l_5, r0, l_4);
+}
+func if_shl1_8(uint8_t): int32_t
+{
+	uint8_t one = 1;
+	int32_t r1 = 1;
+	int32_t r0 = 0;
+	l_1 = START(l_6);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t s = SHL(one, x);
+	l_2 = IF(l_1, s);
+	l_3 = IF_TRUE(l_2);
+	l_4 = RETURN(l_3, r1);
+	l_5 = IF_FALSE(l_2);
+	l_6 = RETURN(l_5, r0, l_4);
+}
+func if_shl1_16(uint16_t): int32_t
+{
+	uint16_t one = 1;
+	int32_t r1 = 1;
+	int32_t r0 = 0;
+	l_1 = START(l_6);
+	uint16_t x = PARAM(l_1, "x", 1);
+	uint16_t s = SHL(one, x);
+	l_2 = IF(l_1, s);
+	l_3 = IF_TRUE(l_2);
+	l_4 = RETURN(l_3, r1);
+	l_5 = IF_FALSE(l_2);
+	l_6 = RETURN(l_5, r0, l_4);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%d %d %d %d %d\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	int32_t z = 0;
+	uint8_t a0 = 255;
+	uintptr_t f0 = func if_shr8(uint8_t): int32_t;
+	uint8_t a1 = 255;
+	uintptr_t f1 = func if_shl_shr8(uint8_t): int32_t;
+	uint16_t a2 = 65535;
+	uintptr_t f2 = func if_shr16(uint16_t): int32_t;
+	uint8_t a3 = 9;
+	uintptr_t f3 = func if_shl1_8(uint8_t): int32_t;
+	uint16_t a4 = 17;
+	uintptr_t f4 = func if_shl1_16(uint16_t): int32_t;
+	l_0 = START(l_end);
+	int32_t r0, c0 = CALL/1(l_0, f0, a0);
+	int32_t r1, c1 = CALL/1(c0, f1, a1);
+	int32_t r2, c2 = CALL/1(c1, f2, a2);
+	int32_t r3, c3 = CALL/1(c2, f3, a3);
+	int32_t r4, c4 = CALL/1(c3, f4, a4);
+	int32_t p, l_p = CALL/6(c4, pf, fmt, r0, r1, r2, r3, r4);
+	l_end = RETURN(l_p, z);
+}
+--EXPECT--
+0 0 0 0 0

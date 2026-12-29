@@ -1,0 +1,143 @@
+--TEST--
+ZEXT/SEXT of BOOL compared with a constant other than 0 or 1
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func zext_eq_2(bool): int32_t
+{
+	int32_t c_1 = 2;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = ZEXT(d_2);
+	bool d_4 = EQ(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func zext_ne_2(bool): int32_t
+{
+	int32_t c_1 = 2;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = ZEXT(d_2);
+	bool d_4 = NE(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func zext_uge_3(bool): int32_t
+{
+	int32_t c_1 = 3;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = ZEXT(d_2);
+	bool d_4 = UGE(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func zext_ult_2(bool): int32_t
+{
+	int32_t c_1 = 2;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = ZEXT(d_2);
+	bool d_4 = ULT(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func sext_eq_m1(bool): int32_t
+{
+	int32_t c_1 = -1;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = SEXT(d_2);
+	bool d_4 = EQ(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func sext_ne_m1(bool): int32_t
+{
+	int32_t c_1 = -1;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = SEXT(d_2);
+	bool d_4 = NE(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func sext_gt_m1(bool): int32_t
+{
+	int32_t c_1 = -1;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = SEXT(d_2);
+	bool d_4 = GT(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func sext_lt_2(bool): int32_t
+{
+	int32_t c_1 = 2;
+	l_1 = START(l_7);
+	bool d_2 = PARAM(l_1, "b", 1);
+	int32_t d_3 = SEXT(d_2);
+	bool d_4 = LT(d_3, c_1);
+	int32_t d_5 = ZEXT(d_4);
+	l_7 = RETURN(l_1, d_5);
+}
+func main(void): int32_t
+{
+	bool c_1 = 0;
+	bool c_2 = 1;
+	uintptr_t c_3 = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_4 = "%s: %d %d\n";
+	int32_t c_5 = 0;
+	uintptr_t c_6 = func zext_eq_2(bool): int32_t;
+	uintptr_t c_7 = "zext_eq_2";
+	uintptr_t c_8 = func zext_ne_2(bool): int32_t;
+	uintptr_t c_9 = "zext_ne_2";
+	uintptr_t c_10 = func zext_uge_3(bool): int32_t;
+	uintptr_t c_11 = "zext_uge_3";
+	uintptr_t c_12 = func zext_ult_2(bool): int32_t;
+	uintptr_t c_13 = "zext_ult_2";
+	uintptr_t c_14 = func sext_eq_m1(bool): int32_t;
+	uintptr_t c_15 = "sext_eq_m1";
+	uintptr_t c_16 = func sext_ne_m1(bool): int32_t;
+	uintptr_t c_17 = "sext_ne_m1";
+	uintptr_t c_18 = func sext_gt_m1(bool): int32_t;
+	uintptr_t c_19 = "sext_gt_m1";
+	uintptr_t c_20 = func sext_lt_2(bool): int32_t;
+	uintptr_t c_21 = "sext_lt_2";
+	l_1 = START(l_26);
+	int32_t d_2, l_2 = CALL/1(l_1, c_6, c_1);
+	int32_t d_3, l_3 = CALL/1(l_2, c_6, c_2);
+	int32_t d_4, l_4 = CALL/4(l_3, c_3, c_4, c_7, d_2, d_3);
+	int32_t d_5, l_5 = CALL/1(l_4, c_8, c_1);
+	int32_t d_6, l_6 = CALL/1(l_5, c_8, c_2);
+	int32_t d_7, l_7 = CALL/4(l_6, c_3, c_4, c_9, d_5, d_6);
+	int32_t d_8, l_8 = CALL/1(l_7, c_10, c_1);
+	int32_t d_9, l_9 = CALL/1(l_8, c_10, c_2);
+	int32_t d_10, l_10 = CALL/4(l_9, c_3, c_4, c_11, d_8, d_9);
+	int32_t d_11, l_11 = CALL/1(l_10, c_12, c_1);
+	int32_t d_12, l_12 = CALL/1(l_11, c_12, c_2);
+	int32_t d_13, l_13 = CALL/4(l_12, c_3, c_4, c_13, d_11, d_12);
+	int32_t d_14, l_14 = CALL/1(l_13, c_14, c_1);
+	int32_t d_15, l_15 = CALL/1(l_14, c_14, c_2);
+	int32_t d_16, l_16 = CALL/4(l_15, c_3, c_4, c_15, d_14, d_15);
+	int32_t d_17, l_17 = CALL/1(l_16, c_16, c_1);
+	int32_t d_18, l_18 = CALL/1(l_17, c_16, c_2);
+	int32_t d_19, l_19 = CALL/4(l_18, c_3, c_4, c_17, d_17, d_18);
+	int32_t d_20, l_20 = CALL/1(l_19, c_18, c_1);
+	int32_t d_21, l_21 = CALL/1(l_20, c_18, c_2);
+	int32_t d_22, l_22 = CALL/4(l_21, c_3, c_4, c_19, d_20, d_21);
+	int32_t d_23, l_23 = CALL/1(l_22, c_20, c_1);
+	int32_t d_24, l_24 = CALL/1(l_23, c_20, c_2);
+	int32_t d_25, l_25 = CALL/4(l_24, c_3, c_4, c_21, d_23, d_24);
+	l_26 = RETURN(l_25, c_5);
+}
+--EXPECT--
+zext_eq_2: 0 0
+zext_ne_2: 1 1
+zext_uge_3: 0 0
+zext_ult_2: 1 1
+sext_eq_m1: 0 0
+sext_ne_m1: 1 1
+sext_gt_m1: 1 1
+sext_lt_2: 1 1

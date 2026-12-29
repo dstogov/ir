@@ -1,0 +1,41 @@
+--TEST--
+x86: a fused read-modify-write STORE clobbers the flags between ADD_OV and IF(OVERFLOW)
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func test(uintptr_t, int32_t): int32_t
+{
+        int32_t c_0 = 0;
+        int32_t c_1 = 1;
+        int32_t c_5 = 5;
+        l_1 = START(l_8);
+        uintptr_t p = PARAM(l_1, "p", 1);
+        int32_t x = PARAM(l_1, "x", 2);
+        int32_t v, l_2 = LOAD(l_1, p);
+        int32_t w = ADD(v, c_5);
+        int32_t a = ADD_OV(x, x);
+        bool o = OVERFLOW(a);
+        l_3 = STORE(l_2, p, w);
+        l_4 = IF(l_3, o);
+        l_5 = IF_TRUE(l_4);
+        l_6 = RETURN(l_5, c_1);
+        l_7 = IF_FALSE(l_4);
+        l_8 = RETURN(l_7, a, l_6);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t, int32_t): int32_t;
+        int32_t sz = 16;
+        int32_t zero = 0;
+        int32_t m = 1;
+        int32_t a = 2147483647;
+        l_1 = START(l_6);
+        uintptr_t buf, l_2 = ALLOCA(l_1, sz);
+        l_3 = STORE(l_2, buf, m);
+        int32_t r, l_4 = CALL/2(l_3, f, buf, a);
+        int32_t q, l_5 = CALL/2(l_4, pf, fmt, r);
+        l_6 = RETURN(l_5, zero);
+}
+--EXPECT--
+1

@@ -1,0 +1,11 @@
+--TEST--
+Abort on an out-of-range bool in symbol data
+--CODE--
+var @g[1] = {
+	bool 2,
+};
+--EXPECT--
+var g[1] = {
+ERROR: bool constant must be 0 or 1 at line 2
+
+exit code = 2

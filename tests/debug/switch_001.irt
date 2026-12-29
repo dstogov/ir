@@ -1,7 +1,5 @@
 --TEST--
 SWITCH 001
---TARGET--
-x86_64-*-sysv
 --ARGS--
 -S
 --CODE--
@@ -14,7 +12,7 @@ x86_64-*-sysv
 	int32_t c_6 = 3;
 	int32_t c_7 = 4;
 	l_1 = START(l_16);
-	int32_t d_2 = PARAM(l_1, "z", 0);
+	int32_t d_2 = PARAM(l_1, "z", 1);
 	l_4 = SWITCH(l_1, d_2);
 	l_5 = CASE_VAL(l_4, c_4);
 	int32_t x_1 = COPY(c_4);
@@ -34,12 +32,12 @@ x86_64-*-sysv
 }
 --EXPECT--
 test:
-	movslq %edi, %rdi
-	leaq -1(%rdi), %rax
+	movslq %edi, %rcx
+	leaq -1(%rcx), %rax
 	cmpq $2, %rax
 	ja .L4
 	leaq .L6(%rip), %rax
-	jmpq *-8(%rax, %rdi, 8)
+	jmpq *-8(%rax, %rcx, 8)
 .L1:
 	movl $1, %eax
 	jmp .L5

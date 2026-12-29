@@ -1,0 +1,18 @@
+--TEST--
+005: add_ov function (fusion into memop)
+--CODE--
+{
+	int32_t c = 2;
+	l_1 = START(l_4);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	int32_t x1, l_2 = LOAD(l_1, p);
+	int32_t x2 = ADD_OV(x1, c);
+	l_3 = STORE(l_2, p, x2);
+	bool ov = OVERFLOW(x2);
+	l_4 = RETURN(l_3, ov);
+}
+--EXPECT--
+test:
+	addl $2, (%rdi)
+	seto %al
+	retq

@@ -1,0 +1,16 @@
+--TEST--
+001: bitreverse function
+--CODE--
+{
+	l_1 = START(l_4);
+	int32_t x = PARAM(l_1, "x", 1);
+	int32_t ret = BITREVERSE(x);
+	l_4 = RETURN(l_1, ret);
+}
+--EXPECT--
+define i32 @test(i32 %d2)
+{
+	%d3 = call i32 @llvm.bitreverse.i32(i32 %d2)
+	ret i32 %d3
+}
+declare i32 @llvm.bitreverse.i32(i32)

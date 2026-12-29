@@ -1,0 +1,71 @@
+--TEST--
+LLVM llvm.ucmp
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+define i8 @ucmp8_8(i8 %a, i8 %b) noinline {
+  %r = call i8 @llvm.ucmp.i8.i8(i8 %a, i8 %b)
+  ret i8 %r
+}
+
+define i8 @ucmp8_32(i32 %a, i32 %b) noinline {
+  %r = call i8 @llvm.ucmp.i8.i32(i32 %a, i32 %b)
+  ret i8 %r
+}
+
+define i32 @ucmp32_32(i32 %a, i32 %b) noinline {
+  %r = call i32 @llvm.ucmp.i32.i32(i32 %a, i32 %b)
+  ret i32 %r
+}
+--EXPECT--
+func ucmp8_8(int8_t, int8_t): int8_t;
+func ucmp8_32(int32_t, int32_t): int8_t;
+func ucmp32_32(int32_t, int32_t): int32_t;
+func ucmp8_8(int8_t, int8_t): int8_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_9);
+	int8_t d_2 = PARAM(l_1, "a", 1);
+	int8_t d_3 = PARAM(l_1, "b", 2);
+	bool d_4 = ULT(d_2, d_3);
+	int8_t d_5 = BITCAST(d_4);
+	bool d_6 = UGT(d_2, d_3);
+	int8_t d_7 = BITCAST(d_6);
+	int8_t d_8 = SUB(d_7, d_5);
+	l_9 = RETURN(l_1, d_8);
+}
+func ucmp8_32(int32_t, int32_t): int8_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_9);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "b", 2);
+	bool d_4 = ULT(d_2, d_3);
+	int8_t d_5 = BITCAST(d_4);
+	bool d_6 = UGT(d_2, d_3);
+	int8_t d_7 = BITCAST(d_6);
+	int8_t d_8 = SUB(d_7, d_5);
+	l_9 = RETURN(l_1, d_8);
+}
+func ucmp32_32(int32_t, int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_10);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "b", 2);
+	bool d_4 = ULT(d_2, d_3);
+	int8_t d_5 = BITCAST(d_4);
+	bool d_6 = UGT(d_2, d_3);
+	int8_t d_7 = BITCAST(d_6);
+	int8_t d_8 = SUB(d_7, d_5);
+	int32_t d_9 = SEXT(d_8);
+	l_10 = RETURN(l_1, d_9);
+}

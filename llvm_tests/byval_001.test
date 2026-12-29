@@ -1,0 +1,57 @@
+--TEST--
+LLVM byval argument: the callee changes its own copy, also when inlined
+--ARGS--
+-O0 --run
+-O0 -finline --run
+-O1 --run
+-O2 --run
+--EXT--
+.ll
+--CODE--
+%struct.N = type { i64, i64 }
+
+@fmt = private constant [17 x i8] c"%lu %lu %lu %lu\0A\00"
+
+declare i32 @printf(ptr, ...)
+declare void @llvm.memcpy.p0.p0.i64(ptr, ptr, i64, i1)
+
+define void @shl_noinline(ptr sret(%struct.N) align 8 %r, ptr byval(%struct.N) align 8 %n, i64 %m) noinline {
+entry:
+  %p = getelementptr inbounds %struct.N, ptr %n, i32 0, i32 1
+  %v = load i64, ptr %p, align 8
+  %s = shl i64 %v, %m
+  store i64 %s, ptr %p, align 8
+  call void @llvm.memcpy.p0.p0.i64(ptr align 8 %r, ptr align 8 %n, i64 16, i1 false)
+  ret void
+}
+
+define i64 @shl_small(ptr byval(%struct.N) align 8 %n, i64 %m) {
+entry:
+  %p = getelementptr inbounds %struct.N, ptr %n, i32 0, i32 1
+  %v = load i64, ptr %p, align 8
+  %s = shl i64 %v, %m
+  store i64 %s, ptr %p, align 8
+  ret i64 %s
+}
+
+define i32 @main() {
+entry:
+  %a = alloca %struct.N, align 8
+  %r1 = alloca %struct.N, align 8
+  %r2 = alloca %struct.N, align 8
+  store i64 0, ptr %a, align 8
+  %al = getelementptr inbounds %struct.N, ptr %a, i32 0, i32 1
+  store i64 1, ptr %al, align 8
+  call void @shl_noinline(ptr sret(%struct.N) align 8 %r1, ptr byval(%struct.N) align 8 %a, i64 5)
+  call void @shl_noinline(ptr sret(%struct.N) align 8 %r2, ptr byval(%struct.N) align 8 %a, i64 5)
+  %x = call i64 @shl_small(ptr byval(%struct.N) align 8 %a, i64 3)
+  %r1l = getelementptr inbounds %struct.N, ptr %r1, i32 0, i32 1
+  %r2l = getelementptr inbounds %struct.N, ptr %r2, i32 0, i32 1
+  %v1 = load i64, ptr %r1l, align 8
+  %v2 = load i64, ptr %r2l, align 8
+  %va = load i64, ptr %al, align 8
+  %pr = call i32 (ptr, ...) @printf(ptr @fmt, i64 %v1, i64 %v2, i64 %x, i64 %va)
+  ret i32 0
+}
+--EXPECT--
+32 32 8 1

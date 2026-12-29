@@ -1,0 +1,143 @@
+--TEST--
+Windows x64: saving XMM6-XMM15 keeps the saved GP registers
+--TARGET--
+x86_64-windows
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+-O2 -fno-inline --run
+-O2 -fno-inline -fno-mem2ssa --run
+-O0 -muse-fp --run
+-O1 -muse-fp --run
+-O2 -muse-fp --run
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+extern func atoi(uintptr_t): int32_t;
+func clobber1(double, int32_t): double;
+func clobber1(double, int32_t): double
+{
+	double c_1 = 1;
+	double c_2 = 2;
+	double c_3 = 3;
+	double c_4 = 4;
+	double c_5 = 5;
+	double c_6 = 6;
+	double c_7 = 7;
+	double c_8 = 8;
+	double c_9 = 9;
+	double c_10 = 10;
+	uintptr_t c_s = "0";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	l_1 = START(l_3);
+	double x = PARAM(l_1, "x", 1);
+	int32_t k = PARAM(l_1, "k", 2);
+	int32_t k1 = MUL(k, k);
+	double d1 = ADD(x, c_1);
+	double d2 = ADD(x, c_2);
+	double d3 = ADD(x, c_3);
+	double d4 = ADD(x, c_4);
+	double d5 = ADD(x, c_5);
+	double d6 = ADD(x, c_6);
+	double d7 = ADD(x, c_7);
+	double d8 = ADD(x, c_8);
+	double d9 = ADD(x, c_9);
+	double d10 = ADD(x, c_10);
+	int32_t ri, l_2 = CALL/1(l_1, c_atoi, c_s);
+	int32_t rk = ADD(ri, k1);
+	double r = INT2FP(rk);
+	double s1 = ADD(r, d1);
+	double s2 = ADD(s1, d2);
+	double s3 = ADD(s2, d3);
+	double s4 = ADD(s3, d4);
+	double s5 = ADD(s4, d5);
+	double s6 = ADD(s5, d6);
+	double s7 = ADD(s6, d7);
+	double s8 = ADD(s7, d8);
+	double s9 = ADD(s8, d9);
+	double s10 = ADD(s9, d10);
+	l_3 = RETURN(l_2, s10);
+}
+func clobber3(double, int32_t): double;
+func clobber3(double, int32_t): double
+{
+	double c_1 = 1;
+	double c_2 = 2;
+	double c_3 = 3;
+	double c_4 = 4;
+	double c_5 = 5;
+	double c_6 = 6;
+	double c_7 = 7;
+	double c_8 = 8;
+	double c_9 = 9;
+	double c_10 = 10;
+	int32_t c_7i = 7;
+	int32_t c_100 = 100;
+	uintptr_t c_s = "0";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	l_1 = START(l_3);
+	double x = PARAM(l_1, "x", 1);
+	int32_t k = PARAM(l_1, "k", 2);
+	int32_t k1 = MUL(k, k);
+	int32_t k2 = ADD(k, c_100);
+	int32_t k3 = MUL(k, c_7i);
+	double d1 = ADD(x, c_1);
+	double d2 = ADD(x, c_2);
+	double d3 = ADD(x, c_3);
+	double d4 = ADD(x, c_4);
+	double d5 = ADD(x, c_5);
+	double d6 = ADD(x, c_6);
+	double d7 = ADD(x, c_7);
+	double d8 = ADD(x, c_8);
+	double d9 = ADD(x, c_9);
+	double d10 = ADD(x, c_10);
+	int32_t ri, l_2 = CALL/1(l_1, c_atoi, c_s);
+	int32_t rk1 = ADD(ri, k1);
+	int32_t rk2 = ADD(rk1, k2);
+	int32_t rk3 = ADD(rk2, k3);
+	double r = INT2FP(rk3);
+	double s1 = ADD(r, d1);
+	double s2 = ADD(s1, d2);
+	double s3 = ADD(s2, d3);
+	double s4 = ADD(s3, d4);
+	double s5 = ADD(s4, d5);
+	double s6 = ADD(s5, d6);
+	double s7 = ADD(s6, d7);
+	double s8 = ADD(s7, d8);
+	double s9 = ADD(s8, d9);
+	double s10 = ADD(s9, d10);
+	l_3 = RETURN(l_2, s10);
+}
+func main(void): int32_t
+{
+	int32_t c_11 = 11;
+	int32_t c_13 = 13;
+	int32_t c_17 = 17;
+	int32_t c_19 = 19;
+	int32_t c_23 = 23;
+	int32_t c_29 = 29;
+	int32_t c_31 = 31;
+	uintptr_t c_s1 = "1";
+	uintptr_t c_atoi = func atoi(uintptr_t): int32_t;
+	uintptr_t c_clobber1 = func clobber1(double, int32_t): double;
+	uintptr_t c_clobber3 = func clobber3(double, int32_t): double;
+	uintptr_t c_printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t c_fmt = "%g %g %d %d %d %d %d %d %d\n";
+	int32_t c_ret = 0;
+	l_1 = START(l_5);
+	int32_t n, l_2 = CALL/1(l_1, c_atoi, c_s1);
+	double one = INT2FP(n);
+	int32_t i1 = MUL(n, c_11);
+	int32_t i2 = MUL(n, c_13);
+	int32_t i3 = MUL(n, c_17);
+	int32_t i4 = MUL(n, c_19);
+	int32_t i5 = MUL(n, c_23);
+	int32_t i6 = MUL(n, c_29);
+	int32_t i7 = MUL(n, c_31);
+	double a, l_3 = CALL/2(l_2, c_clobber1, one, n);
+	double b, l_4 = CALL/2(l_3, c_clobber3, one, n);
+	int32_t r, l_4b = CALL/10(l_4, c_printf, c_fmt, a, b, i1, i2, i3, i4, i5, i6, i7);
+	l_5 = RETURN(l_4b, c_ret);
+}
+--EXPECT--
+66 174 11 13 17 19 23 29 31

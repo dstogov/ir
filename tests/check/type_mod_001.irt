@@ -1,0 +1,20 @@
+--TEST--
+MOD result type must be integer
+--CODE--
+{
+	double c_4 = 2.0;
+	float c_5 = 2.0;
+	l_1 = START(l_7);
+	double d_2 = PARAM(l_1, "x", 1);
+	float d_3 = PARAM(l_1, "y", 2);
+	double d_4 = MOD(d_2, c_4);
+	float d_5 = MOD(d_3, c_5);
+	l_7 = RETURN(l_1, d_4);
+}
+--EXPECT--
+ir_base[4].type must be integer or vector (instruction MOD)
+ir_base[5].type must be integer or vector (instruction MOD)
+ERROR: IR check failed
+ERROR: function compilation failed at line 11
+
+exit code = 2

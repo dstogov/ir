@@ -1,14 +1,12 @@
 --TEST--
 DESSA 004 (swap of coalesced virtual registers)
---ARGS--
---emit-c
 --CODE--
 func foo(int32_t, uintptr_t, uintptr_t): int32_t
 {
 	l_1 = START(l_26);
-	int32_t d_4 = PARAM(l_1, "cond", 3);
-	uintptr_t d_5 = PARAM(l_1, "x", 4);
-	uintptr_t d_6 = PARAM(l_1, "y", 5);
+	int32_t d_4 = PARAM(l_1, "cond", 1);
+	uintptr_t d_5 = PARAM(l_1, "x", 2);
+	uintptr_t d_6 = PARAM(l_1, "y", 3);
 	int32_t d_7, l_7 = LOAD(l_1, d_5);
 	int32_t d_9, l_9 = LOAD(l_7, d_6);
 	l_15 = IF(l_9, d_4);
@@ -23,11 +21,11 @@ func foo(int32_t, uintptr_t, uintptr_t): int32_t
 	l_26 = RETURN(l_20, d_24);
 }
 --EXPECT--
-int32_t foo(int32_t cond, uintptr_t x, uintptr_t y)
+int32_t foo(int32_t cond, ptr_t x, ptr_t y)
 {
 	int32_t d_1 = cond;
-	uintptr_t d_2 = x;
-	uintptr_t d_3 = y;
+	ptr_t d_2 = x;
+	ptr_t d_3 = y;
 	int32_t d_4;
 	int32_t d_5;
 	int32_t d_6;

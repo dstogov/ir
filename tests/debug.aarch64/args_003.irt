@@ -1,0 +1,67 @@
+--TEST--
+003: Argument Passing
+--ARGS--
+-S
+--CODE--
+func show1(int8_t): int16_t __sysv
+{
+        l_1 = START(l_2);
+        int8_t a = PARAM(l_1, "a", 1);
+        int16_t r = SEXT(a);
+        l_2 = RETURN(l_1, r);
+}
+func test1(int8_t): int16_t __sysv
+{
+        uintptr_t f = func show1(int8_t, int16_t): void __sysv;
+        l_1 = START(l_3);
+        int8_t a = PARAM(l_1, "a", 1);
+        int8_t a2 = ADD(a, a);
+        int16_t b, l_2 = CALL/1(l_1, f, a2);
+        int16_t b2 = ADD(b, b);
+        l_3 = RETURN(l_2, b2);
+}
+func show2(int8_t): int16_t __darwin
+{
+        l_1 = START(l_2);
+        int8_t a = PARAM(l_1, "a", 1);
+        int16_t r = SEXT(a);
+        l_2 = RETURN(l_1, r);
+}
+func test2(int8_t): int16_t __darwin
+{
+        uintptr_t f = func show2(int8_t, int16_t): void __darwin;
+        l_1 = START(l_3);
+        int8_t a = PARAM(l_1, "a", 1);
+        int8_t a2 = ADD(a, a);
+        int16_t b, l_2 = CALL/1(l_1, f, a2);
+        int16_t b2 = ADD(b, b);
+        l_3 = RETURN(l_2, b2);
+}
+--EXPECT--
+show1:
+	sxtb w0, w0
+	ret
+
+test1:
+	stp x29, x30, [sp, #-0x10]!
+	mov x29, sp
+	add w0, w0, w0
+	bl show1
+	add w0, w0, w0
+	ldp x29, x30, [sp], #0x10
+	ret
+
+show2:
+	sxtb w0, w0
+	ret
+
+test2:
+	stp x29, x30, [sp, #-0x10]!
+	mov x29, sp
+	add w0, w0, w0
+	sxtb w0, w0
+	bl show2
+	add w0, w0, w0
+	sxth w0, w0
+	ldp x29, x30, [sp], #0x10
+	ret

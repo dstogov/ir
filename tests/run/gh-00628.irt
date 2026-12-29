@@ -1,0 +1,70 @@
+--TEST--
+x86: spilled operand of a memory ADD_OV is not reloaded
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func id(int64_t, int64_t): int64_t
+{
+        int64_t k = 1000;
+        l_1 = START(l_2);
+        int64_t a = PARAM(l_1, "a", 1);
+        int64_t b = PARAM(l_1, "b", 2);
+        int64_t m = MUL(a, k);
+        int64_t r = ADD(m, b);
+        l_2 = RETURN(l_1, r);
+}
+func test(uintptr_t, int64_t, int64_t): int64_t
+{
+        uintptr_t h = func id(int64_t, int64_t): int64_t;
+        int64_t zero = 0;
+        int64_t one = 1;
+        int64_t n = 3;
+        l_1 = START(l_9);
+        uintptr_t p1 = PARAM(l_1, "p1", 1);
+        int64_t p2 = PARAM(l_1, "p2", 2);
+        int64_t p3 = PARAM(l_1, "p3", 3);
+        int64_t t0, l_c0 = CALL/2(l_1, h, p2, p3);
+        int64_t t1, l_c1 = CALL/2(l_c0, h, p3, p3);
+        int64_t t2, l_c2 = CALL/2(l_c1, h, p2, p2);
+        l_3 = END(l_c2);
+        l_4 = LOOP_BEGIN(l_3, l_8);
+        int64_t i = PHI(l_4, zero, i2);
+        int64_t v, l_5 = LOAD(l_4, p1);
+        int64_t s = ADD_OV(v, i);
+        bool o = OVERFLOW(s);
+        l_6 = STORE(l_5, p1, s);
+        int64_t u, l_7 = CALL/2(l_6, h, t0, i);
+        int64_t i2 = ADD(i, one);
+        bool c = LT(i2, n);
+        l_7b = IF(l_7, c);
+        l_7c = IF_TRUE(l_7b);
+        l_8 = LOOP_END(l_7c);
+        l_10 = IF_FALSE(l_7b);
+        int64_t e = ZEXT(o);
+        int64_t y0 = ADD(e, t0);
+        int64_t y1 = ADD(y0, t2);
+        int64_t y2 = ADD(y1, p2);
+        int64_t y3 = ADD(y2, p3);
+        int64_t y4 = ADD(y3, t1);
+        l_9 = RETURN(l_10, y4);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%lld\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(uintptr_t, int64_t, int64_t): int64_t;
+        int32_t zero = 0;
+        int64_t a1 = 11;
+        int64_t a2 = 12;
+        uintptr_t size = 16;
+        int64_t init = 100;
+        l_1 = START(l_ret);
+        uintptr_t buf, l_2 = ALLOCA(l_1, size);
+        l_3 = STORE(l_2, buf, init);
+        int64_t r, l_4 = CALL/3(l_3, f, buf, a1, a2);
+        int64_t v, l_5 = LOAD(l_4, buf);
+        int64_t rv = ADD(v, r);
+        int32_t q, l_6 = CALL/2(l_5, pf, fmt, rv);
+        l_ret = RETURN(l_6, zero);
+}
+--EXPECT--
+34161

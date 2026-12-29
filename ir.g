@@ -65,6 +65,7 @@ typedef struct _ir_parser_ctx {
 } ir_parser_ctx;
 
 static ir_parser_ctx *yy_ctx = NULL; /* we keep this global only to cleanum memory on syntax errors */
+static char *yy_str_buf = NULL; /* unescaped large string, also freed on syntax errors */
 static ir_strtab op_tab;
 
 #define IR_UNRESOLVED_MASK            0xc0000000
@@ -146,7 +147,7 @@ static void report_undefined_var(const char *str, uint32_t len, ir_str val)
 	}
 }
 
-static void ir_check_indefined_vars(ir_parser_ctx *p)
+static void ir_check_undefined_vars(ir_parser_ctx *p)
 {
 	ir_strtab_apply(&p->var_tab, report_undefined_var);
 	ir_strtab_free(&p->var_tab);
@@ -242,20 +243,59 @@ static size_t yy_unescape_str(char *buf, const char *str, size_t len)
 	return p - buf;
 }
 
+#define YY_MAX_ALLOCA_STR 4096 /* longer strings are not unescaped on the stack */
+
+static char *yy_alloc_str_buf(size_t len)
+{
+	IR_ASSERT(!yy_str_buf);
+	yy_str_buf = ir_mem_malloc(len + 1);
+	return yy_str_buf;
+}
+
+static void yy_free_str_buf(void)
+{
+	if (yy_str_buf) {
+		ir_mem_free(yy_str_buf);
+		yy_str_buf = NULL;
+	}
+}
+
 static ir_ref ir_make_const_str(ir_ctx *ctx, const char *str, size_t len)
 {
-	char *buf = alloca(len + 1);
+	char *buf;
+	ir_ref ref;
 
+	if (len < YY_MAX_ALLOCA_STR) {
+		buf = alloca(len + 1);
+	} else {
+		buf = yy_alloc_str_buf(len);
+		if (!buf) {
+			yy_error("insufficient memory");
+		}
+	}
 	len = yy_unescape_str(buf, str, len);
-	return ir_const_str(ctx, ir_stringl(ctx, buf, len));
+	ref = ir_const_str(ctx, ir_stringl(ctx, buf, len));
+	yy_free_str_buf();
+	return ref;
 }
 
 static bool ir_loader_sym_data_str(ir_loader *loader, const char *str, size_t len)
 {
-	char *buf = alloca(len + 1);
+	char *buf;
+	bool ret;
 
+	if (len < YY_MAX_ALLOCA_STR) {
+		buf = alloca(len + 1);
+	} else {
+		buf = yy_alloc_str_buf(len);
+		if (!buf) {
+			return 0;
+		}
+	}
 	len = yy_unescape_str(buf, str, len);
-	return loader->sym_data_str(loader, buf, len);
+	ret = loader->sym_data_str(loader, buf, len);
+	yy_free_str_buf();
+	return ret;
 }
 
 static uint64_t read_dec(const char *p, const char *e)
@@ -310,7 +350,9 @@ static uint64_t read_hex(const char *p, const char *e)
 
 static void ext_int_const(uint32_t t, ir_val *val)
 {
-	if (IR_IS_TYPE_INT(t) && ir_type_size[t] < 8) {
+	if (t == IR_BOOL) {
+		if (val->u64 > 1) yy_error("bool constant must be 0 or 1");
+	} else if (IR_IS_TYPE_INT(t) && ir_type_size[t] < 8) {
 		val->u64 = ir_fix_int(t, val->u64);
 	}
 }
@@ -325,7 +367,7 @@ ir(ir_loader *loader):
 	{uint32_t flags = 0;}
 	{size_t size;}
 	{uint32_t params_count;}
-	{uint8_t param_types[256];}
+	{uint8_t param_types[IR_MAX_PROTO_PARAMS];}
 	{p.ctx = &ctx;}
 	{const char *str;}
 	{size_t len;}
@@ -339,7 +381,7 @@ ir(ir_loader *loader):
 				{
 					if (loader->external_sym_dcl
 					 && !loader->external_sym_dcl(loader, name, flags)) {
-						yy_error_str("Unresolved extrnal symbol", name);
+						yy_error_str("Unresolved external symbol", name);
 					}
 				}
 			|
@@ -350,7 +392,7 @@ ir(ir_loader *loader):
 				{
 					if (loader->external_func_dcl
 					 && !loader->external_func_dcl(loader, name, flags, ret_type, params_count, param_types)) {
-						yy_error_str("Unresolved extenral function", name);
+						yy_error_str("Unresolved external function", name);
 					}
 				}
 			)
@@ -423,17 +465,17 @@ ir(ir_loader *loader):
 					}
 					{bool ok = loader->func_process(loader, &ctx, name);}
 					{ir_free(&ctx);}
-					{if (!ok) yy_error("process_func error");}
+					{if (!ok) yy_error_str("function compilation failed for", name);}
 				)
 			)
 		)+
 	|
-		{if (!loader->func_init(loader, &ctx, NULL)) yy_error("ini_func error");}
+		{if (!loader->func_init(loader, &ctx, NULL)) yy_error("init_func error");}
 		{ctx.ret_type = -1;}
 		ir_func(&p)
 		{bool ok = loader->func_process(loader, &ctx, NULL);}
 		{ir_free(&ctx);}
-		{if (!ok) yy_error("process_func error");}
+		{if (!ok) yy_error("function compilation failed");}
 	)
 ;
 
@@ -518,10 +560,11 @@ ir_sym_data(ir_loader *loader):
 ir_func(ir_parser_ctx *p):
 	{p->undef_count = 0;}
 	{p->bad_insns = 0;}
+	{p->value_params_count = 0;}
 	{ir_strtab_init(&p->var_tab, 256, 4096);}
 	{yy_ctx = p;}
 	"{" ( ("NOP" | ir_insn(p) ir_modifier(p)? ) ";" )* "}"
-	{if (p->undef_count) ir_check_indefined_vars(p);}
+	{if (p->undef_count) ir_check_undefined_vars(p);}
 	{if (p->bad_insns) p->ctx->flags |= IR_OPT_FOLDING;}
 	{yy_ctx = NULL;}
 	{ir_strtab_free(&p->var_tab);}
@@ -564,7 +607,7 @@ ir_func_proto(ir_parser_ctx *p, uint32_t *flags, uint8_t *ret_type, uint32_t *pa
 				","
 				type(&t)
 				{param_types[n++] = t;}
-				{if (n > 256) yy_error("name too params");}
+				{if (n >= IR_MAX_PROTO_PARAMS) yy_error("too many params");}
 			)*
 			(
 				","
@@ -613,7 +656,7 @@ ir_func_proto(ir_parser_ctx *p, uint32_t *flags, uint8_t *ret_type, uint32_t *pa
 ir_insn(ir_parser_ctx *p):
 	{const char *str, *str2 = NULL, *func;}
 	{size_t len, len2 = 0, func_len;}
-	{uint8_t op;}
+	{uint8_t op = 0;}
 	{uint8_t t = 0;}
 	{ir_ref op1 = IR_UNUSED;}
 	{ir_ref op2 = IR_UNUSED;}
@@ -626,7 +669,7 @@ ir_insn(ir_parser_ctx *p):
 	{uint8_t ret_type;}
 	{uint32_t flags;}
 	{uint32_t params_count;}
-	{uint8_t param_types[IR_MAX_OPERANDS + 1];}
+	{uint8_t param_types[IR_MAX_PROTO_PARAMS];}
 	{void *ptr, *end;}
 	{ir_type t2;}
 	(
@@ -714,8 +757,15 @@ ir_insn(ir_parser_ctx *p):
 		{ref = ir_make_const_str(p->ctx, func, func_len);}
 	|	func(&op)
 		{
+			if (p->ctx->insns_count == 1 && op != IR_START) {
+				yy_error_fmt("unexpected %s, first instruction must be START", ir_op_name[op]);
+			}
 			switch (ir_op_flags[op] & (IR_OP_FLAG_DATA|IR_OP_FLAG_CONTROL|IR_OP_FLAG_MEM|IR_OP_FLAG_MEM_MASK)) {
 				case IR_OP_FLAG_DATA:
+					if (op == IR_PARAM
+					 && (p->ctx->insns_count > 2 && p->ctx->ir_base[p->ctx->insns_count - 1].op != IR_PARAM)) {
+						yy_error_fmt("unexpected PARAM, PARAMs must be used only right after START");
+					}
 					if (t == IR_VOID) yy_error_fmt("instruction %s has no type", ir_op_name[op]);
 					if (str2) yy_error_fmt("instruction %s must not have control output", ir_op_name[op]);
 					break;
@@ -745,9 +795,10 @@ ir_insn(ir_parser_ctx *p):
 					{n = 1;}
 					{if (n > count.i32) yy_error("too many operands");}
 					{
-						if (op == IR_CALL
-						 && IR_IS_UNRESOLVED(op1)
-						 && (p->ctx->flags & IR_OPT_FOLDING)) {
+						if (IR_IS_UNRESOLVED(op1)
+						 && (p->ctx->flags & IR_OPT_FOLDING)
+						 && (ir_op_flags[op] & IR_OP_FLAG_CONTROL)
+						 && op != IR_LOOP_BEGIN && op != IR_MERGE && op != IR_START) {
 							/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
 							p->ctx->flags &= ~IR_OPT_FOLDING;
 							p->bad_insns = 1;
@@ -759,13 +810,31 @@ ir_insn(ir_parser_ctx *p):
 						{n++;}
 						{if (n > count.i32) yy_error("too many operands");}
 						{
-							if (op == IR_CALL
-							 && n == 2
-							 && IR_IS_UNRESOLVED(op1)
-							 && (p->ctx->flags & IR_OPT_FOLDING)) {
-								/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
-								p->ctx->flags &= ~IR_OPT_FOLDING;
-								p->bad_insns = 1;
+							if (IR_IS_UNRESOLVED(op1) && (p->ctx->flags & IR_OPT_FOLDING)) {
+								if (n == 2) {
+									if (op == IR_CALL
+									 || op == IR_LOAD
+									 || op == IR_LOAD_v
+									 || op == IR_VLOAD
+									 || op == IR_VLOAD_v
+									 || op == IR_STORE
+									 || op == IR_STORE_v
+									 || op == IR_VSTORE
+									 || op == IR_VSTORE_v) {
+										/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
+										p->ctx->flags &= ~IR_OPT_FOLDING;
+										p->bad_insns = 1;
+									}
+								} else if (n == 3) {
+									if (op == IR_STORE
+									 || op == IR_STORE_v
+									 || op == IR_VSTORE
+									 || op == IR_VSTORE_v) {
+										/* TODO: Disabling folding completely is too agressive. Try to find another solution. */
+										p->ctx->flags &= ~IR_OPT_FOLDING;
+										p->bad_insns = 1;
+									}
+								}
 							}
 						}
 						{ir_set_op(p->ctx, ref, n, op1);}
@@ -792,6 +861,10 @@ ir_insn(ir_parser_ctx *p):
 				")"
 			)?
 			{
+				if (op == IR_NOT && t == IR_BOOL && n == 1 && !IR_IS_UNRESOLVED(op1)
+				 && IR_IS_TYPE_FP(p->ctx->ir_base[op1].type)) {
+					yy_error("boolean NOT of a floating-point value is not supported");
+				}
 				if (IR_IS_FOLDABLE_OP(op)) {
 					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3)) {
 						if (op == IR_PHI) {
@@ -867,8 +940,13 @@ ir_insn(ir_parser_ctx *p):
 					_ir_STORE(p->ctx, op2, op3);
 					ref = p->ctx->control;
 					p->ctx->control = IR_UNUSED;
-				} else if (op == IR_CALL) {
+				} else if (op == IR_CALL || op == IR_LOAD_v || op == IR_VLOAD_v) {
 					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2)) {
+						goto fallback;
+					}
+					goto emit;
+				} else if (op == IR_STORE_v || op == IR_VSTORE_v) {
+					if (IR_IS_UNRESOLVED(op1) || IR_IS_UNRESOLVED(op2) || IR_IS_UNRESOLVED(op3)) {
 						goto fallback;
 					}
 					goto emit;
@@ -919,8 +997,8 @@ ir_modifier(ir_parser_ctx *p):
 		ir_ref param_ref = p->ctx->insns_count - 1;
 		ir_ref param_num = param_ref - 1;
 
+		IR_ASSERT(param_num > 0);
 		if (p->ctx->ir_base[param_ref].op != IR_PARAM) yy_error("unexpected ByVal modifier");
-		IR_ASSERT(param_num == p->ctx->ir_base[param_ref].op3);
 		if (!p->ctx->value_params) {
 			p->ctx->value_params = ir_mem_calloc(param_num, sizeof(ir_value_param));
 		} else {
@@ -979,10 +1057,21 @@ val(ir_parser_ctx *p, uint8_t op, uint32_t n, ir_ref *ref):
 	{uint8_t ret_type;}
 	{uint32_t flags;}
 	{uint32_t params_count;}
-	{uint8_t param_types[256];}
+	{uint8_t param_types[IR_MAX_PROTO_PARAMS];}
 	(	ID(&str, &len)
-		{if (!IR_IS_REF_OPND_KIND(kind)) yy_error("unexpected reference");}
-		{*ref = ir_use_var(p, n, str, len);}
+		{
+			if (!IR_IS_REF_OPND_KIND(kind)) {
+				if (kind == IR_OPND_OPC) {
+					ir_ref op = ir_strtab_find(&op_tab, str, (uint32_t)len);
+					if (!op) yy_error("invalid op");
+					*ref = op - 1;
+				} else {
+					yy_error("unexpected reference");
+				}
+			} else {
+				*ref = ir_use_var(p, n, str, len);
+			}
+		}
 	|   STRING(&str, &len)
 		{if (kind != IR_OPND_STR) yy_error("unexpected string");}
 		{*ref = ir_stringl(p->ctx, str, len);}
@@ -1059,12 +1148,17 @@ FLOATNUMBER(uint32_t t, ir_val *val):
 CHARACTER(uint32_t t, ir_val *val):
 	/'([^'\\]|\\.)*'/
 	{
+		size_t len = yy_pos - yy_text;
+
 		if (!IR_IS_TYPE_INT(t)) yy_error_const_type("character", t);
+		if (len < 3) yy_error("empty <CHARACTER> literal");
 		if ((char)yy_text[1] != '\\') {
+			if (len != 3) yy_error("multi-character <CHARACTER> literal");
 			val->i64 = (signed char)yy_text[1];
 		} else {
 			size_t l = 1;
 			val->i64 = (signed char)yy_unescape_char((const char*)yy_text + 2, &l);
+			if (len != l + 3) yy_error("multi-character <CHARACTER> literal");
 		}
 		ext_int_const(t, val);
     }
@@ -1141,19 +1235,30 @@ static void yy_error_const_type(const char *kind, ir_type t) {
 
 int ir_load(ir_loader *loader, FILE *f) {
 	long pos, end;
+	size_t size;
 	int ret;
 
 	pos = ftell(f);
-	fseek(f, 0, SEEK_END);
-	end = ftell(f);
-	fseek(f, pos, SEEK_SET);
-	yy_buf = ir_mem_malloc(end - pos + 1);
+	if (pos < 0
+	 || fseek(f, 0, SEEK_END) != 0
+	 || (end = ftell(f)) < 0
+	 || end < pos
+	 || fseek(f, pos, SEEK_SET) != 0) {
+		fprintf(stderr, "ERROR: Cannot load IR file. Failed to determine file size.\n");
+		return 0;
+	}
+	size = (size_t)(end - pos);
+	yy_buf = ir_mem_malloc(size + 1);
 	if (!yy_buf) {
 		fprintf(stderr, "ERROR: Cannot load IR file. Insufficient memory.\n");
 		return 0;
 	}
-	yy_end = yy_buf + (end - pos);
-	fread((void*)yy_buf, (end - pos), 1, f);
+	yy_end = yy_buf + size;
+	if (size > 0 && fread((void*)yy_buf, size, 1, f) != 1) {
+		fprintf(stderr, "ERROR: Cannot load IR file. Failed to read file.\n");
+		ir_mem_free((void*)yy_buf);
+		return 0;
+	}
 	*(unsigned char*)yy_end = 0;
 
 	if (setjmp(yy_jmp_buf) == 0) {
@@ -1164,6 +1269,7 @@ int ir_load(ir_loader *loader, FILE *f) {
 		ret = 0;
 	}
 
+	yy_free_str_buf();
 	ir_mem_free((void*)yy_buf);
 
 	return ret;

@@ -1,0 +1,64 @@
+--TEST--
+BITREVERSE 001:
+--CODE--
+extern func @printf(uintptr_t, ...): int32_t;
+func @bitreverse8(uint8_t): uint8_t
+{
+	l_1 = START(l_E);
+	uint8_t x = PARAM(l_1, "x", 1);
+	uint8_t b = BITREVERSE(x);
+	l_E = RETURN(l_1, b);
+}
+func @bitreverse16(uint16_t): uint16_t
+{
+	l_1 = START(l_E);
+	uint16_t x = PARAM(l_1, "x", 1);
+	uint16_t b = BITREVERSE(x);
+	l_E = RETURN(l_1, b);
+}
+func @bitreverse32(uint32_t): uint32_t
+{
+	l_1 = START(l_E);
+	uint32_t x = PARAM(l_1, "x", 1);
+	uint32_t b = BITREVERSE(x);
+	l_E = RETURN(l_1, b);
+}
+func @bitreverse64(uint64_t): uint64_t
+{
+	l_1 = START(l_E);
+	uint64_t x = PARAM(l_1, "x", 1);
+	uint64_t b = BITREVERSE(x);
+	l_E = RETURN(l_1, b);
+}
+func @main(): int32_t
+{
+	uintptr_t fp = func @printf(uintptr_t, ...): int32_t;
+	uintptr_t fmt = "0x%x\n";
+	uintptr_t fmt64 = "0x%llx\n";
+	int32_t z = 0;
+	uint8_t a0 = 0x35;
+	uint16_t a1 = 0x1835;
+	uint32_t a2 = 0x12345678;
+	uint64_t a3 = 0x0123456789abcdef;
+	uintptr_t f_bitreverse8 = func @bitreverse8(uint8_t): uint8_t;
+	uintptr_t f_bitreverse16 = func @bitreverse16(uint16_t): uint16_t;
+	uintptr_t f_bitreverse32 = func @bitreverse32(uint32_t): uint32_t;
+	uintptr_t f_bitreverse64 = func @bitreverse64(uint64_t): uint64_t;
+	l_0 = START(l_end);
+	uint8_t r0, c0 = CALL/1(l_0, f_bitreverse8, a0);
+	uint32_t r0e = ZEXT(r0);
+	p0 = CALL/2(c0, fp, fmt, r0e);
+	uint16_t r1, c1 = CALL/1(p0, f_bitreverse16, a1);
+	uint32_t r1e = ZEXT(r1);
+	p1 = CALL/2(c1, fp, fmt, r1e);
+	uint32_t r2, c2 = CALL/1(p1, f_bitreverse32, a2);
+	p2 = CALL/2(c2, fp, fmt, r2);
+	uint64_t r3, c3 = CALL/1(p2, f_bitreverse64, a3);
+	p3 = CALL/2(c3, fp, fmt64, r3);
+	l_end = RETURN(p3, z);
+}
+--EXPECT--
+0xac
+0xac18
+0x1e6a2c48
+0xf7b3d591e6a2c480

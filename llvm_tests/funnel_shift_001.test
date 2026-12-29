@@ -1,0 +1,124 @@
+--TEST--
+LLVM llvm.fshl and llvm.fshr: rotates and general funnel shifts
+--ARGS--
+-O0 --save
+--EXT--
+.ll
+--CODE--
+declare i32 @llvm.fshl.i32(i32, i32, i32)
+declare i32 @llvm.fshr.i32(i32, i32, i32)
+declare i16 @llvm.fshl.i16(i16, i16, i16)
+declare i64 @llvm.fshr.i64(i64, i64, i64)
+
+; fshl(a, b, s) = (a << s) | ((b >> 1) >> (31 - s)), with s taken modulo 32
+define i32 @fshl_i32(i32 %a, i32 %b, i32 %s) {
+  %r = call i32 @llvm.fshl.i32(i32 %a, i32 %b, i32 %s)
+  ret i32 %r
+}
+
+; fshr(a, b, s) = (b >> s) | ((a << 1) << (31 - s)), with s taken modulo 32
+define i32 @fshr_i32(i32 %a, i32 %b, i32 %s) {
+  %r = call i32 @llvm.fshr.i32(i32 %a, i32 %b, i32 %s)
+  ret i32 %r
+}
+
+define i16 @fshl_i16(i16 %a, i16 %b, i16 %s) {
+  %r = call i16 @llvm.fshl.i16(i16 %a, i16 %b, i16 %s)
+  ret i16 %r
+}
+
+; with the same first two operands, a funnel shift is a rotate
+define i32 @rotl_i32(i32 %a, i32 %s) {
+  %r = call i32 @llvm.fshl.i32(i32 %a, i32 %a, i32 %s)
+  ret i32 %r
+}
+
+define i64 @rotr_i64(i64 %a, i64 %s) {
+  %r = call i64 @llvm.fshr.i64(i64 %a, i64 %a, i64 %s)
+  ret i64 %r
+}
+--EXPECT--
+func fshl_i32(int32_t, int32_t, int32_t): int32_t;
+func fshr_i32(int32_t, int32_t, int32_t): int32_t;
+func fshl_i16(int16_t, int16_t, int16_t): int16_t;
+func rotl_i32(int32_t, int32_t): int32_t;
+func rotr_i64(int64_t, int64_t): int64_t;
+func fshl_i32(int32_t, int32_t, int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 31;
+	int32_t c_5 = 1;
+	l_1 = START(l_11);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "b", 2);
+	int32_t d_4 = PARAM(l_1, "s", 3);
+	int32_t d_5 = AND(d_4, c_4);
+	int32_t d_6 = SUB(c_4, d_5);
+	int32_t d_7 = SHL(d_2, d_5);
+	int32_t d_8 = SHR(d_3, c_5);
+	int32_t d_9 = SHR(d_8, d_6);
+	int32_t d_10 = OR(d_7, d_9);
+	l_11 = RETURN(l_1, d_10);
+}
+func fshr_i32(int32_t, int32_t, int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int32_t c_4 = 31;
+	int32_t c_5 = 1;
+	l_1 = START(l_11);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "b", 2);
+	int32_t d_4 = PARAM(l_1, "s", 3);
+	int32_t d_5 = AND(d_4, c_4);
+	int32_t d_6 = SUB(c_4, d_5);
+	int32_t d_7 = SHR(d_3, d_5);
+	int32_t d_8 = SHL(d_2, c_5);
+	int32_t d_9 = SHL(d_8, d_6);
+	int32_t d_10 = OR(d_7, d_9);
+	l_11 = RETURN(l_1, d_10);
+}
+func fshl_i16(int16_t, int16_t, int16_t): int16_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int16_t c_4 = 15;
+	int16_t c_5 = 1;
+	l_1 = START(l_11);
+	int16_t d_2 = PARAM(l_1, "a", 1);
+	int16_t d_3 = PARAM(l_1, "b", 2);
+	int16_t d_4 = PARAM(l_1, "s", 3);
+	int16_t d_5 = AND(d_4, c_4);
+	int16_t d_6 = SUB(c_4, d_5);
+	int16_t d_7 = SHL(d_2, d_5);
+	int16_t d_8 = SHR(d_3, c_5);
+	int16_t d_9 = SHR(d_8, d_6);
+	int16_t d_10 = OR(d_7, d_9);
+	l_11 = RETURN(l_1, d_10);
+}
+func rotl_i32(int32_t, int32_t): int32_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_5);
+	int32_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "s", 2);
+	int32_t d_4 = ROL(d_2, d_3);
+	l_5 = RETURN(l_1, d_4);
+}
+func rotr_i64(int64_t, int64_t): int64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_5);
+	int64_t d_2 = PARAM(l_1, "a", 1);
+	int64_t d_3 = PARAM(l_1, "s", 2);
+	int64_t d_4 = ROR(d_2, d_3);
+	l_5 = RETURN(l_1, d_4);
+}

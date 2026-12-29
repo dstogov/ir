@@ -1,0 +1,13 @@
+--TEST--
+Abort on an empty character literal
+--CODE--
+func main(): int32_t
+{
+	int32_t c = '';
+	l_1 = START(l_2);
+	l_2 = RETURN(l_1, c);
+}
+--EXPECT--
+ERROR: empty <CHARACTER> literal at line 3
+
+exit code = 2
