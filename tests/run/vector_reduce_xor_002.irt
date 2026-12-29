@@ -1,0 +1,112 @@
+--TEST--
+002: REDUCE/XOR 8-bytes SSE vectors
+--TARGET--
+x86*
+--ARGS--
+-O0 -mno-sse4 --run
+-O0 -msse4 --run
+-O0 -mavx -mno-avx2 --run
+-O0 -mavx -mavx2 --run
+-O1 -mno-sse4 --run
+-O1 -msse4 --run
+-O1 -mavx -mno-avx2 --run
+-O1 -mavx -mavx2 --run
+-O2 -mno-sse4 --run
+-O2 -msse4 --run
+-O2 -mavx -mno-avx2 --run
+-O2 -mavx -mavx2 --run
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func reduce64(<int64_t*1>): int64_t
+{
+	l_1 = START(l_4);
+	<int64_t*1> d_2 = PARAM(l_1, "arg_1", 1);
+	int64_t d_3 = REDUCE(d_2, XOR);
+	l_4 = RETURN(l_1, d_3);
+}
+func reduce32(<int32_t*2>): int32_t
+{
+	l_1 = START(l_4);
+	<int32_t*2> d_2 = PARAM(l_1, "arg_1", 1);
+	int32_t d_3 = REDUCE(d_2, XOR);
+	l_4 = RETURN(l_1, d_3);
+}
+func reduce16(<int16_t*4>): int16_t
+{
+	l_1 = START(l_4);
+	<int16_t*4> d_2 = PARAM(l_1, "arg_1", 1);
+	int16_t d_3 = REDUCE(d_2, XOR);
+	l_4 = RETURN(l_1, d_3);
+}
+func reduce8(<uint8_t*8>): uint8_t
+{
+	l_1 = START(l_4);
+	<uint8_t*8> d_2 = PARAM(l_1, "arg_1", 1);
+	uint8_t d_3 = REDUCE(d_2, XOR);
+	l_4 = RETURN(l_1, d_3);
+}
+func test64(): void
+{
+	<int64_t*1> v = {1};
+	uintptr_t test = func reduce64(<int64_t*1>): int64_t;
+	uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t format = "%lld\n\000";
+	l_1 = START(end);
+	int64_t r, l_2 = CALL/1(l_1, test, v);
+	call = CALL/2(l_2, printf, format, r);
+	end = RETURN(call);
+}
+func test32(): void
+{
+	<int32_t*2> v = {1, 2};
+	uintptr_t test = func reduce32(<int32_t*2>): int32_t;
+	uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t format = "%d\n\000";
+	l_1 = START(end);
+	int32_t r, l_2 = CALL/1(l_1, test, v);
+	call = CALL/2(l_2, printf, format, r);
+	end = RETURN(call);
+}
+func test16(): void
+{
+	<int16_t*4> v = {1, 2, 3, 4};
+	uintptr_t test = func reduce16(<int16_t*4>): int16_t;
+	uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t format = "%d\n\000";
+	l_1 = START(end);
+	int16_t x, l_2 = CALL/1(l_1, test, v);
+	int32_t r = SEXT(x);
+	call = CALL/2(l_2, printf, format, r);
+	end = RETURN(call);
+}
+func test8(): void
+{
+	<uint8_t*8> v = {1, 2, 3, 4, 5, 6, 7, 8};
+	uintptr_t test = func reduce8(<uint8_t*8>): uint8_t;
+	uintptr_t printf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t format = "%d\n\000";
+	l_1 = START(end);
+	uint8_t x, l_2 = CALL/1(l_1, test, v);
+	int32_t r = ZEXT(x);
+	call = CALL/2(l_2, printf, format, r);
+	end = RETURN(call);
+}
+func main(): int32_t
+{
+	int32_t c_0 = 0;
+	uintptr_t test64 = func test64(): void;
+	uintptr_t test32 = func test32(): void;
+	uintptr_t test16 = func test16(): void;
+	uintptr_t test8 = func test8(): void;
+	l_1 = START(end);
+	l_2 = CALL/0(l_1, test64);
+	l_3 = CALL/0(l_2, test32);
+	l_4 = CALL/0(l_3, test16);
+	l_5 = CALL/0(l_4, test8);
+	end = RETURN(l_5, c_0);
+}
+--EXPECT--
+1
+3
+4
+8
