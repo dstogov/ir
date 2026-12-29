@@ -7902,9 +7902,8 @@ static void ir_emit_mem_binop_int(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 	}
 
 	if (op_insn->op >= IR_ADD_OV && op_insn->op <= IR_MUL_OV
-	 && insn->op3 == def - 2
-	 && ctx->rules[def - 1] == (IR_MOVED | IR_OVERFLOW)) {
-		ir_emit_overflow(ctx, def - 1, op_insn + 1);
+	 && ctx->rules[insn->op3 + 1] == (IR_MOVED | IR_OVERFLOW)) {
+		ir_emit_overflow(ctx, insn->op3 + 1, op_insn + 1);
 	}
 }
 
