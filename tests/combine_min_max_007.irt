@@ -1,0 +1,52 @@
+--TEST--
+007: COND with a swapped comparison => MIN/MAX after narrowing
+--ARGS--
+-O2 --save
+--CODE--
+func smax(int16_t, int16_t): int16_t
+{
+	l_1 = START(l_4);
+	int16_t a = PARAM(l_1, "a", 1);
+	int16_t b = PARAM(l_1, "b", 2);
+	int32_t x = SEXT(a);
+	int32_t y = SEXT(b);
+	bool c = LT(b, a);
+	int32_t d = COND(c, x, y);
+	int16_t r = TRUNC(d);
+	l_4 = RETURN(l_1, r);
+}
+func umin(uint16_t, uint16_t): uint16_t
+{
+	l_1 = START(l_4);
+	uint16_t a = PARAM(l_1, "a", 1);
+	uint16_t b = PARAM(l_1, "b", 2);
+	uint32_t x = ZEXT(a);
+	uint32_t y = ZEXT(b);
+	bool c = UGT(b, a);
+	uint32_t d = COND(c, x, y);
+	uint16_t r = TRUNC(d);
+	l_4 = RETURN(l_1, r);
+}
+--EXPECT--
+func smax(int16_t, int16_t): int16_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_5);
+	int16_t d_2 = PARAM(l_1, "a", 1);
+	int16_t d_3 = PARAM(l_1, "b", 2);
+	int16_t d_4 = MAX(d_3, d_2);
+	l_5 = RETURN(l_1, d_4);
+}
+func umin(uint16_t, uint16_t): uint16_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_5);
+	uint16_t d_2 = PARAM(l_1, "a", 1);
+	uint16_t d_3 = PARAM(l_1, "b", 2);
+	uint16_t d_4 = MIN(d_3, d_2);
+	l_5 = RETURN(l_1, d_4);
+}
