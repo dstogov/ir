@@ -1540,11 +1540,21 @@ void ir_build_def_use_lists(ir_ctx *ctx)
 	ir_ref n, i, j, *p, def;
 	ir_insn *insn;
 	size_t linked_lists_size, linked_lists_top = 0, edges_count = 0;
-	ir_use_list *lists = ir_mem_calloc(ctx->insns_limit, sizeof(ir_use_list));
+	ir_use_list *lists;
 	ir_ref *edges;
 	ir_use_list *use_list;
 	ir_ref *linked_lists;
 
+	/* Leave room for new instructions without sizing the use lists and CFG map
+	 * for the full initial reservation. */
+	if (ctx->insns_count < ctx->insns_limit / 4) {
+		ir_insn *buf = ctx->ir_base - ctx->consts_limit;
+
+		ctx->insns_limit = ctx->insns_count * 2;
+		buf = ir_mem_realloc(buf, (ctx->consts_limit + ctx->insns_limit) * sizeof(ir_insn));
+		ctx->ir_base = buf + ctx->consts_limit;
+	}
+	lists = ir_mem_calloc(ctx->insns_limit, sizeof(ir_use_list));
 	linked_lists_size = IR_ALIGNED_SIZE(ctx->insns_count, 1024);
 	linked_lists = ir_mem_malloc(linked_lists_size * sizeof(ir_ref));
 	for (i = IR_UNUSED + 1, insn = ctx->ir_base + i; i < ctx->insns_count;) {
