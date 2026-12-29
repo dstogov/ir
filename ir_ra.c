@@ -5241,6 +5241,51 @@ static void assign_regs(ir_ctx *ctx)
 	ir_fix_stack_frame(ctx);
 }
 
+/* A side trace shares the parent's fixed frame and may load parent slots after its own first spill.
+ * Return the end of the highest slot loaded through SP/FP; own slots start there. */
+static int32_t ir_reserved_stack_frame_size(const ir_ctx *ctx)
+{
+	ir_ref i, n;
+	int32_t max_end = 0;
+	bool use_fp = (ctx->flags & IR_USE_FRAME_POINTER) != 0;
+#if defined(IR_TARGET_AARCH64)
+	int64_t fp_off = -(int64_t)sizeof(void*) * 2, sp_off = -(int64_t)ctx->fixed_call_stack_size + (use_fp ? fp_off : 0);
+#else
+	int64_t fp_off = ctx->fixed_stack_frame_size, sp_off = -(int64_t)ctx->fixed_call_stack_size;
+#endif
+	for (i = 1; i < ctx->insns_count; i += n) {
+		const ir_insn *insn = &ctx->ir_base[i];
+		n = ir_insn_len(insn);
+		if ((insn->op == IR_LOAD || insn->op == IR_LOAD_v) && insn->op2 > 0) {
+			const ir_insn *a = &ctx->ir_base[insn->op2];
+			int64_t off = 0, end;
+			if (a->op == IR_ADD) {
+				ir_ref c = IR_IS_CONST_REF(a->op2) ? a->op2 : a->op1;
+				ir_ref base = (c == a->op2) ? a->op1 : a->op2;
+				if (!IR_IS_CONST_REF(c) || base <= 0 || IR_IS_SYM_CONST(ctx->ir_base[c].op) || !IR_IS_TYPE_INT(ctx->ir_base[c].type)) {
+					continue;
+				}
+				off = (int64_t)(intptr_t)ctx->ir_base[c].val.addr;
+				a = &ctx->ir_base[base];
+			}
+			if (a->op == IR_RLOAD && off >= INT32_MIN && off <= INT32_MAX) {
+				if (a->op2 == IR_REG_STACK_POINTER && !(use_fp && (ctx->flags2 & IR_HAS_ALLOCA))) {
+					off += sp_off;
+				} else if (use_fp && a->op2 == IR_REG_FRAME_POINTER) {
+					off += fp_off;
+				} else {
+					continue;
+				}
+				end = off + ir_get_type_size(insn->type);
+				if (off < ctx->fixed_stack_frame_size && end > max_end) {
+					max_end = (int32_t)IR_MIN(end, ctx->fixed_stack_frame_size);
+				}
+			}
+		}
+	}
+	return (int32_t)IR_ALIGNED_SIZE((size_t)max_end, sizeof(void*));
+}
+
 int ir_reg_alloc(ir_ctx *ctx)
 {
 	ir_reg_alloc_data data;
@@ -5253,7 +5298,7 @@ int ir_reg_alloc(ir_ctx *ctx)
 	data.handled = NULL;
 
 	ctx->data = &data;
-	ctx->stack_frame_size = 0;
+	ctx->stack_frame_size = ctx->fixed_stack_frame_size > 0 ? ir_reserved_stack_frame_size(ctx) : 0;
 
 	if (ir_linear_scan(ctx, vars)) {
 		assign_regs(ctx);
