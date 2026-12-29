@@ -1772,8 +1772,8 @@ _yy_state_98:
 				}
 				sym = get_sym();
 				sym = parse_type(sym, &t);
-				if (n >= IR_MAX_PROTO_PARAMS) yy_error("too many params");
 				param_types[n++] = t;
+				if (n >= IR_MAX_PROTO_PARAMS) yy_error("too many params");
 			}
 			if (alt98 == 101) {
 				sym = get_sym();
@@ -1858,7 +1858,7 @@ static int parse_ir_insn(int sym, ir_parser_ctx *p) {
 	uint8_t ret_type;
 	uint32_t flags;
 	uint32_t params_count;
-	uint8_t param_types[IR_MAX_OPERANDS + 1];
+	uint8_t param_types[IR_MAX_PROTO_PARAMS];
 	void *ptr, *end;
 	ir_type t2;
 	if (YY_IN_SET(sym, (YY_BOOL,YY_UINT8_T,YY_UINT16_T,YY_UINT32_T,YY_UINT64_T,YY_UINTPTR_T,YY_CHAR,YY_INT8_T,YY_INT16_T,YY_INT32_T,YY_INT64_T,YY_DOUBLE,YY_FLOAT,YY__LESS), "\000\000\000\000\376\177\000\000")) {
@@ -2379,7 +2379,7 @@ static int parse_val(int sym, ir_parser_ctx *p, uint8_t op, uint32_t n, ir_ref *
 	uint8_t ret_type;
 	uint32_t flags;
 	uint32_t params_count;
-	uint8_t param_types[256];
+	uint8_t param_types[IR_MAX_PROTO_PARAMS];
 	switch (sym) {
 		case YY_ID:
 			sym = parse_ID(sym, &str, &len);
