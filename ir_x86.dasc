@@ -5428,6 +5428,7 @@ store_int:
 				ir_match_fuse_load(ctx, insn->op2, ref);
 				return IR_IF_INT;
 			}
+			break;
 		case IR_COND:
 #if IR_SIMD
 			if (IR_IS_TYPE_VECTOR(insn->type)) {
