@@ -570,10 +570,10 @@ static void ir_emit_rol_ror(ir_ctx *ctx, FILE *f, int def, ir_insn *insn, const 
 	fprintf(f, " & %d)) | (", mask);
 	ir_emit_unsigned_cast(f, t1);
 	ir_emit_ref(ctx, f, insn->op1);
-	fprintf(f, " %s (-", op2);
-	ir_emit_unsigned_cast(f, t1);
+	fprintf(f, " %s (-(", op2);
+	ir_emit_unsigned_cast(f, ctx->ir_base[insn->op2].type);
 	ir_emit_ref(ctx, f, insn->op2);
-	fprintf(f, " & %d));\n", mask);
+	fprintf(f, ") & %d));\n", mask);
 }
 
 static void ir_emit_bswap(ir_ctx *ctx, FILE *f, int def, ir_insn *insn)
