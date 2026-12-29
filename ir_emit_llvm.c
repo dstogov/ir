@@ -1099,7 +1099,7 @@ static void ir_emit_reduce(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 	if (IR_IS_TYPE_FP(ret_type)) {
 		if (insn->op2 == IR_ADD) {
 			fprintf(f, "%s 0.0, ", ir_type_llvm_name[ret_type]);
-		} else if (insn->op2 == IR_ADD) {
+		} else if (insn->op2 == IR_MUL) {
 			fprintf(f, "%s 1.0, ", ir_type_llvm_name[ret_type]);
 		}
 	}
