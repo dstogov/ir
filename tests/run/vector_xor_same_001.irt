@@ -1,0 +1,34 @@
+--TEST--
+XOR of a vector with itself
+--CODE--
+func test(uintptr_t): void
+{
+	l_1 = START(l_4);
+	uintptr_t p = PARAM(l_1, "p", 1);
+	<uint32_t*4> v, l_2 = LOAD(l_1, p);
+	<uint32_t*4> r = XOR(v, v);
+	l_3 = STORE(l_2, p, r);
+	l_4 = RETURN(l_3, null);
+}
+func main(): int32_t
+{
+	uintptr_t fmt = "%llx %llx\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f = func test(uintptr_t): void;
+	uintptr_t c8 = 8;
+	uintptr_t c16 = 16;
+	uint64_t a = 5;
+	int32_t zero = 0;
+	l_1 = START(l_9);
+	uintptr_t m, l_2 = ALLOCA(l_1, c16);
+	uintptr_t m8 = ADD(m, c8);
+	l_3 = STORE(l_2, m, a);
+	l_4 = STORE(l_3, m8, a);
+	l_5 = CALL/1(l_4, f, m);
+	uint64_t x, l_6 = LOAD(l_5, m);
+	uint64_t y, l_7 = LOAD(l_6, m8);
+	int32_t q, l_8 = CALL/3(l_7, pf, fmt, x, y);
+	l_9 = RETURN(l_8, zero);
+}
+--EXPECT--
+0 0
