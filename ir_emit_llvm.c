@@ -1152,7 +1152,7 @@ static void ir_emit_switch(ir_ctx *ctx, FILE *f, uint32_t b, ir_ref def, ir_insn
 				fprintf(f, "\t\t%s ", ir_type_llvm_name[type]);
 				ir_emit_ref(ctx, f, use_insn->op2);
 			} else {
-				fprintf(f, "\t\ti64 u0x%" PRIxPTR, ctx->ir_base[use_insn->op2].val.u64);
+				fprintf(f, "\t\ti64 u0x%" PRIxPTR, ctx->ir_base[use_insn->op2].val.addr);
 			}
 			fprintf(f, ", label %%l%d\n", ir_skip_empty_target_blocks(ctx, use_block));
 		} else if (use_insn->op == IR_CASE_RANGE) {
