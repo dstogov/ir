@@ -1941,7 +1941,7 @@ static ir_ref ir_promote_i2i(ir_ctx *ctx, ir_type type, ir_ref ref, ir_ref use)
 							insn->op1 = insn->op2;
 							insn->op2 = insn->op3;
 							insn->op3 = IR_UNUSED;
-						} else if (cond->op1 == insn->op3 && cond->op2 == insn->op1) {
+						} else if (cond->op1 == insn->op3 && cond->op2 == insn->op2) {
 							insn->op = (cond->op == IR_LT || cond->op == IR_LE) ? IR_MAX : IR_MIN;
 							ir_use_list_remove_one(ctx, insn->op1, ref);
 							ir_bitqueue_add(ctx->iter_worklist, insn->op1);
@@ -1961,7 +1961,7 @@ static ir_ref ir_promote_i2i(ir_ctx *ctx, ir_type type, ir_ref ref, ir_ref use)
 							insn->op1 = insn->op2;
 							insn->op2 = insn->op3;
 							insn->op3 = IR_UNUSED;
-						} else if (cond->op1 == insn->op3 && cond->op2 == insn->op1) {
+						} else if (cond->op1 == insn->op3 && cond->op2 == insn->op2) {
 							insn->op = (cond->op == IR_ULT || cond->op == IR_ULE) ? IR_MAX : IR_MIN;
 							ir_use_list_remove_one(ctx, insn->op1, ref);
 							ir_bitqueue_add(ctx->iter_worklist, insn->op1);
