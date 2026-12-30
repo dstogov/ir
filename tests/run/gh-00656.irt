@@ -1,0 +1,37 @@
+--TEST--
+GH-656: SWITCH on a constant
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func test(void): int32_t
+{
+	int32_t c = 100000000;
+	int32_t c1 = 1;
+	int32_t c2 = 100000000;
+	int32_t r1 = 10;
+	int32_t r2 = 20;
+	int32_t r3 = 30;
+	l_1 = START(l_ret);
+	l_2 = SWITCH(l_1, c);
+	l_3 = CASE_VAL(l_2, c1);
+	l_4 = END(l_3);
+	l_5 = CASE_VAL(l_2, c2);
+	l_6 = END(l_5);
+	l_7 = CASE_DEFAULT(l_2);
+	l_8 = END(l_7);
+	l_9 = MERGE/3(l_4, l_6, l_8);
+	int32_t r = PHI/3(l_9, r1, r2, r3);
+	l_ret = RETURN(l_9, r);
+}
+func main(void): int32_t
+{
+	uintptr_t fmt = "%d\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	uintptr_t f = func test(void): int32_t;
+	int32_t zero = 0;
+	l_1 = START(l_ret);
+	int32_t r, l_2 = CALL(l_1, f);
+	int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+	l_ret = RETURN(l_3, zero);
+}
+--EXPECT--
+20
