@@ -1084,6 +1084,11 @@ static bool ir_loader_func_process(ir_loader *loader, ir_ctx *ctx, const char *n
 		fprintf(l->dump_file, "\n");
 	}
 
+	if ((l->dump & (IR_DUMP_ASM|IR_DUMP_SIZE|IR_RUN)) && l->code_buffer.start) {
+		/* the code generator may use the location of the code buffer before ir_emit_code() */
+		ctx->code_buffer = &l->code_buffer;
+	}
+
 	if (!ir_compile_func(ctx, l->opt_level, l->save_flags, l->dump, l->dump_file, name)) {
 		return 0;
 	}
@@ -1107,7 +1112,6 @@ static bool ir_loader_func_process(ir_loader *loader, ir_ctx *ctx, const char *n
 		void *entry;
 
 		if (l->code_buffer.start) {
-			ctx->code_buffer = &l->code_buffer;
 			ir_mem_unprotect(l->code_buffer.start, (char*)l->code_buffer.end - (char*)l->code_buffer.start);
 		}
 		entry = ir_emit_code(ctx, &size);
