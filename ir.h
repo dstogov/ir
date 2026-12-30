@@ -192,9 +192,9 @@ extern "C" {
 	_(DOUBLE, double,    d,    IR_TYPE_FP)       \
 	_(FLOAT,  float,     f,    IR_TYPE_FP)       \
 
-#define IR_IS_TYPE_UNSIGNED(t) ((t) < IR_CHAR)
+#define IR_IS_TYPE_UNSIGNED(t) ((t) > IR_VOID && (t) < IR_CHAR)
 #define IR_IS_TYPE_SIGNED(t)   ((t) >= IR_CHAR && (t) < IR_DOUBLE)
-#define IR_IS_TYPE_INT(t)      ((t) < IR_DOUBLE)
+#define IR_IS_TYPE_INT(t)      ((t) > IR_VOID && (t) < IR_DOUBLE)
 #define IR_IS_TYPE_INT_NUM(t)  ((t) < IR_DOUBLE && (t) > IR_BOOL && (t) != IR_ADDR)
 #define IR_IS_TYPE_FP(t)       ((t) >= IR_DOUBLE && (t) <= IR_FLOAT)
 
