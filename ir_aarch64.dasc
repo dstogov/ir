@@ -9044,10 +9044,9 @@ static void ir_emit_vector_reduce(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 						op = 0x2e31a800 | (q<<30) | (size<<22); /* uminv */
 					} else if (insn->op2 == IR_MAX && IR_IS_TYPE_SIGNED(element_type)) {
 						op = 0x0e30a800 | (q<<30) | (size<<22); /* smaxv */
-					} else if (insn->op2 == IR_MAX) {
-						op = 0x2e30a800 | (q<<30) | (size<<22); /* umaxv */
 					} else {
-						IR_ASSERT(0 && "unsupported reduction on");
+						IR_ASSERT(insn->op2 == IR_MAX);
+						op = 0x2e30a800 | (q<<30) | (size<<22); /* umaxv */
 					}
 					/* op Rv(tmp1_reg-IR_REG_FP_FIRST), Rv(op1_reg-IR_REG_FP_FIRST) */
 					code = op | (tmp1_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5);
@@ -9092,10 +9091,9 @@ static void ir_emit_vector_reduce(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				op = 0x2e20d400 | (1<<30) | (1<<22); /* faddp */
 			} else if (insn->op2 == IR_MIN) {
 				op = 0x2ea0c400 | (1<<30) | (1<<22); /* fminnmp */
-			} else if (insn->op2 == IR_MAX) {
-				op = 0x2e20c400 | (1<<30) | (1<<22); /* fmaxnmp */
 			} else {
-				IR_ASSERT(0 && "unsupported reduction on");
+				IR_ASSERT(insn->op2 == IR_MAX);
+				op = 0x2e20c400 | (1<<30) | (1<<22); /* fmaxnmp */
 			}
 			/* op Rv(tmp1_reg-IR_REG_FP_FIRST), Rv(op1_reg-IR_REG_FP_FIRST) */
 			code = op | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
@@ -9119,10 +9117,9 @@ static void ir_emit_vector_reduce(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		} else {
 			if (insn->op2 == IR_MIN) {
 				op = 0x2eb0c800 | (q<<30) | (0<<22); /* fminnmv */
-			} else if (insn->op2 == IR_MAX) {
-				op = 0x2e30c800 | (q<<30) | (0<<22); /* fmaxnmv */
 			} else {
-				IR_ASSERT(0 && "unsupported reduction on");
+				IR_ASSERT(insn->op2 == IR_MAX);
+				op = 0x2e30c800 | (q<<30) | (0<<22); /* fmaxnmv */
 			}
 			/* op Rv(tmp1_reg-IR_REG_FP_FIRST), Rv(op1_reg-IR_REG_FP_FIRST) */
 			code = op | (def_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5);
@@ -9149,11 +9146,10 @@ static void ir_emit_vector_reduce(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 		} else if (insn->op2 == IR_OR) {
 			IR_ASSERT(IR_IS_TYPE_INT(element_type));
 			op = 0x0ea01c00 | (0<<30); /* orr */
-		} else if (insn->op2 == IR_XOR) {
+		} else {
+			IR_ASSERT(insn->op2 == IR_XOR);
 			IR_ASSERT(IR_IS_TYPE_INT(element_type));
 			op = 0x2e201c00 | (0<<30); /* eor */
-		} else {
-			IR_ASSERT(0 && "unsupported reduction on");
 		}
 
 		width = width >> 1;
