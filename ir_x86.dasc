@@ -15251,7 +15251,7 @@ static bool ir_emit_guard(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn, ui
 				} else {
 					|	mov64 rax, ((ptrdiff_t)addr)  // 0x48 0xb8 <imm-64-bit>
 				}
-				|	jmp aword [rax]
+				|	jmp rax
 |.endif
 			}
 		}
@@ -15299,7 +15299,7 @@ static bool ir_emit_guard(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *insn, ui
 		} else {
 			|	mov64 rax, ((ptrdiff_t)addr)  // 0x48 0xb8 <imm-64-bit>
 		}
-		|	jmp aword [rax]
+		|	jmp rax
 		|.code
 |.endif
 		return 0;
@@ -15350,7 +15350,7 @@ static bool ir_emit_guard_cmp_int(ir_ctx *ctx, uint32_t b, ir_ref def, ir_insn *
 				} else {
 					|	mov64 rax, ((ptrdiff_t)addr)  // 0x48 0xb8 <imm-64-bit>
 				}
-				|	jmp aword [rax]
+				|	jmp rax
 |.endif
 			}
 			return 0;
