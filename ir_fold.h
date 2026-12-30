@@ -4456,11 +4456,17 @@ IR_FOLD(MAX(_, _))
 	IR_FOLD_DO_NAMED(swap_ops);
 }
 
-IR_FOLD(XOR(_,_))
+IR_FOLD(XOR(_, _))
 {
 	/* a xor a => 0 */
-	if (IR_IS_TYPE_INT(IR_OPT_TYPE(opt)) && op1 == op2) {
-		IR_FOLD_CONST_U(0);
+	if (op1 == op2) {
+		ir_type type = IR_OPT_TYPE(opt);
+		if (IR_IS_TYPE_VECTOR(type)) {
+			// TODO: make zero vector ???
+		} else {
+			IR_ASSERT(IR_IS_TYPE_INT(type));
+			IR_FOLD_CONST_U(0);
+		}
 	}
 	IR_FOLD_DO_NAMED(swap_ops);
 }
