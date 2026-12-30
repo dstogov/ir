@@ -1730,11 +1730,11 @@ static ir_ref llvm2ir_intrinsic(ir_ctx *ctx, LLVMValueRef insn, LLVMTypeRef ftyp
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_INT(type));
 		return llvm2ir_reduce_unsigned(ctx, type, LLVMGetOperand(insn, 0), IR_MAX);
-	} else if (STR_START(name, name_len, "llvm.vector.reduce.minnum.")) {
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.fmin.")) {
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MIN);
-	} else if (STR_START(name, name_len, "llvm.vector.reduce.maxnum.")) {
+	} else if (STR_START(name, name_len, "llvm.vector.reduce.fmax.")) {
 		type = llvm2ir_type(ctx, LLVMGetReturnType(ftype));
 		IR_ASSERT(IR_IS_TYPE_FP(type));
 		return llvm2ir_reduce(ctx, type, LLVMGetOperand(insn, 0), IR_MAX);

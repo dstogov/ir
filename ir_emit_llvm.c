@@ -1087,8 +1087,8 @@ static void ir_emit_reduce(ir_ctx *ctx, FILE *f, ir_ref def, ir_insn *insn)
 		case IR_AND: op = "and"; break;
 		case IR_OR:  op = "or"; break;
 		case IR_XOR: op = "xor"; break;
-		case IR_MIN: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smin" : "umin") : "minnum"; break;
-		case IR_MAX: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smax" : "umax") : "maxnum"; break;
+		case IR_MIN: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smin" : "umin") : "fmin"; break;
+		case IR_MAX: op = IR_IS_TYPE_INT(ret_type) ? (IR_IS_TYPE_INT(ret_type) ? "smax" : "umax") : "fmax"; break;
 		default:
 			IR_ASSERT(0);
 	}
