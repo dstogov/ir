@@ -1,0 +1,58 @@
+--TEST--
+A strict comparison with a non-constant bound keeps a loop with a LOAD widened
+--ARGS--
+--save -O2 -fno-inline
+--CODE--
+func sum(uintptr_t, int32_t): int64_t
+{
+    int32_t zero = 0;
+    int32_t one = 1;
+    int64_t zero64 = 0;
+    start = START(ret);
+    uintptr_t a = PARAM(start, "a", 1);
+    int32_t n = PARAM(start, "n", 2);
+    pre = END(start);
+    loop = LOOP_BEGIN(pre, back);
+    int32_t i = PHI(loop, zero, next);
+    int64_t s = PHI(loop, zero64, total);
+    bool repeat = LT(i, n);
+    branch = IF(loop, repeat);
+    more = IF_TRUE(branch);
+    int32_t v, load = LOAD(more, a);
+    int64_t wide_v = SEXT(v);
+    int64_t wide_i = SEXT(i);
+    int64_t product = MUL(wide_i, wide_v);
+    int64_t total = ADD(s, product);
+    int32_t next = ADD(i, one);
+    back = LOOP_END(load);
+    done = IF_FALSE(branch);
+    ret = RETURN(done, s);
+}
+--EXPECT--
+func sum(uintptr_t, int32_t): int64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	int64_t c_4 = 0;
+	int64_t c_5 = 1;
+	l_1 = START(l_19);
+	uintptr_t d_2 = PARAM(l_1, "a", 1);
+	int32_t d_3 = PARAM(l_1, "n", 2);
+	int64_t d_4 = SEXT(d_3);
+	l_5 = END(l_1);
+	l_6 = LOOP_BEGIN(l_5, l_17);
+	int64_t d_7 = PHI(l_6, c_4, d_16);
+	int64_t d_8 = PHI(l_6, c_4, d_15);
+	bool d_9 = LT(d_7, d_4);
+	l_10 = IF(l_6, d_9);
+	l_11 = IF_TRUE(l_10);
+	int32_t d_12, l_12 = LOAD(l_11, d_2);
+	int64_t d_13 = SEXT(d_12);
+	int64_t d_14 = MUL(d_13, d_7);
+	int64_t d_15 = ADD(d_14, d_8);
+	int64_t d_16 = ADD(d_7, c_5);
+	l_17 = LOOP_END(l_12);
+	l_18 = IF_FALSE(l_10);
+	l_19 = RETURN(l_18, d_8);
+}

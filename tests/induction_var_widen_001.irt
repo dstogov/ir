@@ -1,0 +1,44 @@
+--TEST--
+A bounded zero-extended induction variable is still widened
+--ARGS--
+--save -O2 -fno-inline
+--CODE--
+func counter(): uint64_t
+{
+    uint8_t initial = 9;
+    uint8_t step = 2;
+    uint8_t bound = 19;
+    start = START(ret);
+    pre = END(start);
+    loop = LOOP_BEGIN(pre, back);
+    uint8_t value = PHI(loop, initial, next);
+    uint8_t next = ADD(value, step);
+    bool repeat = ULT(next, bound);
+    branch = IF(loop, repeat);
+    more = IF_TRUE(branch);
+    back = LOOP_END(more);
+    ordinary = IF_FALSE(branch);
+    uint64_t result = ZEXT(next);
+    ret = RETURN(ordinary, result);
+}
+--EXPECT--
+func counter(): uint64_t
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	uint64_t c_4 = 2;
+	uint64_t c_5 = 19;
+	uint64_t c_6 = 9;
+	l_1 = START(l_11);
+	l_2 = END(l_1);
+	l_3 = LOOP_BEGIN(l_2, l_9);
+	uint64_t d_4 = PHI(l_3, c_6, d_5);
+	uint64_t d_5 = ADD(d_4, c_4);
+	bool d_6 = ULT(d_5, c_5);
+	l_7 = IF(l_3, d_6);
+	l_8 = IF_TRUE(l_7);
+	l_9 = LOOP_END(l_8);
+	l_10 = IF_FALSE(l_7);
+	l_11 = RETURN(l_10, d_5);
+}

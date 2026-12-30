@@ -1,0 +1,37 @@
+--TEST--
+The update of the last iteration of an I16 PHI wraps, and is used after the loop
+--ARGS--
+-O2 -fno-inline --run
+--CODE--
+func counter(int16_t): int64_t
+{
+    int16_t initial = 32765;
+    int16_t one = 1;
+    start = START(ret);
+    int16_t n = PARAM(start, "n", 1);
+    pre = END(start);
+    loop = LOOP_BEGIN(pre, back);
+    int16_t value = PHI(loop, initial, next);
+    int16_t next = ADD(value, one);
+    bool repeat = LT(value, n);
+    branch = IF(loop, repeat);
+    more = IF_TRUE(branch);
+    back = LOOP_END(more);
+    ordinary = IF_FALSE(branch);
+    int64_t result = SEXT(next);
+    ret = RETURN(ordinary, result);
+}
+func main(): int32_t
+{
+    uintptr_t calc = func counter(int16_t): int64_t;
+    uintptr_t print = func printf(uintptr_t, ...): int32_t;
+    uintptr_t format = "%lld\n";
+    int16_t limit = 32767;
+    int32_t zero = 0;
+    start = START(ret);
+    int64_t result, call = CALL/1(start, calc, limit);
+    int32_t ignored, emit = CALL/2(call, print, format, result);
+    ret = RETURN(emit, zero);
+}
+--EXPECT--
+-32768
