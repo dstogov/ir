@@ -2108,7 +2108,7 @@ static uint32_t _ir_estimated_control(const ir_ctx *ctx, ir_ref val, ir_ref loop
 static bool ir_is_loop_invariant(ir_ctx *ctx, ir_ref ref, ir_ref loop)
 {
 	if (!ctx->cfg_map) {
-		ctx->cfg_map = ir_mem_calloc(ctx->insns_count, sizeof(uint32_t));
+		ctx->cfg_map = ir_mem_calloc(ctx->insns_limit, sizeof(uint32_t));
 	}
 	ref = _ir_estimated_control(ctx, ref, loop);
 	return ref < loop; // TODO: check dominance instead of order

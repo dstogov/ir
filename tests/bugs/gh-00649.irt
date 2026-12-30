@@ -1,0 +1,29 @@
+--TEST--
+GH-649: SCCP: heap buffer overflow in _ir_estimated_control() after an induction variable is widened
+--ARGS--
+-O2
+--CODE--
+func test(uintptr_t): int32_t
+{
+        int8_t c0 = 0;
+        int8_t c1 = 1;
+        int32_t ok = 0;
+        bool yes = 1;
+        l_1 = START(l_ret);
+        uintptr_t p = PARAM(l_1, "p", 1);
+        int8_t step, l_2 = LOAD(l_1, p);
+        l_3 = END(l_2);
+        l_4 = LOOP_BEGIN(l_3, l_7);
+        int8_t i = PHI(l_4, c0, c1);
+        int8_t j = PHI(l_4, c0, j2);
+        int64_t x = SEXT(i);
+        int8_t j2 = ADD(j, step);
+        l_5 = IF(l_4, yes);
+        l_6 = IF_TRUE(l_5);
+        l_7 = LOOP_END(l_6);
+        l_8 = IF_FALSE(l_5);
+        int64_t y = SEXT(j2);
+        int64_t z = ADD(y, x);
+        l_ret = RETURN(l_8, ok);
+}
+--EXPECT--
