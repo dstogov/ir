@@ -1,0 +1,57 @@
+--TEST--
+003: GUARD exit outside the 32-bit range (GH-654)
+--ARGS--
+-O0 -S
+--CODE--
+func test_reg(int32_t): int32_t
+{
+	uintptr_t addr = 0x123456789abc;
+	int32_t c = 1;
+	l_1 = START(l_3);
+	int32_t x = PARAM(l_1, "x", 1);
+	l_2 = GUARD(l_1, x, addr);
+	l_3 = RETURN(l_2, c);
+}
+func test_const(void): int32_t
+{
+	uintptr_t addr = 0x123456789abc;
+	int32_t c = 1;
+	bool no = 0;
+	l_1 = START(l_3);
+	l_2 = GUARD(l_1, no, addr);
+	l_3 = RETURN(l_2, c);
+}
+func test_cmp(uint32_t): int32_t
+{
+	uintptr_t addr = 0x123456789abc;
+	int32_t c = 1;
+	uint32_t zero = 0;
+	l_1 = START(l_3);
+	uint32_t x = PARAM(l_1, "x", 1);
+	bool cond = ULT(x, zero);
+	l_2 = GUARD(l_1, cond, addr);
+	l_3 = RETURN(l_2, c);
+}
+--EXPECT--
+test_reg:
+	movl %edi, %eax
+	testl %eax, %eax
+	je .L1
+	movl $1, %eax
+	retq
+.L1:
+	movabsq $0x123456789abc, %rax
+	jmpq *%rax
+
+test_const:
+	movabsq $0x123456789abc, %rax
+	jmpq *%rax
+	movl $1, %eax
+	retq
+
+test_cmp:
+	movl %edi, %eax
+	movabsq $0x123456789abc, %rax
+	jmpq *%rax
+	movl $1, %eax
+	retq
