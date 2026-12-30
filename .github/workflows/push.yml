@@ -13,16 +13,24 @@ on:
     branches:
       - "**"
   workflow_dispatch: ~
+  workflow_call:
+    inputs:
+      build:
+        type: string
+        required: true
 permissions:
   contents: read
+env:
+  BUILD: ${{ inputs.build || 'debug' }}
 jobs:
   Linux_x86_64:
     name: 'Linux x86_64'
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     container:
       image: ubuntu:22.04
     env:
-      CFLAGS: '-fsanitize=address,undefined -Werror=duplicated-cond -Werror=logical-op'
+      CFLAGS: '-fsanitize=address,undefined -Werror=duplicated-cond -Werror=logical-op -Werror=unused-variable -Werror=unused-but-set-variable'
     steps:
       - uses: actions/checkout@v7
       - name: apt
@@ -34,18 +42,19 @@ jobs:
             libcapstone4 \
             make
       - name: make
-        run: make BUILD=debug all
+        run: make BUILD=${{ env.BUILD }} all
       - name: test
-        run: make BUILD=debug test-ci
+        run: make BUILD=${{ env.BUILD }} test-ci
 
   Linux_x86_64_c11:
     name: 'Linux x86_64 -std=c11'
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     container:
       image: ubuntu:22.04
     env:
-      CFLAGS: '-fsanitize=address,undefined -Werror=duplicated-cond -Werror=logical-op'
+      CFLAGS: '-fsanitize=address,undefined -Werror=duplicated-cond -Werror=logical-op -Werror=unused-variable -Werror=unused-but-set-variable'
     steps:
       - uses: actions/checkout@v7
       - name: apt
@@ -57,17 +66,18 @@ jobs:
             libcapstone4 \
             make
       - name: make
-        run: make BUILD=debug CFLAGS="-std=c11 -Werror=duplicated-cond -Werror=logical-op" all
+        run: make BUILD=${{ env.BUILD }} CFLAGS="-std=c11 -Werror=duplicated-cond -Werror=logical-op -Werror=unused-variable -Werror=unused-but-set-variable" all
       - name: test
-        run: make BUILD=debug CFLAGS="-std=c11 -Werror=duplicated-cond -Werror=logical-op" test-ci
+        run: make BUILD=${{ env.BUILD }} CFLAGS="-std=c11 -Werror=duplicated-cond -Werror=logical-op -Werror=unused-variable -Werror=unused-but-set-variable" test-ci
 
   Linux_i386:
     name: 'Linux i386'
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     container:
       image: ubuntu:22.04
     env:
-      CFLAGS: '-fsanitize=address,undefined -Werror=duplicated-cond -Werror=logical-op'
+      CFLAGS: '-fsanitize=address,undefined -Werror=duplicated-cond -Werror=logical-op -Werror=unused-variable -Werror=unused-but-set-variable'
     steps:
       - uses: actions/checkout@v7
       - name: apt
@@ -91,17 +101,18 @@ jobs:
           cd ..
           rm -rf capstone-4.0.2 capstone.tar.gz
       - name: make
-        run: make TARGET=x86 BUILD=debug all
+        run: make TARGET=x86 BUILD=${{ env.BUILD }} all
       - name: test
-        run: make TARGET=x86 BUILD=debug test-ci
+        run: make TARGET=x86 BUILD=${{ env.BUILD }} test-ci
 
   Linux_aarch64:
     name: 'Linux aarch64'
     runs-on: ubuntu-22.04-arm
+    timeout-minutes: 30
     container:
       image: ubuntu:22.04
     env:
-      CFLAGS: '-Werror=duplicated-cond -Werror=logical-op'
+      CFLAGS: '-Werror=duplicated-cond -Werror=logical-op -Werror=unused-variable -Werror=unused-but-set-variable'
     steps:
       - uses: actions/checkout@v7
       - name: apt
@@ -114,16 +125,15 @@ jobs:
             libcapstone4 \
             make
       - name: make
-        run: make BUILD=debug all
+        run: make BUILD=${{ env.BUILD }} all
       - name: test
-        run: make BUILD=debug test-ci
+        run: make BUILD=${{ env.BUILD }} test-ci
 
   FreeBSD_amd_64:
     name: 'FreeBSD amd64'
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-22.04
-    env:
-      CFLAGS: '-fsanitize=address,undefined'
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: pkg
@@ -139,12 +149,13 @@ jobs:
             pkg install -y capstone gmake
 
           run: |
-            gmake BUILD=debug all
-            gmake BUILD=debug test-ci
+            gmake BUILD=${{ env.BUILD }} CFLAGS="-Werror=unused-variable -Werror=unused-but-set-variable" all
+            gmake BUILD=${{ env.BUILD }} CFLAGS="-Werror=unused-variable -Werror=unused-but-set-variable" test-ci
 
   MACOS_aarch64:
     name: 'macOS arm64'
     runs-on: macos-26
+    timeout-minutes: 30
     env:
       CAPSTONE_PREFIX: ${{ github.workspace }}/capstone-install
       CAPSTONE_VERSION: 4.0.2
@@ -165,31 +176,32 @@ jobs:
             install
       - name: make
         run: |
-          make TARGET=aarch64 BUILD=debug \
-            CFLAGS="-fsanitize=address,undefined -I${CAPSTONE_PREFIX}/include" \
+          make TARGET=aarch64 BUILD=${{ env.BUILD }} \
+            CFLAGS="-fsanitize=address,undefined -Werror=unused-variable -Werror=unused-but-set-variable -I${CAPSTONE_PREFIX}/include" \
             LDFLAGS="-lm -ldl -L${CAPSTONE_PREFIX}/lib" \
             all
       - name: test
         run: |
-          make TARGET=aarch64 BUILD=debug \
-            CFLAGS="-fsanitize=address,undefined -I${CAPSTONE_PREFIX}/include" \
+          make TARGET=aarch64 BUILD=${{ env.BUILD }} \
+            CFLAGS="-fsanitize=address,undefined -Werror=unused-variable -Werror=unused-but-set-variable -I${CAPSTONE_PREFIX}/include" \
             LDFLAGS="-lm -ldl -L${CAPSTONE_PREFIX}/lib" \
             test-ci
 
   MACOS_x86_64:
     name: 'macOS x86_64'
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26-intel
+    timeout-minutes: 30
     env:
-      CFLAGS: '-fsanitize=address,undefined'
+      CFLAGS: '-fsanitize=address,undefined -Werror=unused-variable -Werror=unused-but-set-variable'
     steps:
       - uses: actions/checkout@v7
       - name: brew
         run: brew install capstone
       - name: make
-        run: make BUILD=debug all
+        run: make BUILD=${{ env.BUILD }} all
       - name: test
-        run: make BUILD=debug test-ci
+        run: make BUILD=${{ env.BUILD }} test-ci
 
   Windows:
     env:
@@ -199,6 +211,7 @@ jobs:
       matrix:
         arch: [x86, amd64]
     runs-on: windows-2022
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Set up MSVC
@@ -225,16 +238,16 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ env.CAPSTONE_DIR }}
-          key: capstone-${{ matrix.arch }}-${{ env.CAPSTONE_TAG }}-${{ env.VCVER }}-0
+          key: capstone-${{ matrix.arch }}-${{ env.CAPSTONE_TAG }}-${{ env.VCVER }}-${{ env.BUILD }}-0
       - if: ${{ steps.cache-capstone.outputs.cache-hit != 'true' }}
         name: Prepare capstone
         shell: cmd
         run: |
-          nmake -nologo -f win32\Makefile capstone
+          nmake -nologo -f win32\Makefile BUILD=${{ env.BUILD }} capstone
       - name: Build
         shell: cmd
-        run: nmake -nologo -f win32/Makefile BUILD=debug
+        run: nmake -nologo -f win32/Makefile BUILD=${{ env.BUILD }}
       - name: Test
         shell: cmd
         run: |
-          nmake -nologo -f win32/Makefile BUILD=debug test-ci
+          nmake -nologo -f win32/Makefile BUILD=${{ env.BUILD }} test-ci

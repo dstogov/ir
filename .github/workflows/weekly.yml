@@ -1,0 +1,13 @@
+name: Weekly
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch: ~
+permissions:
+  contents: read
+jobs:
+  release:
+    name: Release
+    uses: ./.github/workflows/push.yml
+    with:
+      build: release
