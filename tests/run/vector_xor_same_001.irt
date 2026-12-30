@@ -1,6 +1,7 @@
 --TEST--
 XOR of a vector with itself
 --CODE--
+extern func @printf(uintptr_t, ...): int32_t;
 func test(uintptr_t): void
 {
 	l_1 = START(l_4);
