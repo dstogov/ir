@@ -1,0 +1,36 @@
+--TEST--
+003: x64: a literal address may be passed to a call but is not kept across it
+--CODE--
+func observe(uintptr_t): void
+{
+	l_1 = START(l_2);
+	uintptr_t d_1 = PARAM(l_1, "p", 1);
+	l_2 = RETURN(l_1);
+}
+func test(): uintptr_t
+{
+	uintptr_t c_1 = 0x123456789a;
+	int64_t c_2 = 1;
+	uintptr_t c_3 = func observe(uintptr_t): void;
+	l_1 = START(l_6);
+	int64_t d_2, l_2 = LOAD(l_1, c_1);
+	l_3 = CALL/1(l_2, c_3, c_1);
+	int64_t d_4 = ADD(d_2, c_2);
+	l_4 = STORE(l_3, c_1, d_4);
+	l_6 = RETURN(l_4, c_1);
+}
+--EXPECT--
+observe:
+	retq
+
+test:
+	pushq %rbx
+	movabsq $0x123456789a, %rdi
+	movq (%rdi), %rbx
+	callq observe
+	leaq 1(%rbx), %rax
+	movabsq $0x123456789a, %rcx
+	movq %rax, (%rcx)
+	movabsq $0x123456789a, %rax
+	popq %rbx
+	retq
