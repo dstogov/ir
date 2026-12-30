@@ -24819,7 +24819,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 						|	pmaxsb	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 8) {
 					tmp2_reg = op1_reg;
@@ -24841,7 +24841,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 						|	pmaxsb	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 4) {
 					tmp1_reg = op1_reg;
@@ -24864,7 +24864,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 						|	pmaxsb	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					tmp2_reg = op1_reg;
@@ -24886,7 +24886,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 					|	pmaxsb	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 				|	movd	Rd(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
 			}
@@ -24931,7 +24931,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U16) {
 						|	pmaxuw	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 4) {
 					tmp1_reg = op1_reg;
@@ -24957,7 +24957,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U16) {
 						|	pmaxuw	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					tmp2_reg = op1_reg;
@@ -24983,7 +24983,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX && element_type == IR_U16) {
 					|	pmaxuw	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 				|	movd	Rd(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
 			}
@@ -25018,7 +25018,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U32) {
 						|	pmaxud	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					IR_ASSERT(length == 2);
@@ -25045,7 +25045,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX && element_type == IR_U32) {
 					|	pmaxud	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 				|	movd	Rd(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
 			}
@@ -25136,7 +25136,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_XOR) {
 					|	pxor	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 |.if X64
 				|	movq	Rq(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
@@ -25180,7 +25180,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX) {
 						|	maxps	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					IR_ASSERT(length == 2);
@@ -25197,7 +25197,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX) {
 					|	maxss	xmm(def_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 			}
 			break;
@@ -25219,7 +25219,7 @@ static void ir_emit_vector_reduce_sse(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX) {
 					|	maxsd	xmm(def_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 			}
 			break;
@@ -25410,7 +25410,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 						|	vpmaxsb	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 16) {
 					tmp1_reg = op1_reg;
@@ -25432,7 +25432,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 						|	vpmaxsb	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 8) {
 					tmp2_reg = op1_reg;
@@ -25454,7 +25454,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 						|	vpmaxsb	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 4) {
 					tmp1_reg = op1_reg;
@@ -25476,7 +25476,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 						|	vpmaxsb	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					tmp2_reg = op1_reg;
@@ -25497,7 +25497,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX && element_type == IR_I8) {
 					|	vpmaxsb	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 				|	vmovd	Rd(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
 			}
@@ -25546,7 +25546,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U16) {
 						|	vpmaxuw	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 8) {
 					tmp2_reg = op1_reg;
@@ -25572,7 +25572,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U16) {
 						|	vpmaxuw	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 4) {
 					tmp1_reg = op1_reg;
@@ -25598,7 +25598,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U16) {
 						|	vpmaxuw	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					tmp2_reg = op1_reg;
@@ -25623,7 +25623,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX && element_type == IR_U16) {
 					|	vpmaxuw	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 				|	vmovd	Rd(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
 			}
@@ -25672,7 +25672,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U32) {
 						|	vpmaxud	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 4) {
 					tmp1_reg = op1_reg;
@@ -25698,7 +25698,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX && element_type == IR_U32) {
 						|	vpmaxud	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					IR_ASSERT(length == 2);
@@ -25724,7 +25724,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX && element_type == IR_U32) {
 					|	vpmaxud	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 				|	vmovd	Rd(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
 			}
@@ -25847,7 +25847,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_XOR) {
 						|	vpxor	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 2) {
 					IR_ASSERT(tmp1_reg != IR_REG_NONE && tmp1_reg != op1_reg);
@@ -25863,7 +25863,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_XOR) {
 					|	vpxor	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 |.if X64
 				|	vmovq	Rq(def_reg), xmm(tmp1_reg-IR_REG_FP_FIRST)
@@ -25903,7 +25903,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX) {
 						|	vmaxps	xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else if (length == 4) {
 					tmp2_reg = op1_reg;
@@ -25920,7 +25920,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX) {
 						|	vmaxps	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp2_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					IR_ASSERT(length == 2);
@@ -25936,7 +25936,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX) {
 					|	vmaxss	xmm(def_reg-IR_REG_FP_FIRST), xmm(def_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 			}
 			break;
@@ -25957,7 +25957,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 					} else if (insn->op2 == IR_MAX) {
 						|	vmaxpd	xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST), xmm(op1_reg-IR_REG_FP_FIRST)
 					} else {
-						IR_ASSERT(0 && "unsuppoored reduction on");
+						IR_ASSERT(0 && "unsupported reduction on");
 					}
 				} else {
 					IR_ASSERT(def_reg != op1_reg);
@@ -25973,7 +25973,7 @@ static void ir_emit_vector_reduce_avx(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 				} else if (insn->op2 == IR_MAX) {
 					|	vmaxsd	xmm(def_reg-IR_REG_FP_FIRST), xmm(def_reg-IR_REG_FP_FIRST), xmm(tmp1_reg-IR_REG_FP_FIRST)
 				} else {
-					IR_ASSERT(0 && "unsuppoored reduction on");
+					IR_ASSERT(0 && "unsupported reduction on");
 				}
 			}
 			break;
