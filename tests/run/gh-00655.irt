@@ -1,0 +1,44 @@
+--TEST--
+x86: CTPOP of a constant reads a wrong stack slot without BMI1
+--TARGET--
+x86*
+--ARGS--
+-O0 --run
+-O1 --run
+-O2 --run
+-O0 -mno-bmi1 --run
+-O1 -mno-bmi1 --run
+-O2 -mno-bmi1 --run
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func test(int32_t): int32_t
+{
+        int8_t c1 = 7;
+        int16_t c2 = 257;
+        int32_t c3 = 65537;
+        l_1 = START(l_ret);
+        int32_t x = PARAM(l_1, "x", 1);
+        int8_t n1 = CTPOP(c1);
+        int16_t n2 = CTPOP(c2);
+        int32_t n3 = CTPOP(c3);
+        int32_t e1 = ZEXT(n1);
+        int32_t e2 = ZEXT(n2);
+        int32_t r1 = ADD(x, e1);
+        int32_t r2 = ADD(r1, e2);
+        int32_t r3 = ADD(r2, n3);
+        l_ret = RETURN(l_1, r3);
+}
+func main(): int32_t
+{
+        uintptr_t fmt = "%d\n";
+        uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+        uintptr_t f = func test(int32_t): int32_t;
+        int32_t zero = 0;
+        int32_t a0 = 10;
+        l_1 = START(l_ret);
+        int32_t r, l_2 = CALL/1(l_1, f, a0);
+        int32_t q, l_3 = CALL/2(l_2, pf, fmt, r);
+        l_ret = RETURN(l_3, zero);
+}
+--EXPECT--
+17
