@@ -2378,8 +2378,6 @@ IR_FOLD(NOT(ULT))
 IR_FOLD(NOT(UGE))
 IR_FOLD(NOT(ULE))
 IR_FOLD(NOT(UGT))
-IR_FOLD(NOT(ORDERED))
-IR_FOLD(NOT(UNORDERED))
 {
 	if (IR_IS_TYPE_INT(ctx->ir_base[op1_insn->op1].type)) {
 		opt = op1_insn->opt ^ 1;
@@ -2388,6 +2386,15 @@ IR_FOLD(NOT(UNORDERED))
 		IR_FOLD_RESTART;
 	}
 	IR_FOLD_NEXT;
+}
+
+IR_FOLD(NOT(ORDERED))
+IR_FOLD(NOT(UNORDERED))
+{
+	opt = op1_insn->opt ^ 1;
+	op1 = op1_insn->op1;
+	op2 = op1_insn->op2;
+	IR_FOLD_RESTART;
 }
 
 IR_FOLD(EQ(SUB, C_U8))

@@ -1,0 +1,37 @@
+--TEST--
+066: FOLD: NOT(ORDERED) => UNORDERED, NOT(UNORDERED) => ORDERED
+--CODE--
+{
+	l_1 = START(l_4);
+	double a = PARAM(l_1, "a", 1);
+	double b = PARAM(l_1, "b", 2);
+	uintptr_t p = PARAM(l_1, "p", 3);
+	bool c = ORDERED(a, b);
+	bool d = NOT(c);
+	bool e = UNORDERED(a, b);
+	bool f = NOT(e);
+	bool g = LT(a, b);
+	bool h = NOT(g);
+	l_s1 = STORE_v(l_1, p, d);
+	l_s2 = STORE_v(l_s1, p, f);
+	l_s3 = STORE_v(l_s2, p, h);
+	l_4 = RETURN(l_s3);
+}
+--EXPECT--
+{
+	uintptr_t c_1 = 0;
+	bool c_2 = 0;
+	bool c_3 = 1;
+	l_1 = START(l_12);
+	double d_2 = PARAM(l_1, "a", 1);
+	double d_3 = PARAM(l_1, "b", 2);
+	uintptr_t d_4 = PARAM(l_1, "p", 3);
+	bool d_5 = ORDERED(d_3, d_2);
+	bool d_6 = UNORDERED(d_3, d_2);
+	bool d_7 = GT(d_3, d_2);
+	bool d_8 = NOT(d_7);
+	l_9 = STORE_v(l_1, d_4, d_6);
+	l_10 = STORE_v(l_9, d_4, d_5);
+	l_11 = STORE_v(l_10, d_4, d_8);
+	l_12 = RETURN(l_11, null);
+}
