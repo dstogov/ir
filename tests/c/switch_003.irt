@@ -1,0 +1,28 @@
+--TEST--
+003: SWITCH on char with a negative case
+--CODE--
+{
+	char c = -56;
+	int32_t c_1 = 1;
+	int32_t c_2 = 2;
+	l_1 = START(l_6);
+	char x = PARAM(l_1, "x", 1);
+	l_2 = SWITCH(l_1, x);
+	l_3 = CASE_VAL(l_2, c);
+	l_4 = RETURN(l_3, c_1);
+	l_5 = CASE_DEFAULT(l_2);
+	l_6 = RETURN(l_5, c_2, l_4);
+}
+--EXPECT--
+int32_t test(char x)
+{
+	char d_1 = x;
+	switch ((int8_t)d_1) {
+		case -56: goto bb2;
+		default: goto bb3;
+	}
+bb2:
+	return 1;
+bb3:
+	return 2;
+}

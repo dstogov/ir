@@ -13,6 +13,6 @@ char test(char x)
 {
 	char d_1 = x;
 	char d_2;
-	d_2 = d_1 > -1 ? d_1 : -1;
+	d_2 = (int8_t)d_1 > -1 ? d_1 : -1;
 	return d_2;
 }
