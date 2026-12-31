@@ -1,0 +1,30 @@
+--TEST--
+REPLACE of -0.0 with 0.0 (and back) in a constant vector
+--CODE--
+extern func printf(uintptr_t, ...): int32_t;
+func main(void): int32_t
+{
+	uintptr_t fmt = "%g %g %g %g\n";
+	uintptr_t pf = func printf(uintptr_t, ...): int32_t;
+	int32_t zero = 0;
+	int32_t one = 1;
+	double dp = 0.0;
+	double dn = -0.0;
+	float fp = 0.0;
+	float fn = -0.0;
+	l_1 = START(l_3);
+	<double*2> d1 = SPLAT(dn);
+	<double*2> d2 = REPLACE(d1, zero, dp);
+	double d3 = EXTRACT(d2, zero);
+	double d4 = EXTRACT(d2, one);
+	<float*4> f1 = SPLAT(fp);
+	<float*4> f2 = REPLACE(f1, zero, fn);
+	float f3 = EXTRACT(f2, zero);
+	float f4 = EXTRACT(f2, one);
+	double f5 = FP2FP(f3);
+	double f6 = FP2FP(f4);
+	int32_t q, l_2 = CALL/5(l_1, pf, fmt, d3, d4, f5, f6);
+	l_3 = RETURN(l_2, zero);
+}
+--EXPECT--
+0 -0 -0 0

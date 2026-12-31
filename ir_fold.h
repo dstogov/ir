@@ -1950,7 +1950,7 @@ IR_FOLD(REPLACE(LONG_CONST, _))
 		} else if (op3_insn->type == IR_DOUBLE) {
 			double v = op3_insn->val.d;
 			double *src = (double*)ir_long_const_ptr(ctx, op1);
-			if (src[idx] == v) {
+			if (memcmp(&src[idx], &v, sizeof(v)) == 0) {
 				IR_FOLD_COPY(op1);
 			} else {
 				ir_ref vec = ir_const_vector(ctx, IR_OPT_TYPE(opt));
@@ -1964,7 +1964,7 @@ IR_FOLD(REPLACE(LONG_CONST, _))
 		} else if (op3_insn->type == IR_FLOAT) {
 			float v = op3_insn->val.f;
 			float *src = (float*)ir_long_const_ptr(ctx, op1);
-			if (src[idx] == v) {
+			if (memcmp(&src[idx], &v, sizeof(v)) == 0) {
 				IR_FOLD_COPY(op1);
 			} else {
 				ir_ref vec = ir_const_vector(ctx, IR_OPT_TYPE(opt));
