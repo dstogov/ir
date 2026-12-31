@@ -9014,10 +9014,9 @@ static void ir_emit_vector_reduce(ir_ctx *ctx, ir_ref def, ir_insn *insn)
 						op = 0x2e20ac00 | (q<<30) | (size<<22); /* uminp */
 					} else if (insn->op2 == IR_MAX && IR_IS_TYPE_SIGNED(element_type)) {
 						op = 0x0e20a400 | (q<<30) | (size<<22); /* smaxp */
-					} else if (insn->op2 == IR_MAX) {
-						op = 0x2e20a400 | (q<<30) | (size<<22); /* umaxp */
 					} else {
-						IR_ASSERT(0 && "unsupported reduction on");
+						IR_ASSERT(insn->op2 == IR_MAX);
+						op = 0x2e20a400 | (q<<30) | (size<<22); /* umaxp */
 					}
 					/* op Rv(tmp1_reg-IR_REG_FP_FIRST), Rv(op1_reg-IR_REG_FP_FIRST), Rv(op1_reg-IR_REG_FP_FIRST) */
 					code = op | (tmp1_reg-IR_REG_FP_FIRST) | ((op1_reg-IR_REG_FP_FIRST) << 5) |
